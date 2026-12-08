@@ -247,6 +247,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <button type="button" data-mode="range" aria-pressed="false">Range</button>
     <button type="button" data-mode="exercise" aria-pressed="false">Exercises</button>
     <button type="button" data-mode="song" aria-pressed="false">Song</button>
+    <button type="button" data-mode="ear" aria-pressed="false">Ear games</button>
     <button type="button" data-mode="jam" aria-pressed="false">Jam</button>
     <button type="button" data-mode="build" aria-pressed="false">Builder</button>
     <button type="button" data-mode="play" aria-pressed="false">Play along</button>
@@ -801,9 +802,29 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <div class="row"><button type="button" class="ghost" id="lr-save">Save the loop as audio</button><button type="button" class="ghost" id="lr-clear">Delete all layers</button></div>
       <p class="small" id="lr-msg"></p>
     </div>
+    <div class="builder" id="kf-box" style="display:flex;flex-direction:column;gap:8px">
+      <p class="small">Find a song's tempo by tapping along, and its key by humming the melody. Then set the Jam groove to match.</p>
+      <div class="row" style="align-items:center"><button type="button" class="ghost" id="kf-tap" style="flex:1">Tap the beat</button><span id="kf-bpm" class="small" style="flex:1">No tempo yet.</span></div>
+      <div class="row" style="align-items:center"><button type="button" class="ghost" id="kf-listen" style="flex:1">Hum to find the key</button><span id="kf-key" class="small" style="flex:1">No key yet.</span></div>
+      <button type="button" class="ghost" id="kf-use">Use this key and tempo in Jam</button>
+      <p class="small" id="kf-msg">The key guess needs about 10 seconds of melody; the main notes of the chorus work best. It can mix up a major key and its relative minor.</p>
+    </div>
     <p>To record yourself over the groove, wear headphones and tap Start listening. When you tap Stop, your take plays back with the groove mixed in, and you can download it.</p>
   </section>
 
+  <section class="panel" id="panel-ear" hidden>
+    <p>Train your ear: listen and pick the answer. Get 8 of 10 to unlock the next level.</p>
+    <div class="row">
+      <label class="fld" style="flex:2 1 140px">Game<select id="eg-game"><option value="int">Intervals</option><option value="ch">Chord types</option><option value="sc">Scales</option></select></label>
+      <label class="fld" style="flex:1 1 90px">Level<select id="eg-level"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+      <label class="fld" style="flex:1 1 120px" id="eg-dirw">Play<select id="eg-dir"><option value="mix">Mixed</option><option value="up">Up / spread</option><option value="down">Down</option><option value="together">Together</option></select></label>
+    </div>
+    <div class="row"><button type="button" class="big" id="eg-start" style="flex:2">Start a round</button><button type="button" class="ghost" id="eg-again" style="flex:1">Hear again</button></div>
+    <p id="eg-fb">Tap Start a round.</p>
+    <div id="eg-btns" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px"></div>
+    <p class="small" id="eg-score"></p>
+    <p class="small" id="eg-best"></p>
+  </section>
   <section class="panel" id="panel-dg" hidden>
     <p>Scales and chord progressions drawn for your instrument. Pick a style group, then a scale or progression.</p>
     <div class="cats" id="dg-view" role="group" aria-label="What to show"><button type="button" data-v="scale">Scales</button><button type="button" data-v="prog">Chord progressions</button></div>
@@ -842,6 +863,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <div id="pl-secs" style="display:flex;flex-wrap:wrap;gap:6px"></div>
     <p class="small" style="margin:0">Tap a section to start there.</p>
     <button type="button" class="big" id="pl-play">Play the song</button>
+    <div class="builder" style="display:flex;flex-direction:column;gap:6px"><button type="button" class="ghost" id="sc-go">Sing along and score me</button><p class="small" id="sc-out">Sing the melody, a harmony or your own line while the song plays. Each section gets a score for how many of your notes fit the chords and key. Headphones help.</p></div>
     <div class="row">
       <label class="check" style="flex:1 1 150px"><input type="checkbox" id="pl-count"> Count in first</label>
       <label class="fld" style="flex:1 1 150px">Speed<select id="pl-speed"><option value="1">Full speed</option><option value="0.85">85%</option><option value="0.75">75%</option><option value="0.6">60%</option><option value="0.5">Half speed</option></select></label>
@@ -876,6 +898,11 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <label class="fld">Saved melody<select id="nb-mel"></select></label>
         <label class="fld">Lyric ideas<textarea id="nb-lyrics" rows="5" placeholder="Lines, rhymes, the story…"></textarea></label>
         <label class="fld">Notes and to-dos<textarea id="nb-notes" rows="3" placeholder="Record sax take in BandLab, try a key change…"></textarea></label>
+        <b>Recordings</b>
+        <div class="row"><button type="button" class="ghost" id="nb-r-take">Attach my last take</button><button type="button" class="ghost" id="nb-r-loop">Attach the looper mix</button><label class="ghost" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Attach a file<input type="file" id="nb-r-file" accept="audio/*" hidden></label></div>
+        <div id="nb-recs" style="display:flex;flex-direction:column;gap:6px"></div>
+        <button type="button" class="ghost" id="nb-pic">Share this idea as a picture</button>
+        <p class="small" id="nb-rmsg">Recordings stay in this browser on this device (not in the Backup file). The picture has the title, groove, chords, melody notes and lyrics, ready to send to an AI or a bandmate.</p>
       </div>
     </details>
     <div class="builder" id="idea-box" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
@@ -3984,6 +4011,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
   function gvStop() {
     if (typeof LPR !== "undefined" && LPR) lpStopAll();
+    if (typeof SC !== "undefined" && SC && SC.on) setTimeout(scEnd, 0);
     if (!GV.on && !GV.ending) return;
     if (GV.song && typeof plogSave === "function") plogSave();
     if (GV.rate0 != null) { GV.rate = GV.rate0; GV.rate0 = null; } GV.kc = null; GV.fxb = {}; GV.endKind = null; clearTimeout(GV.fadeTimer); if (GV.bus) { try { GV.bus.gain.cancelScheduledValues(ac.currentTime); GV.bus.gain.setValueAtTime(0.7, ac.currentTime); } catch (e) {} } kcShow();
@@ -6862,6 +6890,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }, 100);
   });
   function songEnded() {
+    if (SC.on) scEnd();
     if (SB.recSong) { SB.recSong = false; if (running) $("toggle").click(); $("sb-recsong-msg").textContent = "Done. Your take is below the chart with a play and a download button."; return; }
     if (SL.playing >= 0) slNext();
   }
@@ -6893,7 +6922,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   slShow(); plogShow();
   $("sb-name").addEventListener("input", plogShow);
   /* ---------- Compose tab: short lessons, each with a hands-on task ---------- */
-  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", jam: "play", play: "play", charts: "play", rhythm: "play", build: "write", learn: "write" };
+  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", jam: "play", play: "play", charts: "play", rhythm: "play", build: "write", learn: "write" };
   function tgShow(gp) {
     document.querySelectorAll("#tab-groups button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-g") === gp)); });
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.hidden = TG_OF[b.getAttribute("data-mode")] !== gp; });
@@ -7858,6 +7887,176 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
   (function () { if (prefs.mixLen) $("mix-len").value = prefs.mixLen; $("mix-len").addEventListener("change", function () { prefs.mixLen = this.value; mixRender(); }); $("mix-box").addEventListener("toggle", function () { if (this.open) mixRender(); }); })();
 
+  /* ---------- Notebook recordings (IndexedDB, per page) ---------- */
+  function nbDb(fn) { try { var rq = indexedDB.open("pitchy-notebook", 1); rq.onupgradeneeded = function () { rq.result.createObjectStore("rec"); }; rq.onsuccess = function () { fn(rq.result); }; } catch (e) {} }
+  function nbPid() { var n = NB[nbCur]; if (!n) return null; if (!n.id) { n.id = "p" + Date.now(); nbSave(); } return n.id; }
+  function nbRecGet(fn) { var id = nbPid(); if (!id) return fn([]); nbDb(function (db) { var rq = db.transaction("rec").objectStore("rec").get(id); rq.onsuccess = function () { fn(rq.result || []); }; }); }
+  function nbRecPut(list) { var id = nbPid(); if (!id) return; nbDb(function (db) { db.transaction("rec", "readwrite").objectStore("rec").put(list, id); nbRecShow(); }); }
+  function nbRecAdd(blob, name) { nbRecGet(function (L) { L.push({ name: name, date: new Date().toLocaleString(), blob: blob }); nbRecPut(L); }); }
+  function nbRecShow() {
+    var host = $("nb-recs"); if (!host) return;
+    nbRecGet(function (L) {
+      host.innerHTML = L.length ? "" : '<span class="small">No recordings on this page yet.</span>';
+      L.forEach(function (r, i) {
+        var row = document.createElement("div"); row.style.cssText = "display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:6px";
+        row.innerHTML = '<span class="small"><b></b> · ' + esc(r.date) + "</span>"; row.querySelector("b").textContent = r.name;
+        var au = document.createElement("audio"); au.controls = true; au.src = URL.createObjectURL(r.blob); au.style.width = "100%";
+        var bt = document.createElement("div"); bt.className = "row";
+        var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Save file"; dl.onclick = function () { fileOut(r.blob, r.name.replace(/[^\w\- ]+/g, "") + (/wav/.test(r.blob.type) ? ".wav" : /mp4|aac/.test(r.blob.type) ? ".m4a" : ".webm"), "nb-rmsg", "recording"); };
+        var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.textContent = "Delete"; del.onclick = function () { if (!confirm("Delete this recording?")) return; L.splice(i, 1); nbRecPut(L); };
+        bt.appendChild(dl); bt.appendChild(del); row.appendChild(au); row.appendChild(bt); host.appendChild(row);
+      });
+    });
+  }
+  (function () {
+    $("nb-r-take").addEventListener("click", function () { if (!takeBlob) { $("nb-rmsg").textContent = "No take yet: sing with take recording on (Free, Key or Jam), tap Stop, then come back."; return; } nbRecAdd(takeBlob, "Sing-along take"); $("nb-rmsg").textContent = "Attached your last take."; });
+    $("nb-r-loop").addEventListener("click", function () {
+      if (!LPR.layers.length) { $("nb-rmsg").textContent = "No looper layers yet (Jam › Looper)."; return; }
+      ready().then(function () { var len = lpBufOf(LPR.layers[0]).length, mix = new Float32Array(len); LPR.layers.forEach(function (L) { if (L.mute) return; var d = lpBufOf(L).getChannelData(0); for (var i = 0; i < len && i < d.length; i++) mix[i] += d[i] * 0.8; }); var b = ac.createBuffer(1, len, ac.sampleRate); b.getChannelData(0).set(mix); nbRecAdd(wavBlob(b), "Looper mix"); $("nb-rmsg").textContent = "Attached the looper mix."; });
+    });
+    $("nb-r-file").addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; if (f) { nbRecAdd(f, f.name.replace(/\.[^.]+$/, "")); $("nb-rmsg").textContent = "Attached " + f.name + "."; } e.target.value = ""; });
+    $("nb-list").addEventListener("change", nbRecShow); $("nb-new").addEventListener("click", function () { setTimeout(nbRecShow, 50); }); $("nb-box").addEventListener("toggle", function () { if (this.open) nbRecShow(); });
+  })();
+
+  /* ---------- Share a song idea as one picture ---------- */
+  function nbPicture() {
+    var n = NB[nbCur]; if (!n) return;
+    var W = 1080, P = 60, cv = document.createElement("canvas"), g = cv.getContext("2d"), lines = [];
+    function wrap(txt, font, maxW) { g.font = font; var out = []; String(txt || "").split("\n").forEach(function (para) { var w = para.split(" "), cur = ""; w.forEach(function (x) { var t = cur ? cur + " " + x : x; if (g.measureText(t).width > maxW && cur) { out.push(cur); cur = x; } else cur = t; }); out.push(cur); }); return out; }
+    function add(txt, font, color, gap) { wrap(txt, font, W - 2 * P).forEach(function (l) { lines.push({ t: l, f: font, c: color }); }); lines.push({ gap: gap || 14 }); }
+    add(n.title || "Untitled", "700 56px system-ui, sans-serif", "#fff", 6);
+    add((n.groove ? n.groove.name + " · key of " + SHARP[n.groove.key] + " · " + n.groove.bpm + " bpm" : "No groove picked") + "   ·   " + (n.date || ""), "28px system-ui, sans-serif", "#9fb3d1", 26);
+    if (n.chords) { add("CHORDS", "700 24px system-ui, sans-serif", "#7fb2ff", 4); add(n.chords, "600 36px ui-monospace, Menlo, monospace", "#fff", 24); }
+    var mi = SAVED_MEL.map(function (m) { return m.name; }).indexOf(n.mel);
+    if (mi >= 0) {
+      var m = SAVED_MEL[mi], txt = [];
+      for (var b = 0; b < (m.bars || 1); b++) { var bar = (m.own && m.own[b]) || []; txt.push("Bar " + (b + 1) + ": " + (bar.filter(function (q) { return q[1] >= 0; }).map(function (q) { var md = ownMidi(q[1], m.key); return SHARP[((md % 12) + 12) % 12] + (Math.floor(md / 12) - 1); }).join(" ") || "rest")); }
+      add("MELODY (" + m.name + ")", "700 24px system-ui, sans-serif", "#7fb2ff", 4); add(txt.join("\n"), "30px ui-monospace, Menlo, monospace", "#e8eefc", 24);
+    }
+    if (n.lyrics) { add("LYRIC IDEAS", "700 24px system-ui, sans-serif", "#7fb2ff", 4); add(n.lyrics, "32px Georgia, serif", "#fff", 24); }
+    if (n.notes) { add("NOTES", "700 24px system-ui, sans-serif", "#7fb2ff", 4); add(n.notes, "28px system-ui, sans-serif", "#c9d4e8", 24); }
+    var H = P; lines.forEach(function (l) { H += l.gap ? l.gap : parseInt(l.f.match(/(\d+)px/)[1], 10) * 1.3; }); H += P + 30;
+    cv.width = W; cv.height = H; g.fillStyle = "#121826"; g.fillRect(0, 0, W, H); g.fillStyle = "#7fb2ff"; g.fillRect(0, 0, W, 10);
+    var y = P; g.textBaseline = "top";
+    lines.forEach(function (l) { if (l.gap) { y += l.gap; return; } g.font = l.f; g.fillStyle = l.c; g.fillText(l.t, P, y); y += parseInt(l.f.match(/(\d+)px/)[1], 10) * 1.3; });
+    g.font = "22px system-ui, sans-serif"; g.fillStyle = "#5d6b85"; g.fillText("Made with Ricardo's Pitchy App", P, H - P);
+    cv.toBlob(function (bl) { fileOut(bl, (n.title || "song-idea").replace(/[^\w\- ]+/g, "") + ".png", "nb-rmsg", "picture"); }, "image/png");
+  }
+  $("nb-pic").addEventListener("click", nbPicture);
+
+  /* ---------- Tap tempo and hum-to-find-the-key (Jam tab) ---------- */
+  var KF = { taps: [], on: false, hist: [0,0,0,0,0,0,0,0,0,0,0,0], bpm: null, key: null };
+  var KP_MAJ = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88], KP_MIN = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+  function kfCorr(a, b) { var ma = a.reduce(function (s, x) { return s + x; }, 0) / 12, mb = b.reduce(function (s, x) { return s + x; }, 0) / 12, n = 0, da = 0, db = 0; for (var i = 0; i < 12; i++) { n += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) * (a[i] - ma); db += (b[i] - mb) * (b[i] - mb); } return da && db ? n / Math.sqrt(da * db) : 0; }
+  function kfGuess() {
+    var best = [], i, r;
+    for (r = 0; r < 12; r++) { var rot = []; for (i = 0; i < 12; i++) rot.push(KF.hist[(i + r) % 12]); best.push({ r: r, m: "maj", c: kfCorr(rot, KP_MAJ) }, { r: r, m: "min", c: kfCorr(rot, KP_MIN) }); }
+    best.sort(function (a, b) { return b.c - a.c; }); return best;
+  }
+  function kfTick(sm, dt) { if (!KF.on) return; KF.hist[((Math.round(sm) % 12) + 12) % 12] += dt; }
+  function kfShow() {
+    var tot = KF.hist.reduce(function (s, x) { return s + x; }, 0);
+    if (tot < 3000) { $("kf-key").textContent = KF.on ? "Listening… hum or sing the melody (" + Math.round(tot / 1000) + " s of notes so far)" : "No key yet."; return; }
+    var b = kfGuess(); KF.key = b[0];
+    $("kf-key").textContent = "Best guess: " + SHARP[b[0].r] + (b[0].m === "maj" ? " major" : " minor") + "  ·  next: " + SHARP[b[1].r] + (b[1].m === "maj" ? " major" : " minor") + (KF.on ? "  (still listening)" : "");
+  }
+  (function () {
+    $("kf-tap").addEventListener("click", function () {
+      var t = performance.now(); if (KF.taps.length && t - KF.taps[KF.taps.length - 1] > 2500) KF.taps = []; KF.taps.push(t); if (KF.taps.length > 12) KF.taps.shift();
+      if (ac) dWood ? dWood(ac.currentTime, 0.6) : 0;
+      if (KF.taps.length >= 3) { var iv = []; for (var i = 1; i < KF.taps.length; i++) iv.push(KF.taps[i] - KF.taps[i - 1]); iv.sort(function (a, b) { return a - b; }); KF.bpm = Math.round(60000 / iv[Math.floor(iv.length / 2)]); $("kf-bpm").textContent = KF.bpm + " bpm (" + KF.taps.length + " taps)"; }
+      else $("kf-bpm").textContent = "Keep tapping on the beat…";
+    });
+    $("kf-listen").addEventListener("click", function () {
+      if (KF.on) { KF.on = false; this.textContent = "Hum to find the key"; kfShow(); return; }
+      if (!running) $("toggle").click();
+      KF.hist = [0,0,0,0,0,0,0,0,0,0,0,0]; KF.on = true; this.textContent = "Stop listening for the key"; kfShow();
+      var iv = setInterval(function () { if (!KF.on) { clearInterval(iv); return; } kfShow(); }, 700);
+    });
+    $("kf-use").addEventListener("click", function () {
+      var msg = [];
+      if (KF.key) { $("gv-key").value = String(KF.key.r); $("gv-key").dispatchEvent(new Event("change")); msg.push("key " + SHARP[KF.key.r] + (KF.key.m === "min" ? " (minor: pick a minor groove or progression)" : "")); }
+      if (KF.bpm) { var bb = Math.max(40, Math.min(220, KF.bpm)); $("gv-bpm").value = String(bb); $("gv-bpm").dispatchEvent(new Event("input")); $("gv-bpm").dispatchEvent(new Event("change")); msg.push(bb + " bpm"); }
+      $("kf-msg").textContent = msg.length ? "Set Jam to " + msg.join(" and ") + "." : "Tap a tempo or hum first.";
+    });
+  })();
+
+  /* ---------- Sing along to a Play-along song and get a score per section ---------- */
+  var SC = { on: false, secs: {}, order: [] };
+  function scTick(sm, dt) {
+    if (!SC.on || !GV.on || !GV.nowCh) return;
+    var si = GV.song && GV.curSi != null ? GV.curSi : 0, label = (SF.secs[si] ? SF.secs[si].type : "song") + " " + (si + 1);
+    var o = SC.secs[si]; if (!o) { o = SC.secs[si] = { label: label, t: 0, ch: 0, key: 0 }; SC.order.push(si); }
+    var pc = ((Math.round(sm) % 12) + 12) % 12, ch = GV.nowCh, inCh = ch.tones.some(function (t) { return (ch.root + t) % 12 === pc; });
+    var k = GV.nowKey != null ? GV.nowKey : GV.key, sc = SCALE[GV.prog.mode === "min" ? "minor" : "major"], inKey = sc.indexOf(((pc - k) % 12 + 12) % 12) >= 0;
+    o.t += dt; if (inCh) o.ch += dt; if (inCh || inKey) o.key += dt;
+  }
+  function scEnd() {
+    if (!SC.on) return; SC.on = false; $("sc-go").textContent = "Sing along and score me";
+    var rows = SC.order.map(function (si) { var o = SC.secs[si]; return o.t > 1500 ? { l: o.label, ch: Math.round(o.ch / o.t * 100), key: Math.round(o.key / o.t * 100) } : null; }).filter(Boolean);
+    if (!rows.length) { $("sc-out").textContent = "Not enough singing to score. Start listening and sing along while the song plays."; return; }
+    var avg = Math.round(rows.reduce(function (a, r) { return a + r.key; }, 0) / rows.length);
+    $("sc-out").innerHTML = "<b>Score: " + avg + "%</b> of your notes fit the song<br>" + rows.map(function (r) { return esc(r.l) + ": " + r.key + "% fit · " + r.ch + "% on chord notes"; }).join("<br>");
+    var rec = dayRec(); rec.ex.push({ n: "Sing-along: " + ($("pl-title").textContent || "song"), s: avg }); saveDays();
+  }
+  (function () {
+    $("sc-go").addEventListener("click", function () {
+      if (SC.on) { scEnd(); return; }
+      if (!running) $("toggle").click();
+      SC.on = true; SC.secs = {}; SC.order = []; this.textContent = "Stop and show my score"; $("sc-out").textContent = "Scoring… sing the melody, a harmony or your own line.";
+      if (!GV.on) $("pl-play").click();
+    });
+  })();
+
+  /* ---------- Ear games ---------- */
+  var EG = { game: "int", level: 1, q: null, n: 0, ok: 0, streak: 0, best: store.get("pm.earBest", {}) };
+  var EG_INT = [["Minor 2nd", 1], ["Major 2nd", 2], ["Minor 3rd", 3], ["Major 3rd", 4], ["Perfect 4th", 5], ["Tritone", 6], ["Perfect 5th", 7], ["Minor 6th", 8], ["Major 6th", 9], ["Minor 7th", 10], ["Major 7th", 11], ["Octave", 12]];
+  var EG_LV = { int: [[3, 4, 7, 12], [2, 3, 4, 5, 7, 9, 12], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]], ch: [["Major", "Minor"], ["Major", "Minor", "Diminished", "Augmented"], ["Major", "Minor", "Dominant 7", "Major 7", "Minor 7", "Diminished", "Sus4"]], sc: [["Major", "Minor", "Major pentatonic"], ["Major", "Minor", "Harmonic minor", "Blues", "Minor pentatonic"], ["Major", "Harmonic minor", "Dorian", "Phrygian dominant", "Egyptian", "Arabic (double harmonic)", "Hirajoshi", "Whole tone"]] };
+  var EG_CH = { Major: [0, 4, 7], Minor: [0, 3, 7], Diminished: [0, 3, 6], Augmented: [0, 4, 8], "Dominant 7": [0, 4, 7, 10], "Major 7": [0, 4, 7, 11], "Minor 7": [0, 3, 7, 10], Sus4: [0, 5, 7] };
+  var EG_SC = { Major: [0,2,4,5,7,9,11], Minor: [0,2,3,5,7,8,10], "Harmonic minor": [0,2,3,5,7,8,11], Blues: [0,3,5,6,7,10], "Major pentatonic": [0,2,4,7,9], "Minor pentatonic": [0,3,5,7,10], Dorian: [0,2,3,5,7,9,10], "Phrygian dominant": [0,1,4,5,7,8,10], Egyptian: [0,2,5,7,10], "Arabic (double harmonic)": [0,1,4,5,7,8,11], Hirajoshi: [0,2,3,7,8], "Whole tone": [0,2,4,6,8,10] };
+  function egChoices() { var L = EG_LV[EG.game][EG.level - 1]; return EG.game === "int" ? L.map(function (s) { return EG_INT[s - 1][0]; }) : L; }
+  function egPlay() {
+    ready().then(function () {
+      var q = EG.q, t = ac.currentTime + 0.05, I = curInst();
+      if (EG.game === "int") { var dir = $("eg-dir").value, up = dir === "down" ? false : dir === "up" ? true : q.up; var a = up ? q.root : q.root + q.semi, b = up ? q.root + q.semi : q.root; if (dir === "together") { synth(ac, output(), I, q.root, t, 1.4); synth(ac, output(), I, q.root + q.semi, t, 1.4); } else { synth(ac, output(), I, a, t, 0.8); synth(ac, output(), I, b, t + 0.85, 1.0); } }
+      else if (EG.game === "ch") EG_CH[q.ans].forEach(function (iv, k) { synth(ac, output(), I, q.root + iv, t + ($("eg-dir").value === "up" ? k * 0.35 : 0), 1.6); });
+      else EG_SC[q.ans].concat([12]).forEach(function (iv, k) { synth(ac, output(), I, q.root + iv, t + k * 0.32, 0.34); });
+    });
+  }
+  function egNew() {
+    var C = egChoices(), ans = C[Math.floor(Math.random() * C.length)], root = 53 + Math.floor(Math.random() * 12);
+    EG.q = { ans: ans, root: root, up: Math.random() < 0.6, semi: EG.game === "int" ? EG_INT.filter(function (x) { return x[0] === ans; })[0][1] : 0, tried: false };
+    var host = $("eg-btns"); host.innerHTML = "";
+    C.forEach(function (c) { var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.textContent = c; b.onclick = function () { egAnswer(c, b); }; host.appendChild(b); });
+    $("eg-fb").textContent = "Question " + (EG.n + 1) + " of 10. Listen, then pick."; egPlay();
+  }
+  function egAnswer(c, btn) {
+    if (!EG.q || EG.q.done) return;
+    if (c === EG.q.ans) {
+      btn.style.outline = "3px solid " + GOOD; EG.q.done = true; if (!EG.q.tried) { EG.ok++; EG.streak++; } EG.n++;
+      $("eg-fb").textContent = (EG.q.tried ? "Got it on another try. " : "Yes! ") + EG.q.ans + ".";
+      egScore(); setTimeout(function () { if (EG.n >= 10) egRound(); else egNew(); }, 1100);
+    } else { btn.disabled = true; EG.q.tried = true; EG.streak = 0; $("eg-fb").textContent = "Not " + c + ". Listen again and try another."; egScore(); egPlay(); }
+  }
+  function egScore() { $("eg-score").textContent = EG.ok + " right of " + EG.n + " · streak " + EG.streak; }
+  function egRound() {
+    var pct = EG.ok * 10, k = EG.game + EG.level, nm = { int: "Intervals", ch: "Chord types", sc: "Scales" }[EG.game];
+    if (!EG.best[k] || pct > EG.best[k]) { EG.best[k] = pct; store.set("pm.earBest", EG.best); }
+    var rec = dayRec(); rec.ex.push({ n: "Ear: " + nm + " level " + EG.level, s: pct }); saveDays();
+    var up = pct >= 80 && EG.level < 3;
+    $("eg-fb").textContent = "Round done: " + EG.ok + " of 10. " + (up ? "Level " + (EG.level + 1) + " unlocked!" : pct >= 80 ? "Great work at the top level." : "Try again to get 8 of 10 and move up.");
+    if (up) { EG.level++; $("eg-level").value = String(EG.level); }
+    $("eg-btns").innerHTML = ""; egBest(); EG.q = null;
+  }
+  function egBest() { $("eg-best").textContent = "Best: " + ["int", "ch", "sc"].map(function (g) { return { int: "Intervals", ch: "Chords", sc: "Scales" }[g] + " " + [1, 2, 3].map(function (l) { return EG.best[g + l] != null ? "L" + l + " " + EG.best[g + l] + "%" : "L" + l + " –"; }).join(", "); }).join(" · "); }
+  (function () {
+    $("eg-game").addEventListener("change", function () { EG.game = this.value; EG.q = null; $("eg-btns").innerHTML = ""; $("eg-dirw").hidden = EG.game === "sc"; $("eg-fb").textContent = "Tap Start a round."; });
+    $("eg-level").addEventListener("change", function () { EG.level = +this.value; EG.q = null; $("eg-btns").innerHTML = ""; });
+    $("eg-start").addEventListener("click", function () { EG.n = 0; EG.ok = 0; EG.streak = 0; egScore(); egNew(); });
+    $("eg-again").addEventListener("click", function () { if (EG.q) egPlay(); });
+    egBest();
+  })();
+
   /* ---------- play-along view: big current chord, next chord, beat count and shapes ---------- */
   var PA = { on: false, inst: prefs.pa || "guitar", tag: "" };
   $("pa-inst").value = PA.inst;
@@ -8340,6 +8539,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       ["bass", "Bass: your own line and the rhythm coach", false, ["bg-box", "bc-box"]],
       ["drum", "Drums: rhythm coach and beats by style", false, ["dc-box"]],
       ["lr", "Looper: record layers over the groove", false, ["lr-box"]],
+      ["kf", "Find a song's tempo and key", false, ["kf-box"]],
       ["snd", "Sounds and mix", false, ["gv-cv", "gv-kit", "mix-box"]],
       ["pa", "Play along: big chords and chord shapes", false, ["gv-pa", "pa-jam-slot", "cs-box"]],
       ["sf", "Full song (song form)", false, ["sf-box"]],
@@ -8963,7 +9163,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     ["target", "key", "range"].forEach(function (p) { $("panel-" + p).hidden = m !== p; });
     $("panel-ex").hidden = m !== "exercise";
-    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts"; if (m === "charts") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
+    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts"; $("panel-ear").hidden = m !== "ear"; if (m === "charts") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
     if (m === "jam") setTimeout(function () { gvGridIdle(); jmDraw(); }, 0);
     if (m === "build") {
       if (GV.on && !GV.song) gvStop();
@@ -8974,8 +9174,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     } else if ($("sf-body").parentNode !== $("sf-box")) $("sf-box").appendChild($("sf-body"));
     /* in the Jam tab the song form stays off unless you turned it on there yourself */
     if (m === "jam" && SF.on !== !!prefs.sfJam) { if (GV.on || GV.ending) gvStop(); SF.on = !!prefs.sfJam; $("sf-on").checked = SF.on; $("sf-body").hidden = !SF.on; $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; setTimeout(gvWho, 0); }
-    document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts"; card.hidden = m === "play" || m === "charts"; toggle.hidden = (m === "play" || m === "charts") && !running;
-    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || !sw("kb");
+    document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "ear"; card.hidden = m === "play" || m === "charts" || m === "ear"; toggle.hidden = (m === "play" || m === "charts" || m === "ear") && !running;
+    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "ear" || !sw("kb");
     if (m === "exercise") { setFlats(); renderChips(); }
     kbHint();
     $("panel-song").hidden = m !== "song";
@@ -9224,6 +9424,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (log.length < 60000) log.push({ t: now - logStart, m: sm, g: good, r: ref });
     showPitch(sm, cents, good, ref, keyOut);
     if (mode === "key") hsTick(sm);
+    if (KF.on) kfTick(sm, dt);
+    if (SC.on) scTick(sm, dt);
     history.push({ t: now, midi: plot, good: good, plain: ungraded() });
     voicedMs += dt;
     var rec = dayRec(); rec.sing += dt; daysDirty = true;
