@@ -239,7 +239,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <option value="ssax">Soprano sax</option><option value="asax">Alto sax</option><option value="tsax">Tenor sax</option>
   </select><small id="a4-top" hidden>A4 = 440 Hz</small></h1>
 
-  <div class="seg" role="group" aria-label="Mode">
+  <div class="seg" id="tab-groups" role="group" aria-label="Tab group" style="margin-bottom:6px"><button type="button" data-g="sing">Sing</button><button type="button" data-g="play">Play</button><button type="button" data-g="write">Write</button></div>
+  <div class="seg" id="mode-seg" role="group" aria-label="Mode">
     <button type="button" data-mode="free" aria-pressed="true">Free</button>
     <button type="button" data-mode="target" aria-pressed="false">Keyboard</button>
     <button type="button" data-mode="key" aria-pressed="false">Key</button>
@@ -1066,6 +1067,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   <details id="prog">
     <summary>Progress</summary>
     <div class="settings">
+      <div class="seg" id="pg-range" role="group" aria-label="Chart range" style="grid-template-columns:repeat(3,1fr)"><button type="button" data-d="7">7 days</button><button type="button" data-d="30" aria-pressed="true">30 days</button><button type="button" data-d="90">90 days</button></div>
+      <canvas id="pg-chart" style="width:100%;height:170px;display:block"></canvas>
+      <p class="small" id="pg-legend">Bars: minutes practiced. Line: % in tune. Dots: lowest and highest steady notes.</p>
+      <div id="pg-stats" class="small"></div>
+      <b>Best scores</b><div id="pg-best" class="small"></div>
+      <b>To work on</b><div id="pg-weak" class="small"></div>
+      <b>Last 7 days</b>
       <div id="prog-list" style="display:flex;flex-direction:column;gap:12px"></div>
       <p class="small">Saved in this browser on this device only.</p>
       <button type="button" class="ghost" id="prog-clear">Clear progress history</button>
@@ -2605,7 +2613,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function dayRec() { if (!sw("progress")) return { sing: 0, good: 0, ex: [] }; var k = todayKey(); if (!days[k]) days[k] = { sing: 0, good: 0, ex: [] }; return days[k]; }
   function saveDays() {
     var keys = Object.keys(days).sort();
-    while (keys.length > 60) delete days[keys.shift()];
+    while (keys.length > 120) delete days[keys.shift()];
     store.set("pm.days", days); daysDirty = false; lastSave = performance.now();
   }
   function renderProgress() {
@@ -2626,7 +2634,35 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       host.appendChild(row);
     });
   }
-  $("prog-clear").addEventListener("click", function () { days = {}; saveDays(); renderProgress(); });
+  $("prog-clear").addEventListener("click", function () { if (!confirm("Clear all progress history?")) return; days = {}; saveDays(); renderProgress(); });
+  function exStats() {
+    var st = {};
+    Object.keys(days).forEach(function (k) { (days[k].ex || []).forEach(function (e) { var o = st[e.n] || (st[e.n] = { n: e.n, c: 0, sum: 0, best: 0, last: k }); o.c++; o.sum += e.s; o.best = Math.max(o.best, e.s); o.last = k > o.last ? k : o.last; }); });
+    return Object.keys(st).map(function (k) { var o = st[k]; o.avg = Math.round(o.sum / o.c); return o; });
+  }
+  var PGR = { d: 30 };
+  function pgDraw() {
+    var cv = $("pg-chart"); if (!cv || !cv.clientWidth) return;
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = 170, g = cv.getContext("2d"); cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var ks = [], d = new Date(); for (var i = PGR.d - 1; i >= 0; i--) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i); ks.push(x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2) + "-" + ("0" + x.getDate()).slice(-2)); }
+    var mins = ks.map(function (k) { return days[k] ? days[k].sing / 60000 : 0; }), mx = Math.max(10, Math.max.apply(null, mins)), bw = (W - 30) / ks.length, T = 10, B = H - 20;
+    g.fillStyle = TH.muted; g.font = "10px system-ui, sans-serif"; g.textAlign = "right"; g.fillText(Math.round(mx) + "m", 26, T + 4); g.fillText("0", 26, B);
+    ks.forEach(function (k, i) { var h2 = (B - T) * mins[i] / mx; g.fillStyle = rgba(GOOD, 0.35); g.fillRect(30 + i * bw + 1, B - h2, Math.max(1, bw - 2), h2); });
+    g.strokeStyle = GOOD; g.lineWidth = 2; g.beginPath(); var st2 = false;
+    ks.forEach(function (k, i) { var r = days[k]; if (!r || r.sing < 20000) return; var y = B - (B - T) * r.good / r.sing, x = 30 + (i + 0.5) * bw; if (st2) g.lineTo(x, y); else { g.moveTo(x, y); st2 = true; } }); g.stroke();
+    var lo = 99, hi = 0; ks.forEach(function (k) { var r = days[k]; if (r && r.lo != null) { lo = Math.min(lo, r.lo); hi = Math.max(hi, r.hi); } });
+    if (hi > lo) ks.forEach(function (k, i) { var r = days[k]; if (!r || r.lo == null) return; var x = 30 + (i + 0.5) * bw, yl = B - (B - T) * (r.lo - lo + 1) / (hi - lo + 2), yh = B - (B - T) * (r.hi - lo + 1) / (hi - lo + 2); g.strokeStyle = TH.muted; g.lineWidth = 1; g.beginPath(); g.moveTo(x, yl); g.lineTo(x, yh); g.stroke(); g.fillStyle = TH.text; g.beginPath(); g.arc(x, yl, 2.2, 0, 7); g.arc(x, yh, 2.2, 0, 7); g.fill(); });
+    g.fillStyle = TH.muted; g.textAlign = "center"; [0, Math.floor(ks.length / 2), ks.length - 1].forEach(function (i) { var p2 = ks[i].split("-"); g.fillText(+p2[1] + "/" + +p2[2], 30 + (i + 0.5) * bw, H - 6); });
+    var tot = mins.reduce(function (a, b) { return a + b; }, 0), act = mins.filter(function (m) { return m > 0.5; }).length, ok = 0, all = 0; ks.forEach(function (k) { if (days[k]) { ok += days[k].good; all += days[k].sing; } });
+    var streak = 0; for (i = ks.length - 1; i >= 0; i--) { if (mins[i] > 0.5) streak++; else if (i < ks.length - 1) break; }
+    $("pg-stats").textContent = Math.round(tot) + " min over " + act + " days · " + (all ? Math.round(ok / all * 100) : 0) + "% in tune · streak " + streak + " day" + (streak === 1 ? "" : "s") + (hi > lo ? " · range " + noteLabel(lo) + "–" + noteLabel(hi) : "");
+    var S2 = exStats();
+    $("pg-best").innerHTML = S2.length ? S2.sort(function (a, b) { return b.best - a.best; }).slice(0, 6).map(function (o) { return esc(o.n) + ": <b>" + o.best + "%</b> (" + o.c + "×)"; }).join("<br>") : "Finish an exercise to see scores here.";
+    var wk = S2.filter(function (o) { return o.avg < 80; }).sort(function (a, b) { return a.avg - b.avg; }).slice(0, 5);
+    $("pg-weak").innerHTML = wk.length ? wk.map(function (o) { return esc(o.n) + ": average " + o.avg + "%"; }).join("<br>") + '<br><span class="small">The daily mix starts with these.</span>' : "Nothing under 80% yet.";
+  }
+  document.querySelectorAll("#pg-range button").forEach(function (b) { b.addEventListener("click", function () { PGR.d = +b.getAttribute("data-d"); document.querySelectorAll("#pg-range button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); pgDraw(); }); });
+  $("prog").addEventListener("toggle", function () { if (this.open) setTimeout(pgDraw, 0); });
 
   /* ---------- song (YouTube player) ---------- */
   function ytId(u) {
@@ -6857,6 +6893,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   slShow(); plogShow();
   $("sb-name").addEventListener("input", plogShow);
   /* ---------- Compose tab: short lessons, each with a hands-on task ---------- */
+  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", jam: "play", play: "play", charts: "play", rhythm: "play", build: "write", learn: "write" };
+  function tgShow(gp) {
+    document.querySelectorAll("#tab-groups button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-g") === gp)); });
+    document.querySelectorAll("#mode-seg button").forEach(function (b) { b.hidden = TG_OF[b.getAttribute("data-mode")] !== gp; });
+  }
+  document.querySelectorAll("#tab-groups button").forEach(function (b) { b.addEventListener("click", function () {
+    var gp = b.getAttribute("data-g"); tgShow(gp);
+    if (TG_OF[mode] !== gp) { var first = { sing: "free", play: "jam", write: "learn" }[gp], last = prefs.tgLast && prefs.tgLast[gp]; goTab(last || first); }
+  }); });
   function goTab(m) { var b = document.querySelector('button[data-mode="' + m + '"]'); if (b) b.click(); }
   function learnForm(spec, shift) {
     goTab("build"); if (GV.on || GV.ending) gvStop();
@@ -7353,12 +7398,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function saxWritten(m, wx) { var w = m + wx; while (w < 58) w += 12; while (w > 87) w -= 12; return w; }
   /* one sax fingering: written note name on top, octave key, then three left-hand and three right-hand keys */
   function miniSax(g, x, y, w, h, wnote, C, label) {
-    var wn = ((wnote % 12) + 12) % 12, ww = wnote; while (ww < 60) ww += 12; while (ww > 71) ww -= 12;
+    var wn = ((wnote % 12) + 12) % 12, ww = wnote; while (ww < 58) ww += 12; while (ww > 87) ww -= 12;
     var f = saxFing(ww), names = flats ? FLAT : SHARP, cx = x + w / 2, top = y + (label ? 16 : 2), r = Math.min(w / 6, (h - (label ? 20 : 4)) / 17);
     if (label) { g.fillStyle = C.ink; g.font = "700 13px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(names[wn], cx, y + 8); }
     if (!f) return;
     g.strokeStyle = C.ink; g.lineWidth = 1.3;
     g.beginPath(); g.arc(cx - r * 2, top + r, r * 0.6, 0, 7); if (f.oct) { g.fillStyle = C.dot; g.fill(); } g.stroke();
+    if (f.oct && h > 90) { g.fillStyle = C.dot; g.font = "700 8px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("oct", cx - r * 2, top + r * 2.3); }
     for (var k = 0; k < 3; k++) { var yy = top + r * 2.6 + k * r * 2.4; g.beginPath(); g.arc(cx, yy, r, 0, 7); if (f.lh & (1 << (2 - k))) { g.fillStyle = C.ink; g.fill(); } g.stroke(); }
     var ys = top + r * 2.6 + 3 * r * 2.4 - r * 0.4; g.beginPath(); g.moveTo(cx - r * 1.5, ys); g.lineTo(cx + r * 1.5, ys); g.stroke();
     for (k = 0; k < 3; k++) { var y2 = ys + r * 1.6 + k * r * 2.4; g.beginPath(); g.arc(cx, y2, r, 0, 7); if (f.rh & (1 << (2 - k))) { g.fillStyle = C.ink; g.fill(); } g.stroke(); }
@@ -7461,7 +7507,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         var wroot = DG.key + wx, wn = flats ? FLAT : SHARP;
         notes.forEach(function (iv, k) {
           var x = (k % per) * cw, y0 = Math.floor(k / per) * (ch + 26), wnote = saxWritten(DG.key + iv + 60, wx);
-          if (k && iv < notes[k - 1]) wnote += 12;
+          if (k && wnote <= saxWritten(DG.key + notes[k - 1] + 60, wx)) wnote += 12;
           miniSax(g, x + 4, y0, cw - 8, ch, wnote, C, true);
           if (k === DG.hiK) { g.strokeStyle = GOOD; g.lineWidth = 3; g.strokeRect(x + 2, y0, cw - 4, ch + 18); }
           g.fillStyle = C.mut; g.font = "11px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(DG_DEG[iv % 12] + " · sounds " + dgNm((DG.key + iv) % 12), x + cw / 2, y0 + ch + 10);
@@ -7679,13 +7725,29 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   /* ---------- Melody looper (Jam tab): record layers over the groove, locked to its bars ---------- */
   var LPR = { bars: 2, layers: [], armed: false, rec: null, anchor: null, srcs: [], sp: null, chunks: [] };
   function lpMsg(t) { $("lr-msg").textContent = t; }
+  /* Layers are kept in this browser (IndexedDB) so they survive closing the page. */
+  function lpDb(fn) { try { var rq = indexedDB.open("pitchy-looper", 1); rq.onupgradeneeded = function () { rq.result.createObjectStore("kv"); }; rq.onsuccess = function () { fn(rq.result); }; } catch (e) {} }
+  function lpPersist() {
+    var data = { bars: LPR.bars, bpm: Math.round(GV.bpm), style: GV.style.name, layers: LPR.layers.map(function (L) { return { sr: L.sr || L.buf.sampleRate, mute: L.mute, pcm: L.raw || L.buf.getChannelData(0) }; }) };
+    lpDb(function (db) { var tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(data, "loop"); });
+  }
+  function lpBufOf(L) { if (!L.buf) { L.buf = ac.createBuffer(1, L.raw.length, L.sr); L.buf.getChannelData(0).set(L.raw); } return L.buf; }
+  lpDb(function (db) {
+    var rq = db.transaction("kv").objectStore("kv").get("loop");
+    rq.onsuccess = function () {
+      var d = rq.result; if (!d || !d.layers || !d.layers.length) return;
+      LPR.bars = d.bars; $("lr-len").value = String(d.bars);
+      LPR.layers = d.layers.map(function (x) { return { raw: x.pcm, sr: x.sr, mute: x.mute, buf: null }; });
+      lpRender(); lpMsg(LPR.layers.length + " saved layer" + (LPR.layers.length > 1 ? "s" : "") + " loaded (recorded at " + d.bpm + " bpm" + (d.style ? ", " + d.style : "") + "). Keep that tempo so they line up.");
+    };
+  });
   function lpRender() {
     var host = $("lr-list"); host.innerHTML = "";
     LPR.layers.forEach(function (L, i) {
       var row = document.createElement("div"); row.className = "row"; row.style.alignItems = "center";
       row.innerHTML = '<span style="flex:1">Layer ' + (i + 1) + "</span>";
-      var mu = document.createElement("button"); mu.type = "button"; mu.className = "ghost"; mu.textContent = L.mute ? "Unmute" : "Mute"; mu.onclick = function () { L.mute = !L.mute; lpRender(); };
-      var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Delete"; dl.onclick = function () { LPR.layers.splice(i, 1); if (!LPR.layers.length) LPR.anchor = null; lpRender(); };
+      var mu = document.createElement("button"); mu.type = "button"; mu.className = "ghost"; mu.textContent = L.mute ? "Unmute" : "Mute"; mu.onclick = function () { L.mute = !L.mute; lpRender(); lpPersist(); };
+      var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Delete"; dl.onclick = function () { LPR.layers.splice(i, 1); if (!LPR.layers.length) LPR.anchor = null; lpRender(); lpPersist(); };
       row.appendChild(mu); row.appendChild(dl); host.appendChild(row);
     });
     $("lr-len").disabled = LPR.layers.length > 0; $("lr-save").disabled = $("lr-clear").disabled = !LPR.layers.length;
@@ -7695,7 +7757,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function lpBar(bar, t) {
     if (LPR.anchor == null && (LPR.armed || LPR.layers.length)) LPR.anchor = bar;
     if (LPR.anchor == null || (bar - LPR.anchor) % LPR.bars !== 0) return;
-    LPR.layers.forEach(function (L) { if (L.mute) return; var s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = +$("lr-vol").value; s.buffer = L.buf; s.connect(g); g.connect(output()); s.start(t); LPR.srcs.push(s); });
+    LPR.layers.forEach(function (L) { if (L.mute) return; var s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = +$("lr-vol").value; s.buffer = lpBufOf(L); s.connect(g); g.connect(output()); s.start(t); LPR.srcs.push(s); });
     if (LPR.srcs.length > 40) LPR.srcs.splice(0, 20);
     if (LPR.armed && !LPR.rec) {
       LPR.armed = false; var lat = rhLat(); LPR.rec = { t0: t + lat, t1: t + lat + lpLen() }; LPR.chunks = [];
@@ -7714,7 +7776,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (tSt > R.t1) {
         var len = Math.round((R.t1 - R.t0) * sr), buf = ac.createBuffer(1, len, sr), out = buf.getChannelData(0);
         LPR.chunks.forEach(function (c) { var off = Math.round((c.t - R.t0) * sr); for (var i = 0; i < c.d.length; i++) { var j = off + i; if (j >= 0 && j < len) out[j] = c.d[i]; } });
-        LPR.rec = null; LPR.chunks = []; LPR.layers.push({ buf: buf, mute: false }); lpRender();
+        LPR.rec = null; LPR.chunks = []; LPR.layers.push({ buf: buf, mute: false, sr: sr }); lpRender(); lpPersist();
         lpMsg("Layer " + LPR.layers.length + " recorded. It plays every " + LPR.bars + " bar" + (LPR.bars > 1 ? "s" : "") + " with the groove. Record another on top.");
       }
     };
@@ -7727,10 +7789,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       lpEnsureTap(); LPR.armed = true; lpRender();
       if (!GV.on) { $("gv-play").click(); lpMsg("Starting the groove. Recording begins at the top of the loop…"); } else lpMsg("Get ready: recording begins at the top of the next loop.");
     });
-    $("lr-clear").addEventListener("click", function () { if (!confirm("Delete all layers?")) return; LPR.layers = []; LPR.anchor = null; lpRender(); lpMsg(""); });
+    $("lr-clear").addEventListener("click", function () { if (!confirm("Delete all layers?")) return; LPR.layers = []; LPR.anchor = null; lpRender(); lpMsg(""); lpPersist(); });
     $("lr-save").addEventListener("click", function () {
-      var sr = ac.sampleRate, len = LPR.layers[0].buf.length, mix = new Float32Array(len);
-      LPR.layers.forEach(function (L) { if (L.mute) return; var d = L.buf.getChannelData(0); for (var i = 0; i < len; i++) mix[i] += d[i]; });
+      var sr = ac.sampleRate, len = lpBufOf(LPR.layers[0]).length, mix = new Float32Array(len);
+      LPR.layers.forEach(function (L) { if (L.mute) return; var d = lpBufOf(L).getChannelData(0); for (var i = 0; i < len && i < d.length; i++) mix[i] += d[i]; });
       var pk = 0; for (var i = 0; i < len; i++) pk = Math.max(pk, Math.abs(mix[i])); if (pk > 0.98) for (i = 0; i < len; i++) mix[i] *= 0.98 / pk;
       var b = ac.createBuffer(1, len, sr); b.getChannelData(0).set(mix);
       fileOut(wavBlob(b), "my-loop.wav", "lr-msg", "loop");
@@ -7753,7 +7815,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function mixMake(mins) {
     var d = new Date(), seed = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate() + mins;
     function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
-    function pickEx(test) { var c = []; EX.forEach(function (e, i) { if (test(e.group) && (!e.inst || e.inst.indexOf(player) >= 0)) c.push(i); }); return c.length ? c[Math.floor(rnd() * c.length)] : null; }
+    var avgOf = {}; exStats().forEach(function (o) { avgOf[o.n] = o.avg; });
+    function pickEx(test) {
+      var c = [], w = [], tot = 0;
+      EX.forEach(function (e, i) { if (test(e.group) && (!e.inst || e.inst.indexOf(player) >= 0)) { var a = avgOf[e.name], wt = a == null ? 1 : a < 80 ? 1 + (80 - a) / 10 : 0.5; c.push(i); w.push(wt); tot += wt; } });
+      if (!c.length) return null; var r = rnd() * tot; for (var j = 0; j < c.length; j++) { r -= w[j]; if (r <= 0) return c[j]; } return c[c.length - 1];
+    }
+    var weak = exStats().filter(function (o) { return o.avg < 80; }).sort(function (a, b) { return a.avg - b.avg; }), wIdx = null;
+    if (weak.length) { var wn2 = weak[Math.floor(rnd() * Math.min(3, weak.length))].n.replace(/ \(harmony\)$/, ""); EX.forEach(function (e, i) { if (wIdx == null && e.name === wn2) wIdx = i; }); }
     var plan = [
       ["Warm up", 3, { ex: pickEx(function (g) { return g === "Warm-ups"; }) }],
       ["Vocal workout", 3, { ex: pickEx(function (g) { return g === "Vocal workouts"; }) }],
@@ -7762,6 +7831,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       ["Instrument scale (Diagrams)", 2, { dg: (function () { var gi = Math.floor(rnd() * DG_SC.length); return [gi, Math.floor(rnd() * DG_SC[gi][1].length)]; })() }],
       ["Rhythm: bass or drum coach (Jam)", 2, { jam: rnd() < 0.5 ? "bass" : "drum" }]
     ];
+    if (wIdx != null) plan.splice(1, 0, ["Weak spot (average " + avgOf[EX[wIdx].name] + "%)", 3, { ex: wIdx }]);
     if (mins >= 30) plan.splice(3, 0, ["Artist style pattern", 3, { ex: pickEx(function (g) { return ARTIST_GROUPS.indexOf(g) >= 0; }) }], ["Genre pattern", 3, { ex: pickEx(function (g) { return STYLE_GROUPS.indexOf(g) >= 0; }) }], ["Melody shape", 2, { ex: pickEx(function (g) { return g === "Melody shapes"; }) }]),
       plan.push(["Long tones to finish", 3, { ex: pickEx(function (g) { return g === "Vocal workouts"; }), long: 1 }], ["Free sing or write over a groove", 4, { jam: "mel" }]);
     return plan;
@@ -8883,13 +8953,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     return null;
   }
   function setMode(m) {
+    if (TG_OF) { tgShow(TG_OF[m] || "sing"); prefs.tgLast = prefs.tgLast || {}; prefs.tgLast[TG_OF[m] || "sing"] = m; }
     if (m !== "exercise") { exStop(); if (pv.on) pvStop(); }
     if (m !== "range" && rf.step !== 3) rf.step = 0;
     if (m !== "song") songPause();
     if (m !== "jam" && m !== "build" && m !== "play") gvStop();
     if (m !== "rhythm") rhStop("Ready");
     mode = m; R = (m === "target" || m === "exercise" || (m === "song" && song.track)) ? 100 : 50;
-    document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
+    document.querySelectorAll("#mode-seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     ["target", "key", "range"].forEach(function (p) { $("panel-" + p).hidden = m !== p; });
     $("panel-ex").hidden = m !== "exercise";
     $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts"; if (m === "charts") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
@@ -8911,9 +8982,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (m !== "song") ytPause();
     setFlats(); renderKeyChips(true); rfRender(); applyScale(); showIdle();
   }
-  document.querySelectorAll(".seg button").forEach(function (b) {
+  document.querySelectorAll("#mode-seg button").forEach(function (b) {
     b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
   });
+  tgShow(TG_OF[mode] || "sing");
 
   /* ---------- display ---------- */
   function ungraded() { return mode === "exercise" && !sw("grade"); }
@@ -9155,6 +9227,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     history.push({ t: now, midi: plot, good: good, plain: ungraded() });
     voicedMs += dt;
     var rec = dayRec(); rec.sing += dt; daysDirty = true;
+    if (holdCur > 300 && !ungraded()) { var rm = Math.round(sm); if (rec.lo == null || rm < rec.lo) rec.lo = rm; if (rec.hi == null || rm > rec.hi) rec.hi = rm; }
     if (good) { goodMs += dt; rec.good += dt; holdCur += dt; holdGap = 0; if (holdCur > longest) longest = holdCur; }
     else { holdGap += dt; if (holdGap > 200) holdCur = 0; }
     stab.push(sm); if (stab.length > 8) stab.shift();
