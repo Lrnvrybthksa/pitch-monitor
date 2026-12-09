@@ -251,6 +251,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <button type="button" data-mode="jam" aria-pressed="false">Jam</button>
     <button type="button" data-mode="build" aria-pressed="false">Builder</button>
     <button type="button" data-mode="play" aria-pressed="false">Play along</button>
+    <button type="button" data-mode="chords" aria-pressed="false">Chords</button>
     <button type="button" data-mode="charts" aria-pressed="false">Diagrams</button>
     <button type="button" data-mode="learn" aria-pressed="false">Compose</button>
     <button type="button" data-mode="rhythm" aria-pressed="false">Rhythm</button>
@@ -827,15 +828,16 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   </section>
   <section class="panel" id="panel-dg" hidden>
     <p>Scales and chord progressions drawn for your instrument. Pick a style group, then a scale or progression.</p>
-    <div class="cats" id="dg-view" role="group" aria-label="What to show"><button type="button" data-v="scale">Scales</button><button type="button" data-v="prog">Chord progressions</button></div>
+    <div class="cats" id="dg-view" role="group" aria-label="What to show"><button type="button" data-v="scale">Scales</button><button type="button" data-v="prog">Progressions by style</button><button type="button" data-v="song">Song chords</button></div>
     <div class="row">
       <label class="fld" style="flex:1 1 130px">Instrument<select id="dg-inst"><option value="piano">Piano</option><option value="guitar">Guitar</option><option value="bass">Bass</option><option value="sopsax">Soprano sax</option><option value="altosax">Alto sax</option><option value="tensax">Tenor sax</option></select></label>
       <label class="fld" style="flex:1 1 110px">Key (concert)<select id="dg-key"></select></label>
     </div>
     <div class="row">
-      <label class="fld" style="flex:1 1 140px">Style<select id="dg-grp"></select></label>
+      <label class="fld" style="flex:1 1 140px"><span id="dg-grp-lbl">Style</span><select id="dg-grp"></select></label>
       <label class="fld" style="flex:2 1 200px">Pick one<select id="dg-item"></select></label>
     </div>
+    <div class="row" id="dg-song-row" hidden><button type="button" class="ghost" id="dg-song-pl" style="flex:1">Play the whole song in Play along</button></div>
     <div class="row" style="align-items:flex-end">
       <button type="button" class="ghost" id="dg-play" style="flex:1">Hear it</button>
       <button type="button" class="ghost" id="dg-pa" style="flex:1">Play along</button>
@@ -6922,7 +6924,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   slShow(); plogShow();
   $("sb-name").addEventListener("input", plogShow);
   /* ---------- Compose tab: short lessons, each with a hands-on task ---------- */
-  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", jam: "play", play: "play", charts: "play", rhythm: "play", build: "write", learn: "write" };
+  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", build: "write", learn: "write" };
   function tgShow(gp) {
     document.querySelectorAll("#tab-groups button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-g") === gp)); });
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.hidden = TG_OF[b.getAttribute("data-mode")] !== gp; });
@@ -7471,30 +7473,67 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     ["Jazz", [["Two-five-one", "ii7 V7 Imaj7"], ["Rhythm changes start", "Imaj7 vi7 ii7 V7"], ["Minor two-five-one", "iiø7 V7 i"], ["Long turnaround", "Imaj7 IV7 iii7 VI7 ii7 V7 Imaj7"]]],
     ["Gospel and soul", [["Church cadence", "I IV I V"], ["Gospel walk-down", "IVmaj7 iii7 ii7 Imaj7"], ["Minor-four gospel", "I I7 IV iv I"], ["Soul loop", "vi7 ii7 V7 Imaj7"]]],
     ["Blues", [["12-bar blues", "I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7"], ["Quick-change blues", "I7 IV7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7"], ["Minor blues", "i7 i7 i7 i7 iv7 iv7 i7 i7 bVI7 V7 i7 V7"]]],
+    ["Lorde style", [["Minimal two-chord", "I IV"], ["Dark minor loop", "i bVI bIII bVII"], ["Piano ballad", "I iii vi IV"], ["Minor-four color", "I IV iv I"], ["Suspended synth", "Isus4 I IVadd9 IV"], ["Dance piano", "vi IV I V"], ["Bittersweet turn", "IV V iii vi"], ["Folk strum", "I IVadd9 I V"], ["Moody descent", "i bVII bVI bVII"], ["Big-chorus lift", "IV I V vi"]]],
+    ["Camilo Sesto style", [["Romantic climb", "I iii IV V"], ["Ballad turnaround", "I vi ii7 V7"], ["Dramatic minor", "i iv V7 i"], ["Minor-four tears", "I I7 IV iv I V7"], ["Lush sevenths", "Imaj7 vi7 ii7 V7"], ["Key-change chorus", "I vi IV V"]]],
     ["Rock and metal", [["Epic minor", "i bVI bVII i"], ["Mixolydian rock", "I bVII IV I"], ["Phrygian riff", "i bII i bII"], ["Metal climb", "i bVII bVI bVII"]]]
   ];
-  var DG_Q = { "": [0,4,7], m: [0,3,7], "7": [0,4,7,10], maj7: [0,4,7,11], m7: [0,3,7,10], dim: [0,3,6], m7b5: [0,3,6,10] };
+  var DG_Q = { "": [0,4,7], sus4: [0,5,7], add9: [0,4,7,14], m: [0,3,7], "7": [0,4,7,10], maj7: [0,4,7,11], m7: [0,3,7,10], dim: [0,3,6], m7b5: [0,3,6,10] };
   var DG_DEG = ["1","♭2","2","♭3","3","4","♭5","5","♭6","6","♭7","7"], DG_RN = { I: 0, II: 2, III: 4, IV: 5, V: 7, VI: 9, VII: 11 };
   var DG = { pos: 0, hiPc: null, hiK: -1, pa: null, view: prefs.dgView || "scale", inst: prefs.dgInst || "piano", key: prefs.dgKey || 0, grp: 0, item: 0 };
   function dgParse(rn) {
     var m = /^(b|#)?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(.*)$/.exec(rn); if (!m) return null;
     var low = m[2] === m[2].toLowerCase(), suf = m[3], q;
-    if (suf === "ø7") q = "m7b5"; else if (suf === "°") q = "dim"; else if (suf === "maj7") q = "maj7"; else if (suf === "7") q = low ? "m7" : "7"; else q = low ? "m" : "";
+    if (suf === "sus4") q = "sus4"; else if (suf === "add9") q = "add9"; else if (suf === "ø7") q = "m7b5"; else if (suf === "°") q = "dim"; else if (suf === "maj7") q = "maj7"; else if (suf === "7") q = low ? "m7" : "7"; else q = low ? "m" : "";
     var semi = DG_RN[m[2].toUpperCase()] + (m[1] === "b" ? -1 : m[1] === "#" ? 1 : 0);
     return { semi: (semi + 12) % 12, q: q, rn: rn };
   }
   function dgNm(pc, key) { key = key == null ? DG.key : key; return (DG_DEG[(pc - key + 12) % 12].indexOf("♭") >= 0 ? FLAT : dgNames())[pc % 12]; }
   function dgNames() { return [5, 10, 3, 8, 1].indexOf(DG.key) >= 0 ? FLAT : SHARP; }
-  function dgList() { return DG.view === "scale" ? DG_SC : DG_PR; }
+  var DG_SONG = null;
+  function dgSongs() {
+    if (DG_SONG) return DG_SONG;
+    var by = {}, order = [];
+    SONGMAPS.forEach(function (sm) {
+      if (!by[sm.artist]) { by[sm.artist] = []; order.push(sm.artist); }
+      var seen = {};
+      sm.secs.forEach(function (sec) { if (seen[sec[0]]) return; seen[sec[0]] = 1; by[sm.artist].push([sm.title + " · " + sec[0], String(sec[1]), sm]); });
+    });
+    DG_SONG = order.map(function (a) { return [a, by[a]]; }); return DG_SONG;
+  }
+  var DG_SFX = { "": [0,4,7], m: [0,3,7], "7": [0,4,7,10], maj7: [0,4,7,11], m7: [0,3,7,10], dim: [0,3,6], dim7: [0,3,6,9], m7b5: [0,3,6,10], aug: [0,4,8], sus4: [0,5,7], sus2: [0,2,7], sus: [0,5,7], add9: [0,4,7,14], madd9: [0,3,7,14], "6": [0,4,7,9], m6: [0,3,7,9], "9": [0,4,7,10,14], maj9: [0,4,7,11,14], m9: [0,3,7,10,14], "7sus4": [0,5,7,10], "5": [0,7] };
+  function dgSongChords() {
+    var it = dgList()[DG.grp][1][DG.item], sm = it[2], shift = (DG.key - sm.key + 12) % 12, nn = dgNames(), out = [], PCN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    it[1].split(/[\s|]+/).forEach(function (tok) {
+      var m = /^([A-G])(#|b)?([^\/:]*)(?:\/([A-G])(#|b)?)?/.exec(tok.replace(/:.*$/, "")); if (!m) return;
+      var root = (PCN[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + shift + 24) % 12, suf = m[3] || "", tones = DG_SFX[suf];
+      if (!tones) tones = /^m(?!aj)/.test(suf) ? (/7/.test(suf) ? DG_SFX.m7 : DG_SFX.m) : /maj7/.test(suf) ? DG_SFX.maj7 : /7/.test(suf) ? DG_SFX["7"] : DG_SFX[""];
+      var bass = m[4] ? "/" + nn[(PCN[m[4]] + (m[5] === "#" ? 1 : m[5] === "b" ? -1 : 0) + shift + 24) % 12] : "";
+      if (out.length && out[out.length - 1].name === nn[root] + suf + bass) return;
+      if (out.length < 32) out.push({ root: root, tones: tones, name: nn[root] + suf + bass, rn: "" });
+    });
+    DG.rep = 1;
+    for (var per = 1; per <= out.length / 2; per++) {
+      if (out.length % per) continue;
+      var ok = true; for (var i = per; i < out.length; i++) if (out[i].name !== out[i % per].name) { ok = false; break; }
+      if (ok) { DG.rep = out.length / per; out = out.slice(0, per); break; }
+    }
+    return out.slice(0, 16);
+  }
+  function dgList() { return DG.view === "scale" ? DG_SC : DG.view === "song" ? dgSongs() : DG_PR; }
   function dgFill() {
     var L = dgList(); DG.grp = Math.min(DG.grp, L.length - 1);
     $("dg-grp").innerHTML = L.map(function (g, i) { return '<option value="' + i + '">' + g[0] + "</option>"; }).join(""); $("dg-grp").value = DG.grp;
     var items = L[DG.grp][1]; DG.item = Math.min(DG.item, items.length - 1);
-    $("dg-item").innerHTML = items.map(function (it, i) { return '<option value="' + i + '">' + it[0] + (DG.view === "prog" ? " (" + it[1] + ")" : "") + "</option>"; }).join(""); $("dg-item").value = DG.item;
+    if (DG.view === "song") { var hh = "", lastT = null; items.forEach(function (it, i) { if (it[2].title !== lastT) { if (lastT !== null) hh += "</optgroup>"; lastT = it[2].title; hh += '<optgroup label="' + esc(lastT) + '">'; } hh += '<option value="' + i + '">' + esc(it[0]) + "</option>"; }); $("dg-item").innerHTML = hh + "</optgroup>"; }
+    else $("dg-item").innerHTML = items.map(function (it, i) { return '<option value="' + i + '">' + esc(it[0]) + (DG.view === "prog" ? " (" + it[1] + ")" : "") + "</option>"; }).join("");
+    $("dg-item").value = DG.item;
+    $("dg-song-row").hidden = DG.view !== "song"; $("dg-grp-lbl").textContent = DG.view === "song" ? "Artist" : "Style";
+    if (DG.view === "song" && !DG.keyHeld) { DG.key = items[DG.item][2].key; $("dg-key").value = DG.key; }
     document.querySelectorAll("#dg-view button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-v") === DG.view)); });
     dgDraw();
   }
   function dgChords() {
+    if (DG.view === "song") return dgSongChords();
     var nn = dgNames();
     return dgList()[DG.grp][1][DG.item][1].split(" ").map(function (rn) {
       var p = dgParse(rn), root = (DG.key + p.semi) % 12;
@@ -7549,7 +7588,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       chs.forEach(function (c, k) {
         var x = (k % per2) * cw2, y0 = Math.floor(k / per2) * (chh + 8);
         g.fillStyle = C.ink; g.font = "700 17px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(c.name, x + cw2 / 2, y0 + 11);
-        g.fillStyle = C.mut; g.font = "11px system-ui, sans-serif"; g.fillText(c.rn, x + cw2 / 2, y0 + 27);
+        if (c.rn) { g.fillStyle = C.mut; g.font = "11px system-ui, sans-serif"; g.fillText(c.rn, x + cw2 / 2, y0 + 27); }
         var dy = y0 + 36, dh = chh - 40;
         if (k === DG.hiK) { g.strokeStyle = GOOD; g.lineWidth = 3; g.strokeRect(x + 2, y0 - 2, cw2 - 4, chh + 4); }
         if (DG.inst === "piano") miniPiano(g, x + 6, dy + 4, cw2 - 12, dh - 6, c, C);
@@ -7557,7 +7596,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         else if (DG.inst === "bass") miniBass(g, x + 6, dy, cw2 - 12, dh, c, C);
         else { miniSax(g, x + 6, dy, cw2 - 12, dh - 14, c.root + wx + 60, C, true); g.fillStyle = C.mut; g.font = "10px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("arp: " + c.tones.map(function (t) { return dgNames()[(c.root + t + wx) % 12]; }).join(" "), x + cw2 / 2, y0 + chh - 4); }
       });
-      info = "Chords: " + chs.map(function (c) { return c.name; }).join(" – ") + (sax ? "   ·   Sax shows the written root fingering and written chord notes (arp) for " + SAX_NAME[DG.inst] + "." : DG.inst === "bass" ? "   ·   Bass: root (big dot) and fifth." : "");
+      if (DG.view === "song") { var smx = dgList()[DG.grp][1][DG.item][2]; info = (DG.key !== smx.key ? "Moved from " + SHARP[smx.key] + " to " + SHARP[DG.key] + ". " : "Original key " + SHARP[smx.key] + (smx.capo ? ", capo " + smx.capo + " on the chord sheet" : "") + ". ") + "From a fan chord sheet; repeats of the same chord are shown once. "; } else info = "";
+      info += "Chords: " + chs.map(function (c) { return c.name; }).join(" – ") + (DG.view === "song" && DG.rep > 1 ? "  (repeats ×" + DG.rep + ")" : "") + (sax ? "   ·   Sax shows the written root fingering and written chord notes (arp) for " + SAX_NAME[DG.inst] + "." : DG.inst === "bass" ? "   ·   Bass: root (big dot) and fifth." : "");
     }
     $("dg-info").textContent = info;
     $("dg-posw").hidden = !(DG.view === "scale" && (DG.inst === "guitar" || DG.inst === "bass"));
@@ -7612,14 +7652,16 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     $("dg-key").addEventListener("change", function () { DG.key = +this.value; prefs.dgKey = DG.key; savePrefs(); dgDraw(); });
     $("dg-inst").addEventListener("change", function () { DG.inst = this.value; prefs.dgInst = DG.inst; savePrefs(); dgDraw(); });
     $("dg-grp").addEventListener("change", function () { DG.grp = +this.value; DG.item = 0; dgFill(); });
-    $("dg-item").addEventListener("change", function () { DG.item = +this.value; dgDraw(); });
+    $("dg-item").addEventListener("change", function () { DG.item = +this.value; DG.keyHeld = false; dgFill(); });
+    $("dg-key").addEventListener("change", function () { DG.keyHeld = DG.view === "song"; });
+    $("dg-song-pl").addEventListener("click", function () { var sm = dgList()[DG.grp][1][DG.item][2]; goTab("play"); setTimeout(function () { var sel = $("sm-genre"); if (sel) { sel.value = ""; sel.dispatchEvent(new Event("change")); } $("sm-q").value = sm.title; $("sm-q").dispatchEvent(new Event("input")); setTimeout(function () { var o = [].filter.call($("sm-song").options, function (x) { return x.textContent.indexOf(sm.title) >= 0; })[0]; if (o) { $("sm-song").value = o.value; $("sm-song").dispatchEvent(new Event("change")); $("sm-load").click(); } }, 80); }, 60); });
     document.querySelectorAll("#dg-view button").forEach(function (b) { b.addEventListener("click", function () { DG.view = b.getAttribute("data-v"); prefs.dgView = DG.view; savePrefs(); DG.grp = 0; DG.item = 0; dgFill(); }); });
     $("dg-play").addEventListener("click", dgPlay);
     $("dg-pa").addEventListener("click", function () { if (DG.pa) dgPaStop(); else dgPaStart(); });
     $("dg-pos").addEventListener("change", function () { DG.pos = +this.value; dgDraw(); });
     ["dg-key", "dg-inst", "dg-grp", "dg-item"].forEach(function (id) { $(id).addEventListener("change", dgPaStop); });
     document.querySelectorAll("#dg-view button").forEach(function (b) { b.addEventListener("click", dgPaStop); });
-    window.addEventListener("resize", function () { if (mode === "charts") dgDraw(); });
+    window.addEventListener("resize", function () { if (mode === "charts" || mode === "chords") dgDraw(); });
   })();
 
   /* ---------- Backup: everything this app keeps on this device, to one file and back ---------- */
@@ -7832,8 +7874,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   /* ---------- Drum coach: practice beats by style ---------- */
   (function () {
     var DR = [["", "The groove that's playing"], ["rock", "Rock beat"], ["halftime", "Half-time rock"], ["cumbia", "Cumbia"], ["grupcumbia", "Grupera cumbia"], ["corrido", "Corrido / norteño polka"], ["vals", "Ranchera waltz (3/4)"], ["huapango", "Huapango"], ["bolero", "Bolero"], ["tumbado", "Corrido tumbado"], ["ballad", "Pop ballad"], ["dreampop", "Dream pop"], ["minimal", "Minimal electro-pop"], ["swing", "Swing"], ["bossa", "Bossa nova"], ["blues", "Blues shuffle"], ["gallop", "Metal gallop"]];
+    var LD = ["Royals", "Tennis Court", "Team", "Green Light", "Supercut", "Perfect Places", "Solar Power", "Stoned at the Nail Salon", "What Was That", "Man of the Year"];
     var ids = STYLES.map(function (s) { return s.id; });
-    $("dc-beat").innerHTML = DR.filter(function (d) { return !d[0] || ids.indexOf(d[0]) >= 0; }).map(function (d) { return '<option value="' + d[0] + '">' + d[1] + "</option>"; }).join("");
+    $("dc-beat").innerHTML = '<optgroup label="Styles">' + DR.filter(function (d) { return !d[0] || ids.indexOf(d[0]) >= 0; }).map(function (d) { return '<option value="' + d[0] + '">' + d[1] + "</option>"; }).join("") + '</optgroup><optgroup label="Lorde studies">' +
+      LD.map(function (nm) { var st = STYLES.filter(function (x) { return x.name === nm; })[0]; return st ? '<option value="' + st.id + '">Lorde: ' + nm + "</option>" : ""; }).join("") + "</optgroup>";
     $("dc-beat").addEventListener("change", function () {
       if (!this.value) return; var was = GV.on; if (was) gvStop(); gvPick(this.value); gvApply && gvApply(""); DC.exp = []; DC.tag = "";
       $("dc-fb").textContent = "Loaded " + this.options[this.selectedIndex].text + ". Press Play groove and tap along."; if (was) $("gv-play").click();
@@ -8341,7 +8385,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     ["Bolero", [[0, "r"], [6, "5"], [8, "5"]], 75, "Long root on 1, then the fifth on the and of 2 and again on 3. Smooth and sustained."],
     ["Disco octaves", [[0, "r"], [2, "8"], [4, "r"], [6, "8"], [8, "r"], [10, "8"], [12, "r"], [14, "8"]], 90, "Root, octave, root, octave on the eighths. Short, bouncy notes."],
     ["Funk sixteenths", [[0, "r"], [3, "r"], [6, "5"], [10, "r"], [12, "8"]], 80, "Count 1 e and a. Hits on 1, the a of 1, the and of 2, the and of 3 and on 4. Start slow."],
-    ["Walking quarters", [[0, "r"], [4, "3"], [8, "5"], [12, "a"]], 90, "Root, third, fifth, then a half step into the next chord. One note on every beat."]
+    ["Walking quarters", [[0, "r"], [4, "3"], [8, "5"], [12, "a"]], 90, "Root, third, fifth, then a half step into the next chord. One note on every beat."],
+    ["Lorde: sub with space (Royals feel)", [[0, "r"], [10, "r"]], 85, "A deep root on 1, then one more on the and of 3, and lots of silence. The space is the groove: don't fill it. Loads the Royals groove.", "Royals"],
+    ["Lorde: 808 hits (Tennis Court feel)", [[0, "r"], [7, "r"], [10, "r"]], 92, "Root on 1, then the a of 2 and the and of 3. Short, punchy, like an 808 kick-bass. Loads Tennis Court.", "Tennis Court"],
+    ["Lorde: piano-house off-beats (Green Light feel)", [[2, "r"], [6, "r"], [10, "r"], [14, "r"]], 110, "Every and: 1 AND 2 AND 3 AND 4 AND. The kick takes the beats, the bass answers in between. Start at 110 and work up. Loads Green Light.", "Green Light"],
+    ["Lorde: syncopated synth bass (Supercut feel)", [[0, "r"], [3, "r"], [6, "r"], [10, "5"], [12, "r"]], 100, "1, the a of 1, the and of 2, the and of 3, 4. A pushing, driving line. Loads Supercut.", "Supercut"],
+    ["Lorde: long root and pickup (ballad feel)", [[0, "r"], [14, "a"]], 70, "Hold the root all bar, then one pickup note on the and of 4 that leads to the next chord. Loads Liability.", "Liability"],
+    ["Lorde: folk strum bass (Solar Power feel)", [[0, "r"], [6, "5"], [8, "r"], [12, "5"]], 88, "Root and fifth with a little push on the and of 2, like a bass player in a 70s folk-pop band. Loads Solar Power.", "Solar Power"],
+    ["Lorde: dance drive with octaves (Virgin feel)", [[0, "r"], [4, "r"], [6, "8"], [8, "r"], [12, "r"], [14, "8"]], 105, "Roots on the beats with an octave jump on the and of 2 and the and of 4. Loads What Was That.", "What Was That"]
   ];
   /* ---------- write your own bass line: a tap grid of chord notes, so the line follows the chords ---------- */
   var BG_ROWS = [["8", "Octave up"], ["7", "7th"], ["6", "6th"], ["5", "5th"], ["4", "4th"], ["3", "3rd"], ["2", "2nd"], ["r", "Root"], ["5d", "Low 5th"], ["a", "½ below next"], ["ab", "½ above next"], ["an", "Next root early"]];
@@ -8393,14 +8444,16 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   bgList();
   /* ---------- bass rhythm coach: a counting strip, a click on the bass notes, and a timing check by tap or mic ---------- */
   var BC = { exp: [], click: false, mute: false, hits: 0, ok: 0, streak: 0, best: 0, sum: 0, n: 0, an: null, mbuf: null, lastT: 0, lastOn: 0, slow: 0.01 };
-  [["1. Start here: long notes", [0, 1]], ["2. Steady beats", [2, 3, 4]], ["3. Off-beats (syncopation)", [5, 6]], ["4. Latin and Mexican styles", [7, 8, 9]], ["5. Dance, funk and walking", [10, 11, 12]]].forEach(function (grp) {
+  [["1. Start here: long notes", [0, 1]], ["2. Steady beats", [2, 3, 4]], ["3. Off-beats (syncopation)", [5, 6]], ["4. Latin and Mexican styles", [7, 8, 9]], ["5. Dance, funk and walking", [10, 11, 12]], ["6. Lorde studies", [13, 14, 15, 16, 17, 18, 19]]].forEach(function (grp) {
     var og = document.createElement("optgroup"); og.label = grp[0];
     grp[1].forEach(function (i) { var o = document.createElement("option"); o.value = String(i); o.textContent = BASS_DRILLS[i][0]; og.appendChild(o); });
     $("bc-drill").appendChild(og);
   });
   $("bc-drill").addEventListener("change", function (e) {
     var v = e.target.value; if (v === "") { $("bc-tip").textContent = "Using the groove’s bass line. Pick a pattern above to practice a specific rhythm."; return; }
-    var d = BASS_DRILLS[+v]; BG.data = { a: d[1].map(function (q) { return q.slice(); }), b: [], two: false, steps: 16 }; BG.bar = 0; bgStore(); bgUse(); if ($("bg-box").open) bgDraw();
+    var d = BASS_DRILLS[+v];
+    if (d[4]) { var st0 = STYLES.filter(function (x) { return x.name === d[4]; })[0]; if (st0 && GV.style.id !== st0.id) { var wasOn = GV.on; if (wasOn) gvStop(); gvPick(st0.id); if (wasOn) $("gv-play").click(); } }
+    BG.data = { a: d[1].map(function (q) { return q.slice(); }), b: [], two: false, steps: 16 }; BG.bar = 0; bgStore(); bgUse(); if ($("bg-box").open) bgDraw();
     $("bc-tip").textContent = d[3] + " Suggested tempo: " + d[2] + " bpm.";
     if (!GV.on) { $("gv-bpm").value = d[2]; gvApply(""); }
   });
@@ -9163,7 +9216,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     ["target", "key", "range"].forEach(function (p) { $("panel-" + p).hidden = m !== p; });
     $("panel-ex").hidden = m !== "exercise";
-    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts"; $("panel-ear").hidden = m !== "ear"; if (m === "charts") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
+    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
     if (m === "jam") setTimeout(function () { gvGridIdle(); jmDraw(); }, 0);
     if (m === "build") {
       if (GV.on && !GV.song) gvStop();
@@ -9174,8 +9227,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     } else if ($("sf-body").parentNode !== $("sf-box")) $("sf-box").appendChild($("sf-body"));
     /* in the Jam tab the song form stays off unless you turned it on there yourself */
     if (m === "jam" && SF.on !== !!prefs.sfJam) { if (GV.on || GV.ending) gvStop(); SF.on = !!prefs.sfJam; $("sf-on").checked = SF.on; $("sf-body").hidden = !SF.on; $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; setTimeout(gvWho, 0); }
-    document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "ear"; card.hidden = m === "play" || m === "charts" || m === "ear"; toggle.hidden = (m === "play" || m === "charts" || m === "ear") && !running;
-    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "ear" || !sw("kb");
+    document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "chords" || m === "ear"; card.hidden = m === "play" || m === "charts" || m === "chords" || m === "ear"; toggle.hidden = (m === "play" || m === "charts" || m === "chords" || m === "ear") && !running;
+    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || !sw("kb");
     if (m === "exercise") { setFlats(); renderChips(); }
     kbHint();
     $("panel-song").hidden = m !== "song";
