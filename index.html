@@ -194,7 +194,7 @@ canvas { border-radius: 14px; }
 .kw.hit { background: #c3cbff; } .kbk.hit { background: #5a66c4; }
 .kw.sung.good, .kbk.sung.good { background: var(--good); color: #07210f; }
 .kw.sung.neut, .kbk.sung.neut { background: var(--accent); color: var(--accent-ink); }
-.kw.sung.warn, .kbk.sung.warn { background: var(--warn); color: #2b2203; }
+.kw.sung.warn, .kbk.sung.warn { background: var(--warn); color: var(--warn-ink, #2b2203); }
 .kw.tgt::after, .kbk.tgt::after { content: ""; position: absolute; left: 50%; bottom: 24px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(143,157,255,.4), 0 0 0 4px #0b0d13; }
 .kbk.tgt::after { bottom: 8px; }
 #kb-hint { padding: 8px 16px 0; }
@@ -1113,9 +1113,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <summary>Settings</summary>
     <div class="settings">
       <div class="tol">
-        <div class="tol-row"><span>Green when within</span><b id="tol-val">±15¢</b></div>
+        <div class="tol-row"><span>On pitch when within</span><b id="tol-val">±15¢</b></div>
         <input id="tol" type="range" min="5" max="35" value="15" step="1" aria-label="Tolerance in cents">
       </div>
+      <label class="fld">Pitch smoothing (arrow and line)<select id="smooth-sel"><option value="0">Off (raw, like before)</option><option value="1">Light</option><option value="2">Smooth</option><option value="3">Extra smooth</option></select></label>
       <div class="tol">
         <div class="tol-row"><span>A4 reference</span><b id="a4-val">440 Hz</b></div>
         <input id="a4" type="range" min="430" max="450" value="440" step="1" aria-label="A4 reference frequency">
@@ -1145,6 +1146,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <section class="panel">
         <h2>Colors and designs</h2>
         <div class="themes" id="theme-grid"></div>
+        <label class="fld">On pitch / off pitch colors<select id="pcol-sel"><option value="">Match the skin</option><option value="green">Green / white</option><option value="blue">Blue / white</option><option value="red">Red / white</option><option value="teal">Teal / white</option><option value="classic">Classic green / yellow</option></select></label>
         <h2>Your own colors</h2>
         <label class="pick">Background<input type="color" id="c-bg"></label>
         <label class="pick">Text<input type="color" id="c-text"></label>
@@ -1187,18 +1189,22 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
 
   /* ---------- colors and designs ---------- */
   var THEMES = {
-    midnight: { name: "Midnight", good: "#38bdf8", bg: "#0b0d13", text: "#eef1f6", note: "#8f9dff", accent: "#8f9dff", panel: "#141824", img: "radial-gradient(900px 420px at 50% -120px, #1c2452 0%, rgba(28,36,82,0) 70%) no-repeat" },
-    red: { name: "Red", good: "#ffd0d0", bg: "#b10f1a", text: "#ffffff", note: "#ffffff", accent: "#111111" },
-    redblack: { name: "Red and black", good: "#ff9a9a", bg: "#c1121f", text: "#0a0a0a", note: "#0a0a0a", accent: "#0a0a0a" },
-    blackred: { name: "Black and red", good: "#ff5c5c", bg: "#090909", text: "#ffe1e1", note: "#ff2e2e", accent: "#ff2e2e" },
-    fire: { name: "Fire", good: "#ff3b30", bg: "#170400", text: "#fff1dc", note: "#ffb300", accent: "#ff7a00", fx: "flame", img: "radial-gradient(130% 62% at 50% 108%, #ffb300 0%, #ff6a00 22%, #c21f00 46%, rgba(23,4,0,0) 76%) no-repeat" },
-    blueflame: { name: "Blue flame", good: "#3b82f6", bg: "#020512", text: "#e2f3ff", note: "#7dd3fc", accent: "#38bdf8", fx: "flame", img: "radial-gradient(130% 62% at 50% 108%, #e0f7ff 0%, #38bdf8 20%, #1d4ed8 46%, rgba(2,5,18,0) 76%) no-repeat" },
-    lava: { name: "Lava", good: "#ff3b30", bg: "#120301", text: "#ffe9d6", note: "#ff9100", accent: "#ff3d00", fx: "lava", size: "220% 220%", img: "radial-gradient(38% 26% at 18% 22%, rgba(255,61,0,.75), rgba(255,61,0,0) 70%), radial-gradient(34% 24% at 82% 48%, rgba(255,145,0,.7), rgba(255,145,0,0) 70%), radial-gradient(46% 30% at 40% 78%, rgba(213,0,0,.8), rgba(213,0,0,0) 70%), radial-gradient(30% 20% at 70% 12%, rgba(255,214,0,.45), rgba(255,214,0,0) 70%)" },
-    sunset: { name: "Sunset", bg: "#1b0b2e", text: "#ffeede", note: "#ffb86b", accent: "#ff7eb6", img: "linear-gradient(180deg, rgba(27,11,46,0) 30%, rgba(214,60,120,.5) 75%, rgba(255,140,60,.75) 100%) no-repeat" },
-    ocean: { name: "Ocean", good: "#38bdf8", bg: "#04202b", text: "#e6fbff", note: "#5eead4", accent: "#22d3ee", img: "linear-gradient(180deg, rgba(34,211,238,.18) 0%, rgba(4,32,43,0) 55%) no-repeat" },
-    forest: { name: "Forest", bg: "#0c1a10", text: "#eef6e6", note: "#a3e635", accent: "#84cc16" },
-    neon: { name: "Neon", bg: "#07010f", text: "#f6e9ff", note: "#39ff14", accent: "#ff2bd6", img: "radial-gradient(700px 360px at 50% -80px, rgba(255,43,214,.35), rgba(255,43,214,0) 70%) no-repeat" },
-    paper: { name: "Paper", bg: "#f5efe3", text: "#1c1a15", note: "#1c1a15", accent: "#9a4a0c" }
+    midnight: { name: "Midnight", good: "#38bdf8", off: "#f9a8d4", bg: "#0b0d13", text: "#eef1f6", note: "#8f9dff", accent: "#8f9dff", panel: "#141824", img: "radial-gradient(900px 420px at 50% -120px, #1c2452 0%, rgba(28,36,82,0) 70%) no-repeat" },
+    red: { name: "Red", good: "#ffffff", off: "#1a0000", bg: "#b10f1a", text: "#ffffff", note: "#ffffff", accent: "#111111" },
+    redblack: { name: "Red and black", good: "#0a0a0a", off: "#ffffff", bg: "#c1121f", text: "#0a0a0a", note: "#0a0a0a", accent: "#0a0a0a" },
+    blackred: { name: "Black and red", good: "#ff2e2e", off: "#ffffff", bg: "#090909", text: "#ffe1e1", note: "#ff2e2e", accent: "#ff2e2e" },
+    fire: { name: "Fire", good: "#ff3b30", off: "#fff1dc", bg: "#170400", text: "#fff1dc", note: "#ffb300", accent: "#ff7a00", fx: "flame", img: "radial-gradient(130% 62% at 50% 108%, #ffb300 0%, #ff6a00 22%, #c21f00 46%, rgba(23,4,0,0) 76%) no-repeat" },
+    blueflame: { name: "Blue flame", good: "#3b82f6", off: "#e2f3ff", bg: "#020512", text: "#e2f3ff", note: "#7dd3fc", accent: "#38bdf8", fx: "flame", img: "radial-gradient(130% 62% at 50% 108%, #e0f7ff 0%, #38bdf8 20%, #1d4ed8 46%, rgba(2,5,18,0) 76%) no-repeat" },
+    lava: { name: "Lava", good: "#ff3b30", off: "#ffe9d6", bg: "#120301", text: "#ffe9d6", note: "#ff9100", accent: "#ff3d00", fx: "lava", size: "220% 220%", img: "radial-gradient(38% 26% at 18% 22%, rgba(255,61,0,.75), rgba(255,61,0,0) 70%), radial-gradient(34% 24% at 82% 48%, rgba(255,145,0,.7), rgba(255,145,0,0) 70%), radial-gradient(46% 30% at 40% 78%, rgba(213,0,0,.8), rgba(213,0,0,0) 70%), radial-gradient(30% 20% at 70% 12%, rgba(255,214,0,.45), rgba(255,214,0,0) 70%)" },
+    sunset: { name: "Sunset", good: "#ff7eb6", off: "#ffeede", bg: "#1b0b2e", text: "#ffeede", note: "#ffb86b", accent: "#ff7eb6", img: "linear-gradient(180deg, rgba(27,11,46,0) 30%, rgba(214,60,120,.5) 75%, rgba(255,140,60,.75) 100%) no-repeat" },
+    ocean: { name: "Ocean", good: "#38bdf8", off: "#fda4af", bg: "#04202b", text: "#e6fbff", note: "#5eead4", accent: "#22d3ee", img: "linear-gradient(180deg, rgba(34,211,238,.18) 0%, rgba(4,32,43,0) 55%) no-repeat" },
+    forest: { name: "Forest", good: "#4ade80", off: "#eef6e6", bg: "#0c1a10", text: "#eef6e6", note: "#a3e635", accent: "#84cc16" },
+    neon: { name: "Neon", good: "#39ff14", off: "#ff2bd6", bg: "#07010f", text: "#f6e9ff", note: "#39ff14", accent: "#ff2bd6", img: "radial-gradient(700px 360px at 50% -80px, rgba(255,43,214,.35), rgba(255,43,214,0) 70%) no-repeat" },
+    emerald: { name: "Emerald", good: "#22c55e", off: "#ffffff", bg: "#04140c", text: "#e9fbef", note: "#34d399", accent: "#10b981", img: "radial-gradient(900px 420px at 50% -120px, rgba(16,185,129,.28) 0%, rgba(16,185,129,0) 70%) no-repeat" },
+    deepblue: { name: "Deep blue", good: "#3b82f6", off: "#ffffff", bg: "#050b24", text: "#e6edff", note: "#60a5fa", accent: "#3b82f6", img: "radial-gradient(900px 420px at 50% -120px, rgba(59,130,246,.3) 0%, rgba(59,130,246,0) 70%) no-repeat" },
+    teal: { name: "Teal", good: "#2dd4bf", off: "#ffffff", bg: "#032a2a", text: "#e6fffb", note: "#5eead4", accent: "#14b8a6" },
+    turquoise: { name: "Turquoise", good: "#40e0d0", off: "#fff1f2", bg: "#06404a", text: "#ecfeff", note: "#7ff3e6", accent: "#22d3ee", img: "linear-gradient(180deg, rgba(64,224,208,.25) 0%, rgba(6,64,74,0) 60%) no-repeat" },
+    paper: { name: "Paper", good: "#15803d", off: "#c2410c", bg: "#f5efe3", text: "#1c1a15", note: "#1c1a15", accent: "#9a4a0c" }
   };
   var TH = {}, themeReady = false;
   function rgbOf(h) { h = h.replace("#", ""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
@@ -1212,7 +1218,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var t = prefs.theme;
     if (t && t.id === "custom" && t.bg && t.text && t.note && t.accent) return { name: "Custom", bg: t.bg, text: t.text, note: t.note, accent: t.accent, id: "custom" };
     var id = t && THEMES[t.id] ? t.id : "midnight", th = THEMES[id];
-    return { name: th.name, bg: th.bg, text: th.text, note: th.note, accent: th.accent, panel: th.panel, img: th.img, fx: th.fx, size: th.size, good: th.good, id: id };
+    return { name: th.name, bg: th.bg, text: th.text, note: th.note, accent: th.accent, panel: th.panel, img: th.img, fx: th.fx, size: th.size, good: th.good, off: th.off, id: id };
   }
   function applyTheme() {
     var t = curTheme(), dark = lum(t.bg) < 0.5, st = root.style;
@@ -1227,7 +1233,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     st.setProperty("--bg-image", t.img || "none"); st.setProperty("--bg-size", t.size || "auto");
     st.setProperty("color-scheme", dark ? "dark" : "light");
     if (t.fx && sw("anim")) root.setAttribute("data-fx", t.fx); else root.removeAttribute("data-fx");
-    GOOD = t.good || "#2fd27a"; st.setProperty("--good", GOOD); st.setProperty("--good-ink", inkFor(GOOD));
+    GOOD = t.good || "#2fd27a"; WARN = t.off || (dark ? "#ffffff" : "#c2410c");
+    var PC = { green: ["#22c55e", dark ? "#ffffff" : "#111111"], blue: ["#3b82f6", dark ? "#ffffff" : "#111111"], red: ["#ff2e2e", dark ? "#ffffff" : "#111111"], teal: ["#2dd4bf", dark ? "#ffffff" : "#111111"], classic: ["#2fd27a", "#f5c518"] }[prefs.pcol];
+    if (PC) { GOOD = PC[0]; WARN = PC[1]; }
+    st.setProperty("--good", GOOD); st.setProperty("--good-ink", inkFor(GOOD)); st.setProperty("--warn", WARN); st.setProperty("--warn-ink", inkFor(WARN));
     var cur = null;
     [t.text, t.accent, inkFor(t.note), GOOD].forEach(function (c) { if (!cur && dist(c, t.note) > 90 && dist(c, chart) > 90) cur = c; });
     TH = { bg: t.bg, text: t.text, muted: mix(t.text, chart, 0.4), chart: chart, rowA: mix(chart, t.text, 0.11), rowB: chart, grid: mix(chart, t.text, 0.24), dim: mix(chart, t.text, 0.3), note: t.note, noteInk: inkFor(t.note), cur: cur || inkFor(chart), id: t.id };
@@ -9352,8 +9361,12 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     voicedMs = goodMs = holdCur = holdGap = longest = 0; lo = hi = null; $("st-vib").textContent = "--"; renderStats();
   });
 
+  /* Pitch smoothing: a short median removes glitches, then an easing that follows big note changes quickly and calms small wobbles. */
+  var SMOOTH = [{ med: 5, a: 1, big: 1, arrow: 0.35 }, { med: 3, a: 0.55, big: 0.85, arrow: 0.4 }, { med: 3, a: 0.32, big: 0.7, arrow: 0.25 }, { med: 5, a: 0.18, big: 0.5, arrow: 0.15 }], psm = null;
+  function smLevel() { var v = prefs.smooth == null ? 2 : +prefs.smooth; return v >= 0 && v <= 3 ? v : 2; }
+  $("smooth-sel").value = String(smLevel()); $("smooth-sel").addEventListener("change", function () { prefs.smooth = +this.value; savePrefs(); psm = null; });
   function frameDraw() {
-    shownCents += (targetCents - shownCents) * 0.35;
+    shownCents += (targetCents - shownCents) * SMOOTH[smLevel()].arrow;
     arrow.style.left = (50 + shownCents / (2 * R) * 100) + "%";
     if (song.buf) {
       var stt = songTime();
@@ -9518,8 +9531,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     lastVoice = now;
     var m = 69 + 12 * Math.log2(f / a4);
     raw.push({ t: now, m: m }); while (raw.length && now - raw[0].t > 1000) raw.shift();
-    recent.push(m); if (recent.length > 5) recent.shift();
+    var SMx = SMOOTH[smLevel()];
+    recent.push(m); if (recent.length > SMx.med) recent.shift();
     var sm = median(recent), ref = modeRef(now), diff, plot;
+    if (SMx.a < 1) {
+      if (psm == null || Math.abs(sm - psm) > 2.5) psm = sm;
+      else psm += (sm - psm) * (Math.abs(sm - psm) > 0.6 ? SMx.big : SMx.a);
+      sm = psm;
+    }
     if (ref == null) { diff = sm - Math.round(sm); plot = sm; }
     else {
       diff = sm - ref;
@@ -9575,7 +9594,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (log.length < 60000) log.push({ t: now - logStart, m: null, g: false, r: modeRef(now) });
     if (now - lastVoice > 250) {
       steady = []; steadyNote = null;
-      recent = []; stab = []; raw = [];
+      recent = []; stab = []; raw = []; psm = null;
       if (hasPitch) showIdle();
       history.push({ t: now, midi: null, good: false });
     }
@@ -9584,7 +9603,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function tick() {
     if (!running) return;
     var now = performance.now();
-    if (now - lastRun >= 33) {
+    if (now - lastRun >= (smLevel() ? 22 : 33)) {
       var dt = Math.min(now - lastRun, 100); lastRun = now;
       exClock(now);
       if (now >= ignoreUntil) {
@@ -9714,6 +9733,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       savePrefs(); applyTheme();
     });
   });
+  $("pcol-sel").value = prefs.pcol || ""; $("pcol-sel").addEventListener("change", function () { prefs.pcol = this.value; savePrefs(); applyTheme(); });
   $("c-reset").addEventListener("click", function () { prefs.theme = { id: "midnight" }; savePrefs(); applyTheme(); });
   var SWITCHES = [
     ["kb", "Show the keyboard"],
