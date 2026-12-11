@@ -1046,6 +1046,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   <section class="card trace-wrap">
     <canvas id="trace" aria-label="Pitch over the last six seconds"></canvas>
     <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><span id="trace-note">Follows your voice</span></div>
+    <div id="nc-sum" style="font-size:12px;opacity:.8;margin:2px 0 0;min-height:16px"></div>
   </section>
 
   <button type="button" class="big" id="toggle">Start listening</button>
@@ -1122,6 +1123,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <input id="tol" type="range" min="5" max="35" value="15" step="1" aria-label="Tolerance in cents">
       </div>
       <label class="fld">Pitch smoothing (arrow and line)<select id="smooth-sel"><option value="0">Off (raw, like before)</option><option value="1">Light</option><option value="2">Smooth</option><option value="3">Extra smooth</option></select></label>
+      <label class="fld">Listening filter<select id="lf-sel"><option value="0">Normal</option><option value="1">Strict (ignores breaths and hiss)</option></select></label>
+      <div class="fld"><span>Room noise gate <b id="gate-val">default</b></span><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="ghost" id="gate-cal">Measure room noise (2 s)</button><button type="button" class="ghost" id="gate-reset">Reset</button></div><small id="gate-msg" style="opacity:.75">Stay quiet while it measures.</small></div>
       <div class="tol">
         <div class="tol-row"><span>A4 reference</span><b id="a4-val">440 Hz</b></div>
         <input id="a4" type="range" min="430" max="450" value="440" step="1" aria-label="A4 reference frequency">
@@ -1299,6 +1302,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function rms(x) { var s = 0; for (var i = 0; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / x.length); }
 
   /* ---------- YIN pitch detection ---------- */
+  var yinConf = 0;
   function yin(x, sr, thr, loose) {
     thr = thr || 0.15;
     var W = x.length >> 1;
@@ -1321,6 +1325,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }
     if (t < 0 && loose) { var bm = 1; for (tau = Math.max(2, tauMin); tau <= tauMax; tau++) if (c[tau] < bm) { bm = c[tau]; t = tau; } if (bm > loose) t = -1; }
     if (t < 0) return 0;
+    yinConf = c[t];
     var a = c[t - 1], b = c[t], g = c[t + 1 <= tauMax ? t + 1 : t];
     var denom = a + g - 2 * b;
     var shift = denom !== 0 ? (a - g) / (2 * denom) : 0;
@@ -9373,7 +9378,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     for (i = 1; i < v.length; i++) if ((v[i] - mean) * (v[i - 1] - mean) < 0) cross++;
     var rate = cross / 2 / ((raw[raw.length - 1].t - raw[0].t) / 1000);
     var amp = (s[Math.floor(s.length * 0.9)] - s[Math.floor(s.length * 0.1)]) / 1.9;
+    VB.on = false;
     if (amp < 8) return "Steady";
+    if (rate >= 3.5 && rate <= 8.5 && amp <= 120) { VB.on = true; VB.c = mean / 100; VB.at = raw[raw.length - 1].t; VB.rate = rate; VB.amp = amp; VB.t0 = raw[0].t; }
     if (rate >= 3.5 && rate <= 8.5 && amp <= 120) return rate.toFixed(1) + "Hz ±" + Math.round(amp) + "¢";
     return null;
   }
@@ -9386,7 +9393,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     $("st-time").textContent = Math.floor(sec / 60) + ":" + ("0" + sec % 60).slice(-2);
   }
   $("reset-stats").addEventListener("click", function () {
-    voicedMs = goodMs = holdCur = holdGap = longest = 0; lo = hi = null; $("st-vib").textContent = "--"; renderStats();
+    voicedMs = goodMs = holdCur = holdGap = longest = 0; lo = hi = null; $("st-vib").textContent = "--"; NC.n = { jump: 0, slide: 0, scoop: 0 }; NC.marks = []; ncSum(); renderStats();
   });
 
   /* Pitch smoothing: a short median removes glitches, then an easing that follows big note changes quickly and calms small wobbles. */
@@ -9454,10 +9461,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var full = !gl && fullMode(mode);
     if (full) {
       span = ZOOMS[zi];
-      var ft = spT != null ? spT : (mode === "exercise" && ref != null && ex.kind === "steps") ? ref : hasPitch ? curSm : null, edge = span * 0.3, fmin = chLo() + span / 2, fmax = 96.5 - span / 2;
+      var ft = spT != null ? spT : (mode === "exercise" && ref != null && ex.kind === "steps") ? ref : hasPitch ? curSm : null, edge = span * (sw("steadycam") ? 0.42 : 0.3), fmin = chLo() + span / 2, fmax = 96.5 - span / 2;
       if (ft != null && (sw("follow") || mode === "exercise")) { if (ft > fgoal + edge) fgoal = ft - edge; else if (ft < fgoal - edge) fgoal = ft + edge; }
       fgoal = clamp(fgoal, fmin, Math.max(fmin, fmax));
-      fcen = clamp(fcen + (fgoal - fcen) * 0.12, fmin, Math.max(fmin, fmax));
+      fcen = clamp(fcen + (fgoal - fcen) * (sw("steadycam") ? 0.06 : 0.12), fmin, Math.max(fmin, fmax));
     }
     var cc = full ? fcen : center, lo2 = cc - span / 2, hi2 = cc + span / 2;
     function yOf(m) { return h - ((m - lo2) / (hi2 - lo2)) * h; }
@@ -9540,18 +9547,122 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     ctx2d.lineWidth = 4; ctx2d.lineCap = "round";
     for (var i = 1; i < history.length; i++) {
       var p = history[i - 1], q = history[i];
-      if (p.midi == null || q.midi == null || q.t - p.t > 200) continue;
+      if (p.midi == null || q.midi == null || q.t - p.t > 200 || (q.brk && sw("ncmark"))) continue;
       var x1 = xOf(p.t), x2 = xOf(q.t);
       if (x2 < 34) continue;
       ctx2d.strokeStyle = q.plain ? TH.note : q.good ? GOOD : WARN;
       ctx2d.beginPath(); ctx2d.moveTo(x1, yOf(p.midi)); ctx2d.lineTo(x2, yOf(q.midi)); ctx2d.stroke();
     }
+    ncDraw(ctx2d, xOf, yOf, w, h / (hi2 - lo2), now);
+    vibDraw(ctx2d, xOf, yOf, w, now);
     if (full && hasPitch) {
       ctx2d.fillStyle = curGood ? GOOD : WARN;
       var axp = nowFrac < 1 ? xOf(now) + 4 : w - 2, ayp = yOf(curSm);
       ctx2d.beginPath(); ctx2d.moveTo(axp, ayp); ctx2d.lineTo(axp - 16, ayp - 9); ctx2d.lineTo(axp - 11, ayp); ctx2d.lineTo(axp - 16, ayp + 9); ctx2d.closePath();
       ctx2d.strokeStyle = TH.chart; ctx2d.lineWidth = 2.5; ctx2d.lineJoin = "round"; ctx2d.stroke(); ctx2d.fill();
     }
+  }
+
+
+  /* ---------- listening refinements: noise gate, filter, adaptive window, glitch guard ---------- */
+  var GATE = { cal: false, sum: [], until: 0 }, GG = { last: null, pend: [] }, lastF = 0;
+  var VB = { on: false, c: 0, at: 0, rate: 0, amp: 0, t0: 0 };
+  function gateLvl() { return prefs.gate ? Math.max(0.004, prefs.gate) : 0.008; }
+  function gateShow() { $("gate-val").textContent = prefs.gate ? "set for this room" : "default"; }
+  function gateSample(lvl, now) {
+    GATE.sum.push(lvl);
+    if (now >= GATE.until) {
+      GATE.cal = false;
+      var a = GATE.sum.slice().sort(function (p, q) { return p - q; }), n90 = a[Math.floor(a.length * 0.9)] || 0;
+      prefs.gate = Math.min(0.06, Math.max(0.006, n90 * 2.5)); savePrefs(); gateShow();
+      $("gate-msg").textContent = "Done. Sounds quieter than your room noise are ignored now.";
+    }
+  }
+  $("gate-cal").addEventListener("click", function () {
+    if (!running) { $("gate-msg").textContent = "Start the mic first, then tap this and stay quiet for 2 seconds."; return; }
+    GATE.cal = true; GATE.sum = []; GATE.until = performance.now() + 2000; $("gate-msg").textContent = "Measuring... stay quiet.";
+  });
+  $("gate-reset").addEventListener("click", function () { prefs.gate = 0; savePrefs(); gateShow(); $("gate-msg").textContent = "Back to the default gate."; });
+  gateShow();
+  $("lf-sel").value = String(prefs.lf ? 1 : 0); $("lf-sel").addEventListener("change", function () { prefs.lf = +this.value; savePrefs(); });
+  function listen(b, sr) {
+    var thr = prefs.lf ? 0.1 : 0.15, n = b.length, f = 0;
+    /* shorter slice for high notes (faster, sharper), full slice for low notes (steadier) */
+    if (lastF > 420) n = 1024; else if (lastF > 220) n = 2048;
+    if (n < b.length) { f = yin(b.subarray(b.length - n), sr, thr); if (f && f < sr / (n / 2) * 2.2) f = 0; }
+    if (!f) f = yin(b, sr, thr);
+    lastF = f;
+    return f;
+  }
+  /* ignore sudden huge jumps (an octave mistake, a breath, an "s") unless they last about 80 ms */
+  function glitchGuard(now, f) {
+    var m = 69 + 12 * Math.log2(f / a4);
+    if (GG.last == null || now - GG.last.t > 250) { GG.last = { t: now, m: m }; GG.pend = []; return f; }
+    if (Math.abs(m - GG.last.m) < 7) { GG.last = { t: now, m: m }; GG.pend = []; return f; }
+    if (GG.pend.length && Math.abs(m - GG.pend[GG.pend.length - 1].m) > 1) GG.pend = [];
+    GG.pend.push({ t: now, m: m });
+    if (now - GG.pend[0].t >= 80) { GG.last = { t: now, m: m }; GG.pend = []; recent = []; psm = null; return f; }
+    return -1;
+  }
+
+  /* ---------- note-change markers: was it a jump, a slide or a scoop? ---------- */
+  var NC = { stable: null, cand: null, marks: [], n: { jump: 0, slide: 0, scoop: 0 } };
+  function ncTick(now, sm, plot) {
+    var rn = Math.round(sm);
+    if (Math.abs(sm - rn) > 0.4) { NC.cand = null; return; }
+    if (!NC.cand || NC.cand.n !== rn) { NC.cand = { n: rn, t: now }; return; }
+    if (now - NC.cand.t < 150) return;
+    var st = NC.stable;
+    if (st && st.n === rn) { st.end = now; return; }
+    if (st && now - st.end < 700) {
+      var arr = NC.cand.t, d = arr - st.end, up = rn > st.n, band = Math.min(2, Math.abs(rn - st.n) * 0.6), enter = arr, i;
+      for (i = history.length - 1; i >= 0 && history[i].t >= st.end; i--) {
+        var hm = history[i].midi; if (hm == null) break;
+        if (Math.abs(hm - (plot - sm + rn)) <= band) enter = history[i].t; else break;
+      }
+      var tail = arr - enter, travel = d - tail, kind;
+      if (d < 100) kind = "jump";
+      else if (tail >= 100 && (Math.abs(rn - st.n) - band) / Math.max(travel, 15) > 2.5 * band / tail) kind = up ? "scoop" : "fall";
+      else kind = "slide";
+      var k2 = kind === "fall" ? "scoop" : kind; NC.n[k2]++;
+      NC.marks.push({ t: arr, m: plot - sm + rn, kind: kind, up: up, d: Math.round(d) });
+      while (NC.marks.length > 40) NC.marks.shift();
+      ncSum();
+    }
+    NC.stable = { n: rn, end: now };
+  }
+  function ncSum() {
+    var n = NC.n, tot = n.jump + n.slide + n.scoop, el = $("nc-sum");
+    if (!sw("ncmark")) { el.textContent = ""; return; }
+    var last = NC.marks[NC.marks.length - 1];
+    el.textContent = tot ? "Note changes: " + n.jump + " jumped, " + n.slide + " slid, " + n.scoop + " scooped" + (last ? "  ·  last: " + (last.kind === "fall" ? "fell into it" : last.kind === "jump" ? "clean jump" : last.kind) + " (" + last.d + " ms)" : "") : "";
+  }
+  function ncDraw(ctx, xOf, yOf, w, rowH, now) {
+    if (!sw("ncmark")) return;
+    ctx.save(); ctx.font = "10px system-ui, sans-serif"; ctx.textAlign = "center";
+    for (var i = 0; i < NC.marks.length; i++) {
+      var mk = NC.marks[i], x = xOf(mk.t); if (x < 34 || x > w) continue;
+      var y = yOf(mk.m), lab = mk.kind === "jump" ? "jump" : mk.kind === "slide" ? "slide" : mk.kind === "fall" ? "fall" : "scoop";
+      ctx.fillStyle = TH.text; ctx.globalAlpha = 0.85;
+      if (mk.kind === "jump") { ctx.fillRect(x - 1, y - rowH * 0.6, 2, rowH * 1.2); }
+      else {
+        ctx.strokeStyle = TH.text; ctx.lineWidth = 1.5; ctx.beginPath();
+        var dy = (mk.up ? 1 : -1) * Math.max(8, rowH * 0.8);
+        ctx.moveTo(x - 14, y + dy); ctx.quadraticCurveTo(mk.kind === "slide" ? x - 7 : x - 12, mk.kind === "slide" ? y + dy / 2 : y + dy * 0.1, x - 2, y); ctx.stroke();
+      }
+      ctx.globalAlpha = 0.7; ctx.fillText(lab, x, y - Math.max(10, rowH * 0.75) * (mk.up ? 1 : -1) - (mk.up ? 0 : -4));
+    }
+    ctx.restore();
+  }
+  function vibDraw(ctx, xOf, yOf, w, now) {
+    if (!VB.on || !sw("vibline") || now - VB.at > 600) return;
+    var x0 = Math.max(34, xOf(VB.t0)), x1 = xOf(now), y = yOf(VB.c);
+    if (history.length) { var hl = history[history.length - 1]; if (hl.midi != null && curSm != null) y = yOf(VB.c + (hl.midi - curSm)); }
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = TH.text; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.globalAlpha = 0.9; ctx.fillStyle = TH.text;
+    ctx.fillText("vibrato " + VB.rate.toFixed(1) + " Hz ±" + Math.round(VB.amp) + "¢", w - 6, 12);
+    ctx.restore();
   }
 
   /* ---------- analysis loop ---------- */
@@ -9564,6 +9675,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var sm = median(recent), ref = modeRef(now), diff, plot;
     if (SMx.a < 1) {
       if (psm == null || Math.abs(sm - psm) > 2.5) psm = sm;
+      else if (Math.abs(sm - psm) > 0.75) psm = sm;
       else psm += (sm - psm) * (Math.abs(sm - psm) > 0.6 ? SMx.big : SMx.a);
       sm = psm;
     }
@@ -9573,7 +9685,12 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (anyOct && !exactNow()) diff = (((diff + 6) % 12) + 12) % 12 - 6;
       plot = ref + diff;
     }
-    var cents = diff * 100, good = Math.abs(cents) <= curTol(), keyOut = false;
+    var gdiff = diff;
+    if (VB.on && sw("vibline") && now - VB.at < 600 && Math.abs(VB.c - sm) < 1.2) {
+      gdiff = ref == null ? VB.c - Math.round(VB.c) : VB.c - ref;
+      if (ref != null && anyOct && !exactNow()) gdiff = (((gdiff + 6) % 12) + 12) % 12 - 6;
+    }
+    var cents = diff * 100, good = Math.abs(gdiff * 100) <= curTol(), keyOut = false;
     if (mode === "key") {
       var deg = keyDegree(pcOf(sm + xp));
       keyOut = deg < 0; good = good && !keyOut;
@@ -9587,7 +9704,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (mode === "key") hsTick(sm);
     if (KF.on) kfTick(sm, dt);
     if (SC.on) scTick(sm, dt);
-    history.push({ t: now, midi: plot, good: good, plain: ungraded() });
+    var hp = history.length ? history[history.length - 1] : null;
+    history.push({ t: now, midi: plot, good: good, plain: ungraded(), brk: !!(hp && hp.midi != null && Math.abs(plot - hp.midi) > 0.75) });
+    ncTick(now, sm, plot);
     voicedMs += dt;
     var rec = dayRec(); rec.sing += dt; daysDirty = true;
     if (holdCur > 300 && !ungraded()) { var rm = Math.round(sm); if (rec.lo == null || rm < rec.lo) rec.lo = rm; if (rec.hi == null || rm > rec.hi) rec.hi = rm; }
@@ -9613,7 +9732,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       $("st-steady").textContent = "\u00B1" + Math.round(Math.sqrt(sd / sn)) + "\u00A2";
       $("st-drift").textContent = Math.abs(drift) < 5 ? "none" : (drift > 0 ? "\u2191 " : "\u2193 ") + Math.round(Math.abs(drift)) + "\u00A2";
     }
-    if (now - lastVibAt > 300) { var vb = vibratoNow(); if (vb) { $("st-vib").textContent = vb; lastVibAt = now; } }
+    if (now - lastVibAt > 300) { var vb = vibratoNow(); if (vb) { $("st-vib").textContent = vb; lastVibAt = now; } else VB.on = false; }
     renderStats();
     if (mode === "exercise" && ex.state === "running") exStep(dt, good);
   }
@@ -9622,7 +9741,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (log.length < 60000) log.push({ t: now - logStart, m: null, g: false, r: modeRef(now) });
     if (now - lastVoice > 250) {
       steady = []; steadyNote = null;
-      recent = []; stab = []; raw = []; psm = null;
+      recent = []; stab = []; raw = []; psm = null; GG.last = null; GG.pend = []; VB.on = false; NC.stable = null; NC.cand = null;
       if (hasPitch) showIdle();
       history.push({ t: now, midi: null, good: false });
     }
@@ -9637,8 +9756,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (now >= ignoreUntil) {
         analyser.getFloatTimeDomainData(buf);
         var lvl = rms(buf); curDb = 20 * Math.log10(lvl + 1e-6);
-        var f = lvl > 0.008 ? yin(buf, ac.sampleRate) : 0;
-        if (f > 0) voiced(now, dt, f); else unvoiced(now, dt);
+        if (GATE.cal) gateSample(lvl, now);
+        var f = lvl > gateLvl() ? listen(buf, ac.sampleRate) : 0;
+        if (f > 0) f = glitchGuard(now, f);
+        if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
       }
       if (daysDirty && now - lastSave > 5000) saveDays();
     }
@@ -9785,6 +9906,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     ["stats", "Show the stats tiles"],
     ["coach", "Show coaching text (Sharp, Flat, On pitch)"],
     ["follow", "Chart scrolls to follow my pitch"],
+    ["steadycam", "Steady camera (chart moves only when my voice leaves the view)"],
+    ["ncmark", "Mark note changes (jump, slide, scoop)"],
+    ["vibline", "Vibrato center line, and grade vibrato by its center"],
     ["ref", "Play each note before my turn in exercises"],
     ["grade", "Green and yellow grading in exercises"],
     ["kbdot", "Target dot on the keyboard"],
