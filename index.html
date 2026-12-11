@@ -216,6 +216,11 @@ h1 { align-items: center; gap: 8px; font-size: 17px; letter-spacing: 0; }
 h1 .title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #menu-btn { flex: none; width: 42px; height: 42px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
 #drawer { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.dgrp { margin: 6px 2px -4px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.dsec-body { display: flex; flex-direction: column; gap: 10px; padding: 0 0 16px; }
+details.dsub { border-width: 1px; padding: 0 12px; }
+details.dsub summary { min-height: 44px; font-size: 14px; }
+.skin-h { font-size: 13px; font-weight: 700; color: var(--muted); margin: 8px 2px 4px; }
 .drawer-panel { max-width: 520px; margin: 0 auto; min-height: 100%; background: var(--bg); padding: 16px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; font-size: 20px; font-weight: 700; }
 .drawer-head button { width: 42px; height: 42px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); background: transparent; color: var(--text); font: 500 20px var(--display); cursor: pointer; }
@@ -1137,30 +1142,34 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   <div id="drawer" hidden>
     <div class="drawer-panel" id="drawer-panel">
       <div class="drawer-head"><span>Menu</span><button type="button" id="menu-close" aria-label="Close menu">×</button></div>
-      <section class="panel">
-        <h2>Backup</h2>
-        <p class="small">Save your melodies, song notebook, bass lines, maps and settings to one file, then load it on your phone or iPad.</p>
-        <div class="row"><button type="button" class="ghost" id="bk-save">Save a backup file</button><label class="ghost btnlike" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Load a backup<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
-        <p class="small" id="bk-msg"></p>
-      </section>
-      <section class="panel">
-        <h2>Colors and designs</h2>
-        <div class="themes" id="theme-grid"></div>
+      <div class="row" style="gap:8px"><button type="button" class="ghost" id="ds-open">Open all</button><button type="button" class="ghost" id="ds-close">Close all</button></div>
+      <p class="dgrp">Look</p>
+      <details class="dsec" id="ds-skins"><summary>Skins and pitch colors</summary><div class="dsec-body">
+        
+        <input type="search" id="skin-q" placeholder="Search skins (red, blue, light…)" style="width:100%;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--text);font-size:15px"><div id="theme-grid"></div>
         <label class="fld">On pitch / off pitch colors<select id="pcol-sel"><option value="">Match the skin</option><option value="green">Green / white</option><option value="blue">Blue / white</option><option value="red">Red / white</option><option value="teal">Teal / white</option><option value="classic">Classic green / yellow</option></select></label>
-        <h2>Your own colors</h2>
+        <details class="dsub"><summary>Your own colors</summary>
         <label class="pick">Background<input type="color" id="c-bg"></label>
         <label class="pick">Text<input type="color" id="c-text"></label>
         <label class="pick">Notes on the charts and sheet music<input type="color" id="c-note"></label>
         <label class="pick">Buttons<input type="color" id="c-accent"></label>
-        <button type="button" class="ghost" id="c-reset">Reset colors</button>
-      </section>
-      <section class="panel">
-        <h2>Switches</h2>
+        <button type="button" class="ghost" id="c-reset">Reset colors</button></details>
+      </div></details>
+      <p class="dgrp">Practice</p>
+      <div id="drawer-slot" style="display:flex;flex-direction:column;gap:10px"></div>
+      <p class="dgrp">App</p>
+      <details class="dsec" id="ds-switch"><summary>Switches</summary><div class="dsec-body">
+        
         <p>Turn parts of the app on or off. Everything starts on.</p>
         <div id="sw-list" style="display:flex;flex-direction:column;gap:2px"></div>
         <button type="button" class="ghost" id="sw-reset">Turn everything back on</button>
-      </section>
-      <div id="drawer-slot" style="display:flex;flex-direction:column;gap:14px"></div>
+      </div></details>
+      <details class="dsec" id="ds-backup"><summary>Backup</summary><div class="dsec-body">
+        
+        <p class="small">Save your melodies, song notebook, bass lines, maps and settings to one file, then load it on your phone or iPad.</p>
+        <div class="row"><button type="button" class="ghost" id="bk-save">Save a backup file</button><label class="ghost btnlike" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Load a backup<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
+        <p class="small" id="bk-msg"></p>
+      </div></details>
     </div>
   </div>
 </main>
@@ -1209,6 +1218,20 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     rose: { name: "Rose", good: "#fb7185", off: "#ffffff", bg: "#2a0a14", text: "#ffe4ea", note: "#fda4af", accent: "#f43f5e", img: "linear-gradient(180deg, rgba(244,63,94,.2) 0%, rgba(42,10,20,0) 60%) no-repeat" },
     galaxy: { name: "Galaxy", good: "#22d3ee", off: "#f0abfc", bg: "#05030f", text: "#eef0ff", note: "#a5b4fc", accent: "#818cf8", img: "radial-gradient(60% 40% at 20% 10%, rgba(129,140,248,.35), rgba(129,140,248,0) 70%), radial-gradient(50% 35% at 85% 30%, rgba(236,72,153,.28), rgba(236,72,153,0) 70%) no-repeat" },
     mint: { name: "Mint", good: "#059669", off: "#e11d48", bg: "#ecfdf5", text: "#063b2c", note: "#047857", accent: "#10b981" },
+    slate: { name: "Slate", good: "#38bdf8", off: "#fda4af", bg: "#1e232b", text: "#e5e9f0", note: "#94a3b8", accent: "#64748b" },
+    mono: { name: "Black and white", good: "#ffffff", off: "#9ca3af", bg: "#000000", text: "#ffffff", note: "#ffffff", accent: "#ffffff" },
+    cherry: { name: "Cherry", good: "#ff4d6d", off: "#ffffff", bg: "#1a0008", text: "#ffe6ec", note: "#ff8fa3", accent: "#e11d48", img: "radial-gradient(900px 420px at 50% -120px, rgba(225,29,72,.35) 0%, rgba(225,29,72,0) 70%) no-repeat" },
+    arctic: { name: "Arctic", good: "#7dd3fc", off: "#fbcfe8", bg: "#0c1b2a", text: "#f0f9ff", note: "#bae6fd", accent: "#38bdf8", img: "linear-gradient(180deg, rgba(186,230,253,.18) 0%, rgba(12,27,42,0) 55%) no-repeat" },
+    navy: { name: "Navy and gold", good: "#fbbf24", off: "#ffffff", bg: "#0a1633", text: "#eef2ff", note: "#fcd34d", accent: "#f59e0b" },
+    storm: { name: "Storm", good: "#a5f3fc", off: "#fde68a", bg: "#111827", text: "#e5e7eb", note: "#9ca3af", accent: "#6b7280", img: "radial-gradient(70% 40% at 50% 0%, rgba(156,163,175,.25), rgba(17,24,39,0) 70%) no-repeat" },
+    jungle: { name: "Jungle", good: "#a3e635", off: "#fef3c7", bg: "#071a0f", text: "#ecfccb", note: "#4ade80", accent: "#16a34a", img: "radial-gradient(60% 40% at 15% 100%, rgba(22,163,74,.35), rgba(7,26,15,0) 70%), radial-gradient(50% 35% at 90% 0%, rgba(163,230,53,.18), rgba(7,26,15,0) 70%) no-repeat" },
+    synthwave: { name: "Synthwave", good: "#22d3ee", off: "#ff4fd8", bg: "#120022", text: "#ffe9ff", note: "#ff71ce", accent: "#b967ff", img: "linear-gradient(180deg, rgba(18,0,34,0) 40%, rgba(185,103,255,.35) 80%, rgba(255,113,206,.55) 100%) no-repeat" },
+    lavender: { name: "Lavender", good: "#7c3aed", off: "#db2777", bg: "#f3eefe", text: "#2e1065", note: "#6d28d9", accent: "#8b5cf6" },
+    copper: { name: "Copper", good: "#fb923c", off: "#ffffff", bg: "#1c0f08", text: "#fdebd8", note: "#f59e5b", accent: "#c2410c", img: "radial-gradient(900px 420px at 50% -120px, rgba(194,65,12,.3) 0%, rgba(194,65,12,0) 70%) no-repeat" },
+    desert: { name: "Desert", good: "#ea580c", off: "#1e3a8a", bg: "#f5e6cc", text: "#3b2412", note: "#9a3412", accent: "#c2410c" },
+    coffee: { name: "Coffee", good: "#f4a261", off: "#fff7ed", bg: "#1f140e", text: "#f5e9dc", note: "#d4a373", accent: "#a16207" },
+    cloud: { name: "Cloud", good: "#0284c7", off: "#e11d48", bg: "#f8fafc", text: "#0f172a", note: "#0369a1", accent: "#0ea5e9" },
+    peach: { name: "Peach", good: "#16a34a", off: "#db2777", bg: "#fff1e8", text: "#3d1f12", note: "#c2410c", accent: "#fb7185" },
     paper: { name: "Paper", good: "#15803d", off: "#c2410c", bg: "#f5efe3", text: "#1c1a15", note: "#1c1a15", accent: "#9a4a0c" }
   };
   var TH = {}, themeReady = false;
@@ -9718,10 +9741,18 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("menu-btn").addEventListener("click", function () { drawerOpen(true); });
   $("menu-close").addEventListener("click", function () { drawerOpen(false); });
   $("drawer").addEventListener("click", function (e) { if (e.target === $("drawer")) drawerOpen(false); });
+  var SKIN_GROUPS = [["Dark classics", ["midnight", "galaxy", "slate", "mono", "gold"]], ["Reds and fire", ["red", "redblack", "blackred", "fire", "lava", "rose", "cherry"]], ["Blues", ["blueflame", "ocean", "deepblue", "arctic", "navy", "storm"]], ["Greens and teals", ["forest", "emerald", "teal", "turquoise", "jungle"]], ["Purples and pinks", ["purple", "neon", "sunset", "synthwave", "lavender"]], ["Warm", ["copper", "desert", "coffee"]], ["Light", ["paper", "mint", "cloud", "peach"]]];
   function themeUI() {
-    var t = curTheme(), grid = $("theme-grid");
-    grid.innerHTML = "";
-    Object.keys(THEMES).forEach(function (id) {
+    var t = curTheme(), host = $("theme-grid"), q = ($("skin-q").value || "").toLowerCase();
+    host.innerHTML = "";
+    var placed = {};
+    SKIN_GROUPS.concat([["More", Object.keys(THEMES)]]).forEach(function (sg) {
+      var ids = sg[1].filter(function (id) { return THEMES[id] && !placed[id] && (!q || (THEMES[id].name + " " + sg[0]).toLowerCase().indexOf(q) >= 0); });
+      ids.forEach(function (id) { placed[id] = 1; });
+      if (!ids.length) return;
+      var h = document.createElement("div"); h.className = "skin-h"; h.textContent = sg[0]; host.appendChild(h);
+      var grid = document.createElement("div"); grid.className = "themes"; host.appendChild(grid);
+      ids.forEach(function (id) {
       var th = THEMES[id], b = document.createElement("button"), dot = document.createElement("i"), lab = document.createElement("span");
       b.type = "button"; b.setAttribute("aria-pressed", String(t.id === id));
       b.style.background = (th.img ? th.img.replace(/900px 420px at 50% -120px|700px 360px at 50% -80px/, "140% 120% at 50% -20%") + ", " : "") + th.bg; b.style.color = th.text;
@@ -9729,6 +9760,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       b.appendChild(lab); b.appendChild(dot);
       b.addEventListener("click", function () { prefs.theme = { id: id }; savePrefs(); applyTheme(); });
       grid.appendChild(b);
+      });
     });
     $("c-bg").value = t.bg; $("c-text").value = t.text; $("c-note").value = t.note; $("c-accent").value = t.accent;
   }
@@ -9738,6 +9770,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       savePrefs(); applyTheme();
     });
   });
+  $("skin-q").addEventListener("input", themeUI);
+  (function () {
+    var open = prefs.dsOpen || { "ds-skins": true };
+    function all() { return document.querySelectorAll("#drawer-panel > details, #drawer-slot > details"); }
+    all().forEach(function (d) { if (!d.id) d.id = "ds-" + d.querySelector("summary").textContent.trim().toLowerCase().replace(/\W+/g, "-"); d.open = !!open[d.id]; d.addEventListener("toggle", function () { open[d.id] = d.open; prefs.dsOpen = open; savePrefs(); }); });
+    $("ds-open").addEventListener("click", function () { all().forEach(function (d) { d.open = true; }); });
+    $("ds-close").addEventListener("click", function () { all().forEach(function (d) { d.open = false; }); });
+  })();
   $("pcol-sel").value = prefs.pcol || ""; $("pcol-sel").addEventListener("change", function () { prefs.pcol = this.value; savePrefs(); applyTheme(); });
   $("c-reset").addEventListener("click", function () { prefs.theme = { id: "midnight" }; savePrefs(); applyTheme(); });
   var SWITCHES = [
