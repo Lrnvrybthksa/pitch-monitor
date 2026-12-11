@@ -3616,9 +3616,21 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.lineWidth = Math.max(3 * k, Math.min(rowH * 0.45, 7 * k)); c.lineJoin = "round";
     for (i = 1; i < P.length; i++) {
       a = P[i - 1]; b = P[i];
-      if (a.m == null || b.m == null || b.t - a.t > 350 || Math.abs(a.m - b.m) > 4 || b.t / 1000 < t0 || a.t / 1000 > t1) continue;
+      if (a.m == null || b.m == null || b.t - a.t > 350 || Math.abs(a.m - b.m) > (sw("ncmark") ? 0.75 : 4) || b.t / 1000 < t0 || a.t / 1000 > t1) continue;
       c.strokeStyle = b.g ? GOOD : WARN;
       c.beginPath(); c.moveTo(x(a.t / 1000), y(a.m)); c.lineTo(x(b.t / 1000), y(b.m)); c.stroke();
+    }
+    if (sw("ncmark") && rv.marks) {
+      var LET = { jump: "J", slide: "S", scoop: "C", fall: "F" }, rr = Math.max(7 * k, Math.min(rowH * 0.55, 10 * k));
+      c.font = "700 " + Math.round(rr * 1.25) + "px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      rv.marks.forEach(function (mk) {
+        if (mk.t / 1000 < t0 || mk.t / 1000 > t1) return;
+        var mx = x(mk.t / 1000), my = y(mk.m) + (mk.up ? -1 : 1) * (rowH * 0.5 + rr + 2 * k);
+        if (mk.kind === "jump") { c.fillStyle = TH.text; c.fillRect(mx - k, y(mk.m) - rowH * 0.6, 2 * k, rowH * 1.2); }
+        c.fillStyle = TH.text; c.beginPath(); c.arc(mx, my, rr, 0, 6.3); c.fill();
+        c.fillStyle = TH.chart; c.fillText(LET[mk.kind], mx, my + k * 0.5);
+      });
+      c.textAlign = "left";
     }
     c.restore();
     if (k === 1 && rv.cursor != null && rv.cursor >= t0 && rv.cursor <= t1) {
@@ -3658,7 +3670,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     lo = Math.floor(lo) - 1; hi = Math.ceil(hi) + 1;
     while (hi - lo < 11) { hi++; if (hi - lo < 11) lo--; }
     takeClear();
-    rv = { pts: pts, title: title, dur: Math.max(1, pts[pts.length - 1].t / 1000), lo: lo, hi: hi, take: !!isTake, cursor: null };
+    rv = { pts: pts, title: title, dur: Math.max(1, pts[pts.length - 1].t / 1000), lo: lo, hi: hi, take: !!isTake, cursor: null, marks: ncClassify(pts) };
     $("rv-title").textContent = title;
     $("rv-info").textContent = fmt(rv.dur) + (isTake ? " · " + Math.round(gd / vo * 100) + "% on pitch" : "") + " · " + (Math.round(vlo) === Math.round(vhi) ? noteLabel(vlo) : noteLabel(vlo) + " to " + noteLabel(vhi));
     $("rv-foot").textContent = isTake ? "Tap the chart to jump to a moment. This take and its audio are erased when you start listening again." : "This is the chart of your audio file. It is replaced by your take when you stop listening.";
@@ -3682,6 +3694,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillText("Ricardo’s Pitchy App", 40, 58);
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
     c.fillText(rv.title + " · " + fmt(wn[0]) + " to " + fmt(wn[1]) + " · " + $("rv-info").textContent.split(" · ").slice(1).join(" · ") + " · " + new Date().toLocaleDateString(), 40, 94);
+    if (sw("ncmark") && rv.marks && rv.marks.length) { c.textAlign = "right"; c.fillStyle = TH.muted; c.font = "20px system-ui, sans-serif"; c.fillText("J jump · S slide · C scoop · F fall into the note", W - 40, 58); c.textAlign = "left"; }
     c.save(); c.translate(40, 120); drawReview(c, W - 80, H - 150, wn[0], wn[1], 2); c.restore();
     cv.toBlob(function (blob) {
       if (!blob) return;
@@ -3703,6 +3716,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.textBaseline = "alphabetic"; c.fillStyle = TH.text; c.font = "700 34px system-ui, -apple-system, 'Segoe UI', sans-serif"; c.fillText("Ricardo’s Pitchy App", 40, 58);
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
     c.fillText(rv.title + " · " + $("rv-info").textContent + " · " + new Date().toLocaleDateString(), 40, 94);
+    if (sw("ncmark") && rv.marks && rv.marks.length) { c.textAlign = "right"; c.fillStyle = TH.muted; c.font = "20px system-ui, sans-serif"; c.fillText("J jump · S slide · C scoop · F fall into the note", W - 40, 58); c.textAlign = "left"; }
     for (var r = 0; r < n; r++) {
       var a = r * per, b = Math.min(rv.dur, a + per), y0 = top + r * (rowH + gap);
       c.fillStyle = TH.text; c.font = "600 20px system-ui, sans-serif"; c.fillText(fmt(a) + " – " + fmt(b), 40, y0 - 10);
@@ -9630,6 +9644,34 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       ncSum();
     }
     NC.stable = { n: rn, end: now };
+  }
+  /* same rules as the live markers, run over a saved take (t in ms, m in semitones) */
+  function ncClassify(P) {
+    var out = [], cand = null, stable = null, lastV = -1e9, i, j;
+    for (i = 0; i < P.length; i++) {
+      var p = P[i];
+      if (p.m == null) { if (p.t - lastV > 250) { cand = null; stable = null; } continue; }
+      lastV = p.t;
+      var rn = Math.round(p.m);
+      if (Math.abs(p.m - rn) > 0.4) { cand = null; continue; }
+      if (!cand || cand.n !== rn) { cand = { n: rn, t: p.t }; continue; }
+      if (p.t - cand.t < 150) continue;
+      if (stable && stable.n === rn) { stable.end = p.t; continue; }
+      if (stable && p.t - stable.end < 700) {
+        var arr = cand.t, d = arr - stable.end, up = rn > stable.n, iv = Math.abs(rn - stable.n), band = Math.min(2, iv * 0.6), enter = arr, ok = true;
+        for (j = i; j >= 0 && P[j].t >= stable.end; j--) { if (P[j].m == null) { ok = false; break; } }
+        if (ok) {
+          for (j = i; j >= 0 && P[j].t >= stable.end; j--) { if (P[j].t > arr) continue; if (Math.abs(P[j].m - rn) <= band) enter = P[j].t; else break; }
+          var tail = arr - enter, travel = d - tail, kind;
+          if (d < 100) kind = "jump";
+          else if (tail >= 100 && (iv - band) / Math.max(travel, 15) > 2.5 * band / tail) kind = up ? "scoop" : "fall";
+          else kind = "slide";
+          out.push({ t: arr, m: rn, kind: kind, up: up });
+        }
+      }
+      stable = { n: rn, end: p.t };
+    }
+    return out;
   }
   function ncSum() {
     var n = NC.n, tot = n.jump + n.slide + n.scoop, el = $("nc-sum");
