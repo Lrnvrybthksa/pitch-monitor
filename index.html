@@ -260,6 +260,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <button type="button" data-mode="charts" aria-pressed="false">Diagrams</button>
     <button type="button" data-mode="learn" aria-pressed="false">Compose</button>
     <button type="button" data-mode="rhythm" aria-pressed="false">Rhythm</button>
+    <button type="button" data-mode="tune" aria-pressed="false">Tuner</button>
   </div>
 
   <section class="card" id="card" aria-live="polite">
@@ -316,6 +317,31 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <p>Each note of the scale lights up once you have held it in tune.</p>
   </section>
 
+  <section class="panel" id="panel-tune" hidden>
+    <div class="row">
+      <label class="fld">Instrument<select id="tu-inst"></select></label>
+      <label class="fld">Tuning<select id="tu-tun"></select></label>
+    </div>
+    <div id="tu-strings" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"></div>
+    <p class="small" id="tu-hint">Auto: play any string and it finds the closest one. Tap a string to hear it and lock onto it.</p>
+    <div id="tu-box" style="text-align:center;padding:14px 8px;border:1px solid var(--line);border-radius:14px;margin:6px 0">
+      <div id="tu-light" style="width:18px;height:18px;border-radius:50%;margin:0 auto 6px;background:var(--line)"></div>
+      <div id="tu-note" style="font-size:64px;font-weight:700;line-height:1">--</div>
+      <div id="tu-sub" class="small" style="min-height:18px;opacity:.8">Tap Start, then play one note</div>
+      <div style="position:relative;height:34px;margin:12px 6px 4px;border-radius:17px;background:var(--line);overflow:hidden">
+        <div style="position:absolute;left:calc(50% - 10%);width:20%;top:0;bottom:0;background:var(--good);opacity:.25"></div>
+        <div style="position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--text,#fff);opacity:.5"></div>
+        <div id="tu-needle" style="position:absolute;left:50%;top:3px;bottom:3px;width:6px;margin-left:-3px;border-radius:3px;background:var(--warn);transition:left .08s linear"></div>
+      </div>
+      <div class="small" style="display:flex;justify-content:space-between;opacity:.7;padding:0 6px"><span>♭ flat −50¢</span><span id="tu-cents">0¢</span><span>sharp +50¢ ♯</span></div>
+      <div id="tu-steady" class="small" style="margin-top:8px;min-height:18px"></div>
+    </div>
+    <div class="row">
+      <button type="button" class="ghost" id="tu-ref">Play reference tone</button>
+      <label class="fld" style="flex:0 1 auto">A4<span style="display:flex;align-items:center;gap:6px"><button type="button" class="ghost" id="tu-a4d" style="min-width:40px">−</button><b id="tu-a4">440 Hz</b><button type="button" class="ghost" id="tu-a4u" style="min-width:40px">+</button></span></label>
+    </div>
+    <p class="small">The reference tone is easiest to tune against with headphones off and your ear, or with headphones on while the mic listens. Saxes show the written note you read; the tone plays the real (concert) pitch. Hold a long note to see how steady it is.</p>
+  </section>
   <section class="panel" id="panel-range" hidden>
     <p id="rf-text"></p>
     <div class="bignote" id="rf-note" hidden></div>
@@ -6980,7 +7006,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   slShow(); plogShow();
   $("sb-name").addEventListener("input", plogShow);
   /* ---------- Compose tab: short lessons, each with a hands-on task ---------- */
-  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", build: "write", learn: "write" };
+  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", build: "write", learn: "write" };
   function tgShow(gp) {
     document.querySelectorAll("#tab-groups button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-g") === gp)); });
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.hidden = TG_OF[b.getAttribute("data-mode")] !== gp; });
@@ -9333,7 +9359,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     ["target", "key", "range"].forEach(function (p) { $("panel-" + p).hidden = m !== p; });
     $("panel-ex").hidden = m !== "exercise";
-    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
+    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
     if (m === "jam") setTimeout(function () { gvGridIdle(); jmDraw(); }, 0);
     if (m === "build") {
       if (GV.on && !GV.song) gvStop();
@@ -9619,6 +9645,109 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     return -1;
   }
 
+
+  /* ---------- Tuner ---------- */
+  var TU_INST = {
+    guitar: { name: "Guitar", xp: 0, tun: { "Standard (E A D G B E)": [40, 45, 50, 55, 59, 64], "Drop D (D A D G B E)": [38, 45, 50, 55, 59, 64], "Half step down (E♭)": [39, 44, 49, 54, 58, 63], "Open G (D G D G B D)": [38, 43, 50, 55, 59, 62], "DADGAD": [38, 45, 50, 55, 57, 62], "Open D (D A D F♯ A D)": [38, 45, 50, 54, 57, 62] } },
+    bass4: { name: "Bass (4 strings)", xp: 0, tun: { "Standard (E A D G)": [28, 33, 38, 43], "Drop D (D A D G)": [26, 33, 38, 43], "Half step down (E♭)": [27, 32, 37, 42] } },
+    bass5: { name: "Bass (5 strings)", xp: 0, tun: { "Standard (B E A D G)": [23, 28, 33, 38, 43] } },
+    ukulele: { name: "Ukulele", xp: 0, tun: { "Standard (G C E A)": [67, 60, 64, 69] } },
+    ssax: { name: "Soprano sax (B♭)", xp: 2, tun: { "Any note": null } },
+    asax: { name: "Alto sax (E♭)", xp: 9, tun: { "Any note": null } },
+    tsax: { name: "Tenor sax (B♭)", xp: 14, tun: { "Any note": null } },
+    bsax: { name: "Baritone sax (E♭)", xp: 21, tun: { "Any note": null } },
+    chrom: { name: "Any instrument (chromatic)", xp: 0, tun: { "Any note": null } }
+  };
+  var TU = { lock: null, inTuneSince: 0, pts: [], ref: null, refMidi: null };
+  function tuCur() { var i = TU_INST[prefs.tuInst] || TU_INST.guitar, t = i.tun[prefs.tuTun] !== undefined ? prefs.tuTun : Object.keys(i.tun)[0]; return { i: i, t: t, strs: i.tun[t] }; }
+  function tuLabel(m, x) { m = Math.round(m) + x; return SHARP[pcOf(m)] + (Math.floor(m / 12) - 1); }
+  function tuFill() {
+    var si = $("tu-inst"); si.innerHTML = "";
+    Object.keys(TU_INST).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = TU_INST[k].name; si.appendChild(o); });
+    if (!TU_INST[prefs.tuInst]) prefs.tuInst = "guitar";
+    si.value = prefs.tuInst; tuTunFill();
+  }
+  function tuTunFill() {
+    var c = tuCur(), st = $("tu-tun"); st.innerHTML = "";
+    Object.keys(c.i.tun).forEach(function (k) { var o = document.createElement("option"); o.value = o.textContent = k; st.appendChild(o); });
+    st.value = c.t; prefs.tuTun = c.t; $("tu-tun").parentNode.hidden = !c.strs; TU.lock = null; tuStrings();
+  }
+  function tuStrings() {
+    var c = tuCur(), box = $("tu-strings"); box.innerHTML = "";
+    $("tu-hint").hidden = !c.strs;
+    if (!c.strs) return;
+    var a = document.createElement("button"); a.type = "button"; a.className = "ghost"; a.textContent = "Auto"; a.style.cssText = "flex:1.3 1 0;min-width:52px;padding:8px 2px"; a.setAttribute("aria-pressed", String(TU.lock == null));
+    a.addEventListener("click", function () { TU.lock = null; tuStrings(); }); box.appendChild(a);
+    c.strs.forEach(function (m, i) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.setAttribute("aria-pressed", String(TU.lock === i));
+      b.textContent = tuLabel(m, 0); b.title = "String " + (c.strs.length - i); b.style.cssText = "flex:1 1 0;min-width:44px;padding:8px 2px";
+      b.addEventListener("click", function () { TU.lock = i; tuStrings(); playTone(m, 1.4, 150); });
+      box.appendChild(b);
+    });
+  }
+  $("tu-inst").addEventListener("change", function () { prefs.tuInst = this.value; prefs.tuTun = null; savePrefs(); tuTunFill(); tuRefStop(); });
+  $("tu-tun").addEventListener("change", function () { prefs.tuTun = this.value; savePrefs(); TU.lock = null; tuStrings(); });
+  function tuA4(d) { var el = $("a4"); el.value = clamp(+el.value + d, 430, 450); el.dispatchEvent(new Event("input")); $("tu-a4").textContent = el.value + " Hz"; if (TU.ref) tuRefStart(TU.refMidi); }
+  $("tu-a4d").addEventListener("click", function () { tuA4(-1); });
+  $("tu-a4u").addEventListener("click", function () { tuA4(1); });
+  function tuIdle() {
+    TU.pts = []; TU.inTuneSince = 0;
+    $("tu-note").textContent = "--"; $("tu-sub").textContent = running ? "Play one note" : "Tap Start, then play one note";
+    $("tu-light").style.background = "var(--line)"; $("tu-needle").style.left = "50%"; $("tu-cents").textContent = "0¢"; $("tu-steady").textContent = "";
+  }
+  function tuUpdate(now, sm) {
+    var c = tuCur(), tgt, sub;
+    if (c.strs) {
+      if (TU.lock != null) tgt = c.strs[TU.lock];
+      else { tgt = c.strs[0]; c.strs.forEach(function (m) { if (Math.abs(sm - m) < Math.abs(sm - tgt)) tgt = m; }); }
+      var si = c.strs.indexOf(tgt);
+      sub = "String " + (c.strs.length - si) + " · " + tuLabel(tgt, 0) + (Math.abs(sm - tgt) > 0.5 ? " · you're playing " + tuLabel(sm, 0) : "");
+    } else { tgt = Math.round(sm); sub = c.i.xp ? "written note · sounds as " + tuLabel(tgt, 0) + " (concert)" : (440 * Math.pow(2, (sm - 69) / 12) * a4 / 440).toFixed(1) + " Hz"; }
+    var cents = (sm - tgt) * 100, cc = clamp(cents, -50, 50), ok = Math.abs(cents) <= 5;
+    $("tu-note").textContent = tuLabel(tgt, c.i.xp);
+    $("tu-sub").textContent = sub;
+    $("tu-needle").style.left = (50 + cc) + "%";
+    $("tu-needle").style.background = ok ? "var(--good)" : "var(--warn)";
+    $("tu-cents").textContent = (cents > 0 ? "+" : "") + Math.round(cents) + "¢" + (ok ? "" : cents < 0 ? " · tune up" : " · tune down");
+    if (ok) { if (!TU.inTuneSince) TU.inTuneSince = now; } else TU.inTuneSince = 0;
+    var locked = TU.inTuneSince && now - TU.inTuneSince > 300;
+    $("tu-light").style.background = locked ? "var(--good)" : ok ? "var(--accent)" : "var(--warn)";
+    if (locked) $("tu-cents").textContent = "In tune ✓";
+    /* how steady is the tone over the last 2 seconds of this note */
+    TU.pts.push({ t: now, c: (sm - tgt) * 100, n: tgt });
+    while (TU.pts.length && (now - TU.pts[0].t > 2000 || TU.pts[0].n !== tgt)) TU.pts.shift();
+    if (TU.pts.length > 20 && now - TU.pts[0].t > 1000) {
+      var mean = 0, v = 0; TU.pts.forEach(function (p) { mean += p.c; }); mean /= TU.pts.length;
+      TU.pts.forEach(function (p) { v += (p.c - mean) * (p.c - mean); }); var sd = Math.sqrt(v / TU.pts.length);
+      $("tu-steady").textContent = "Steadiness: ±" + Math.round(sd) + "¢ " + (sd < 4 ? "· rock steady" : sd < 10 ? "· steady" : sd < 20 ? "· a little wobbly" : "· wobbly (or vibrato)") + " · average " + (mean > 0 ? "+" : "") + Math.round(mean) + "¢";
+    } else $("tu-steady").textContent = "Hold the note to check steadiness";
+  }
+  function tuRefStop() {
+    if (TU.ref) { try { var g = TU.ref.g; g.gain.setTargetAtTime(0, ac.currentTime, 0.05); TU.ref.o.stop(ac.currentTime + 0.3); } catch (e) {} TU.ref = null; }
+    $("tu-ref").textContent = "Play reference tone";
+  }
+  function tuRefStart(m) {
+    tuRefStop();
+    ensureContext().then(function () {
+      var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain();
+      var f = a4 * Math.pow(2, (m - 69) / 12);
+      o.type = "triangle"; o.frequency.value = f; o2.type = "sine"; o2.frequency.value = f * 2; g2.gain.value = 0.25;
+      g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(0.18, ac.currentTime + 0.1);
+      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(output()); o.start(); o2.start();
+      var oo = o; TU.ref = { o: { stop: function (t) { oo.stop(t); o2.stop(t); } }, g: g }; TU.refMidi = m;
+      $("tu-ref").textContent = "Stop reference tone (" + tuLabel(m, tuCur().i.xp) + ")";
+    });
+  }
+  $("tu-ref").addEventListener("click", function () {
+    if (TU.ref) { tuRefStop(); return; }
+    var c = tuCur(), m;
+    if (c.strs) m = c.strs[TU.lock != null ? TU.lock : 0];
+    else m = 69;
+    if (!c.strs && c.i.xp) { var wr = c.i.xp % 12 === 2 ? 72 : 69; m = wr - c.i.xp; while (m < 48) m += 12; }
+    tuRefStart(m);
+  });
+  tuFill(); $("tu-a4").textContent = $("a4").value + " Hz";
+
   /* ---------- note-change markers: was it a jump, a slide or a scoop? ---------- */
   var NC = { stable: null, cand: null, marks: [], n: { jump: 0, slide: 0, scoop: 0 } };
   function ncTick(now, sm, plot) {
@@ -9749,6 +9878,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var hp = history.length ? history[history.length - 1] : null;
     history.push({ t: now, midi: plot, good: good, plain: ungraded(), brk: !!(hp && hp.midi != null && Math.abs(plot - hp.midi) > 0.75) });
     ncTick(now, sm, plot);
+    if (mode === "tune") tuUpdate(now, sm);
     voicedMs += dt;
     var rec = dayRec(); rec.sing += dt; daysDirty = true;
     if (holdCur > 300 && !ungraded()) { var rm = Math.round(sm); if (rec.lo == null || rm < rec.lo) rec.lo = rm; if (rec.hi == null || rm > rec.hi) rec.hi = rm; }
@@ -9783,7 +9913,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (log.length < 60000) log.push({ t: now - logStart, m: null, g: false, r: modeRef(now) });
     if (now - lastVoice > 250) {
       steady = []; steadyNote = null;
-      recent = []; stab = []; raw = []; psm = null; GG.last = null; GG.pend = []; VB.on = false; NC.stable = null; NC.cand = null;
+      recent = []; stab = []; raw = []; psm = null; GG.last = null; GG.pend = []; VB.on = false; NC.stable = null; NC.cand = null; if (mode === "tune") tuIdle();
       if (hasPitch) showIdle();
       history.push({ t: now, midi: null, good: false });
     }
