@@ -9662,9 +9662,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (full) {
       span = ZOOMS[zi];
       var ft = spT != null ? spT : (mode === "exercise" && ref != null && ex.kind === "steps") ? ref : hasPitch ? curSm : null, edge = span * (sw("steadycam") ? 0.42 : 0.3), fmin = chLo() + span / 2, fmax = 96.5 - span / 2;
-      if (ft != null && (sw("follow") || mode === "exercise")) { if (ft > fgoal + edge) fgoal = ft - edge; else if (ft < fgoal - edge) fgoal = ft + edge; }
+      if (ft != null && sw("centercam") && sw("follow") && mode !== "exercise") fgoal = ft;
+      else if (ft != null && (sw("follow") || mode === "exercise")) { if (ft > fgoal + edge) fgoal = ft - edge; else if (ft < fgoal - edge) fgoal = ft + edge; }
       fgoal = clamp(fgoal, fmin, Math.max(fmin, fmax));
-      fcen = clamp(fcen + (fgoal - fcen) * (sw("steadycam") ? 0.06 : 0.12), fmin, Math.max(fmin, fmax));
+      fcen = clamp(fcen + (fgoal - fcen) * (sw("centercam") && sw("follow") && mode !== "exercise" ? 0.3 : sw("steadycam") ? 0.06 : 0.12), fmin, Math.max(fmin, fmax));
     }
     var cc = full ? fcen : center, lo2 = cc - span / 2, hi2 = cc + span / 2;
     function yOf(m) { return h - ((m - lo2) / (hi2 - lo2)) * h; }
@@ -10238,7 +10239,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     ["stats", "Show the stats tiles"],
     ["coach", "Show coaching text (Sharp, Flat, On pitch)"],
     ["follow", "Chart scrolls to follow my pitch"],
-    ["steadycam", "Steady camera (chart moves only when my voice leaves the view)"],
+    ["centercam", "Keep the arrow in the middle of the chart"],
+    ["steadycam", "Steady camera (when the arrow isn't kept in the middle: chart moves only when my voice leaves the view)"],
     ["ncmark", "Mark note changes (jump, slide, scoop)"],
     ["vibline", "Vibrato center line, and grade vibrato by its center"],
     ["ref", "Play each note before my turn in exercises"],
