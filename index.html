@@ -3155,11 +3155,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function nmBuild() {
     if (!song.track) return;
     var all = nmSegment(song.track, song.hop);
-    for (var k = 0; k < all.length; k++) {
-      var pv = all[k - 1], nx = all[k + 1], n = all[k];
-      if (!pv || !nx) continue;
-      [12, -12].forEach(function (d) { if (Math.abs(n.m - pv.m) >= 9 && Math.abs(n.m - nx.m) >= 9 && Math.abs(n.m + d - pv.m) <= 5 && Math.abs(n.m + d - nx.m) <= 5) n.m += d; });
-    }
+    /* no octave 'correction' here any more: the tracker already handles octaves, and it was pulling real leaps (whistle notes) down */
     NM.notes = all.filter(function (n) { return n.t1 - n.t0 >= NM.minLen && n.m >= NM.lo && n.m <= NM.hi && !nmSkipped(n); });
     NM.sel = -1; NM.undo = [];
     nmMsg(); nmDraw();
