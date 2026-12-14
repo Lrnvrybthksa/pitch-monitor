@@ -2899,8 +2899,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         out.push({ f: sr / (t + clamp(sh, -1, 1)), d: b });
       }
     }
+    /* deeper dips win, but each later (lower) dip pays a little, so a true high note isn't lost to its ghost an octave or more below */
+    out.forEach(function (o, k) { o.d = o.d + 0.06 * k; });
     out.sort(function (p, q) { return p.d - q.d; });
-    return out.slice(0, 5);
+    return out.slice(0, 6);
   }
   function analyzeBuffer(b, onProgress) {
     var sr0 = b.sampleRate, D = Math.max(1, Math.round(sr0 / 16000)), sr2 = sr0 / D;
@@ -3106,14 +3108,39 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
 
   /* ---------- note map: turn the pitch line of an audio file into note blocks you can see, hear and edit ---------- */
   var NM = { notes: [], skips: [], view0: 0, spp: 8, sel: -1, tool: "select", undo: [], drag: null, on: true, play: "orig", gain: null, sched: null, next: 0, name: "", lo: 40, hi: 84, minLen: 0.12, conf: 0 };
+  /* Notes from a pitch line. First a moving median over about one vibrato cycle finds the center of the voice,
+     so vibrato and small wobbles stay one note; a new note starts only when the center moves half a semitone and stays there. */
   function nmSegment(track, hop) {
-    var out = [], cur = null, gap = 0, i;
-    function close() { if (cur) { var ms = cur.ms.slice().sort(function (a, b) { return a - b; }); var med = ms[ms.length >> 1]; out.push({ t0: cur.t0, t1: cur.t1, m: Math.round(med), raw: med }); } cur = null; }
-    for (i = 0; i < track.length; i++) {
-      var m = track[i], t = i * hop;
-      if (m == null) { if (cur && ++gap > 3) close(); continue; }
-      if (cur && Math.abs(m - cur.ms[cur.ms.length - 1]) < 0.7 && Math.abs(Math.round(m) - Math.round(cur.ref)) < 1) { cur.ms.push(m); cur.t1 = t + hop; gap = 0; cur.ref = cur.ms.length > 4 ? cur.ms[cur.ms.length - 3] : cur.ref; }
-      else { close(); cur = { t0: t, t1: t + hop, ms: [m], ref: m }; gap = 0; }
+    var n = track.length, R = Math.max(2, Math.round(0.09 / hop)), sm = new Array(n), out = [], i, j;
+    for (i = 0; i < n; i++) {
+      if (track[i] == null) { sm[i] = null; continue; }
+      var w = [];
+      for (j = Math.max(0, i - R); j <= Math.min(n - 1, i + R); j++) if (track[j] != null) w.push(track[j]);
+      sm[i] = median(w);
+    }
+    var cur = null, gap = 0, pend = [], need = Math.max(3, Math.round(0.05 / hop)), maxGap = Math.max(3, Math.round(0.05 / hop));
+    function center(c) { return median(c.s.length > 40 ? c.s.slice(-40) : c.s); }
+    function close(endIdx) {
+      if (!cur) return;
+      var e = endIdx == null ? cur.e : endIdx, raw = [];
+      for (var k = cur.b; k <= e; k++) if (track[k] != null) raw.push(track[k]);
+      if (raw.length) { var med = median(raw); out.push({ t0: cur.b * hop, t1: (e + 1) * hop, m: Math.round(med), raw: med }); }
+      cur = null;
+    }
+    for (i = 0; i < n; i++) {
+      var v = sm[i];
+      if (v == null) { if (cur && ++gap > maxGap) { close(); pend = []; } continue; }
+      gap = 0;
+      if (!cur) { cur = { b: i, e: i, s: [v] }; pend = []; continue; }
+      var c = center(cur);
+      if (Math.abs(v - c) < 0.5) { cur.s.push(v); cur.e = i; pend = []; continue; }
+      if (pend.length && Math.abs(v - sm[pend[0]]) >= 0.5) pend = [];
+      pend.push(i);
+      if (pend.length >= need) {
+        var st = pend[0];
+        close(st - 1);
+        cur = { b: st, e: i, s: pend.map(function (k) { return sm[k]; }) }; pend = [];
+      } else cur.e = i;
     }
     close();
     return out;
@@ -3135,13 +3162,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function nmSave() {
     if (!NM.name) return;
     var all = {}; try { all = JSON.parse(localStorage.getItem("pm.maps") || "{}"); } catch (e) {}
-    all[NM.name] = { d: Math.round(song.dur), n: NM.notes.map(function (n) { return [+n.t0.toFixed(3), +n.t1.toFixed(3), n.m]; }), s: NM.skips, at: Date.now() };
+    all[NM.name] = { v: 2, d: Math.round(song.dur), n: NM.notes.map(function (n) { return [+n.t0.toFixed(3), +n.t1.toFixed(3), n.m]; }), s: NM.skips, at: Date.now() };
     var keys = Object.keys(all).sort(function (a, b) { return all[b].at - all[a].at; }); keys.slice(12).forEach(function (k) { delete all[k]; });
     try { localStorage.setItem("pm.maps", JSON.stringify(all)); } catch (e) {}
   }
   function nmLoadSaved() {
     var all = {}; try { all = JSON.parse(localStorage.getItem("pm.maps") || "{}"); } catch (e) {}
-    var s = all[NM.name]; if (!s || Math.abs(s.d - Math.round(song.dur)) > 1) return false;
+    var s = all[NM.name]; if (!s || s.v !== 2 || Math.abs(s.d - Math.round(song.dur)) > 1) return false;
     NM.notes = s.n.map(function (a) { return { t0: a[0], t1: a[1], m: a[2] }; }); NM.skips = s.s || []; return true;
   }
   function nmMsg(extra) {
@@ -3611,7 +3638,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function nmShow(file) {
     NM.name = file || ""; NM.skips = []; NM.view0 = 0; NM.sel = -1;
     $("nm-box").hidden = false;
-    if (savedRange && !$("nm-lo").dataset.set) { $("nm-lo").value = String(Math.max(30, savedRange.low - 3)); $("nm-hi").value = String(Math.min(96, savedRange.high + 3)); }
+    if (!$("nm-lo").dataset.set) { $("nm-lo").value = "28"; $("nm-hi").value = "96"; }
     nmReadFilters();
     if (nmLoadSaved()) { NM.undo = []; nmMsg("Loaded your edited map of this file."); nmDraw(); } else nmBuild();
   }
