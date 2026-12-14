@@ -381,6 +381,32 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <button type="button" class="ghost" id="song-play" style="flex:0 1 96px">Play</button>
       <label class="fld" style="flex:3 1 180px"><span id="song-time">0:00 / 0:00</span><input type="range" id="song-seek" min="0" max="1" step="0.1" value="0" aria-label="Position in the recording"></label>
     </div>
+    <details class="builder" id="mx-box" hidden style="margin:0">
+      <summary><b>Mixer</b> <span class="small" id="mx-sum" style="opacity:.75"></span></summary>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+        <label class="fld">Presets<select id="mx-pre">
+          <option value="flat">Flat (no changes)</option><option value="quiet">Quieter track (to hear myself)</option>
+          <option value="vocal">Vocal focus (clearer voice)</option><option value="lessbass">Less bass and rumble</option>
+          <option value="karaoke">Karaoke: remove centered vocals</option><option value="novoice">Duck the voice range</option>
+          <option value="bass">Bass only</option><option value="phone">Old radio / phone</option></select></label>
+        <div class="tol-row"><span>Track volume</span><b id="mx-vol-v">100%</b></div>
+        <input type="range" id="mx-vol" min="0" max="150" step="5" value="100" aria-label="Track volume">
+        <canvas id="mx-spec" height="120" style="width:100%;height:120px;border-radius:10px;background:rgba(127,127,127,.08)"></canvas>
+        <p class="small" style="margin:0">Live spectrum of the track (bars) with your EQ (line). Left is low (bass), right is high (hiss and "s" sounds).</p>
+        <div class="tol-row"><span>Low cut (removes below)</span><b id="mx-hp-v">Off</b></div>
+        <input type="range" id="mx-hp" min="0" max="100" step="1" value="0" aria-label="Low cut frequency">
+        <div class="tol-row"><span>High cut (removes above)</span><b id="mx-lp-v">Off</b></div>
+        <input type="range" id="mx-lp" min="0" max="100" step="1" value="100" aria-label="High cut frequency">
+        <div class="tol-row"><span>Boost or cut at</span><b id="mx-pf-v">1000 Hz</b></div>
+        <input type="range" id="mx-pf" min="0" max="100" step="1" value="57" aria-label="Boost or cut frequency">
+        <div class="tol-row"><span>Amount</span><b id="mx-pg-v">0 dB</b></div>
+        <input type="range" id="mx-pg" min="-18" max="12" step="1" value="0" aria-label="Boost or cut amount">
+        <label class="fld">Width<select id="mx-pq"><option value="0.5">Wide</option><option value="1" selected>Medium</option><option value="3">Narrow</option><option value="8">Very narrow</option></select></label>
+        <label class="check"><input type="checkbox" id="mx-kar"> Remove centered vocals (stereo files only; works best on full songs, not split-out vocals)</label>
+        <button type="button" class="ghost" id="mx-reset">Reset the mixer</button>
+        <p class="small" style="margin:0">The mixer changes only what you hear. The pitch line and note map still use the original recording.</p>
+      </div>
+    </details>
     <div class="builder" id="lp-box" hidden style="display:flex;flex-direction:column;gap:6px">
       <b>Loop and slow down</b>
       <label class="fld">Speed (the pitch stays the same)<select id="lp-speed"><option value="1">100% (normal)</option><option value="0.9">90%</option><option value="0.8">80%</option><option value="0.75">75%</option><option value="0.7">70%</option><option value="0.6">60%</option><option value="0.5">50%</option></select></label>
@@ -2874,7 +2900,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     setTimeout(function () { if (song.playing && ac && ac.state !== "running") $("song-status").textContent = "Sound is blocked. Tap Pause, then Play again. On iPhone, also check the silent switch."; }, 800);
     ensureContext().then(function () {
       if (song.offset >= song.dur - 0.1) song.offset = 0;
-      var n = ac.createBufferSource(), stf = song.stretch || 1; n.buffer = song.playBuf || song.buf; n.playbackRate.value = song.rate; n.connect(master());
+      var n = ac.createBufferSource(), stf = song.stretch || 1; n.buffer = song.playBuf || song.buf; n.playbackRate.value = song.rate; n.connect(mxIn());
       if (song.loopOn && song.loopB > song.loopA) { if (song.offset >= song.loopB || song.offset < song.loopA - 0.05) song.offset = song.loopA; n.loop = true; n.loopStart = song.loopA * stf; n.loopEnd = song.loopB * stf; }
       n.onended = function () { if (song.node === n && song.playing) { song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
       if (!$("nm-box").hidden && NM.play === "notes") { n.disconnect(); }
@@ -3023,7 +3049,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
           song.buf = b; song.track = r.track; song.hop = r.hop; song.conf = r.conf; $("pm-box").hidden = false; $("pm-out").hidden = true; song.dur = b.duration; song.offset = 0;
           var pts = [], voicedN = 0;
           r.track.forEach(function (m, i) { pts.push({ t: i * r.hop * 1000 + 40, m: m, g: true, r: null }); if (m != null) voicedN++; });
-          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; cvReset(); CV.name = label || file.name;
+          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
           if (!voicedN) { st.textContent = "I couldn't find a clear single voice in that file. If it's an instrument or chords, use Notes and chords below."; song.track = null; }
           else {
             st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones.";
@@ -3040,6 +3066,119 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (file) songLoadFile(file);
     e.target.value = "";
   });
+
+
+  /* ---------- Mixer for the uploaded song: volume, low cut, high cut, one boost/cut band, karaoke, live spectrum ---------- */
+  var MX = { nodes: null, stereo: true, raf: 0 };
+  var MX_DEF = { vol: 100, hp: 0, lp: 100, pf: 57, pg: 0, pq: "1", kar: false };
+  var MX_PRE = {
+    flat: {}, quiet: { vol: 45 },
+    vocal: { hp: 26, pf: 73, pg: 4, pq: "0.5" },
+    lessbass: { hp: 29 },
+    karaoke: { kar: true },
+    novoice: { pf: 57, pg: -15, pq: "0.5" },
+    bass: { lp: 37, vol: 120 },
+    phone: { hp: 39, lp: 74, pf: 63, pg: 6, pq: "1" }
+  };
+  function mxP() { if (!prefs.mx) prefs.mx = {}; for (var k in MX_DEF) if (prefs.mx[k] === undefined) prefs.mx[k] = MX_DEF[k]; return prefs.mx; }
+  /* sliders are 0..100 on a log scale, 20 Hz to 20 kHz */
+  function mxHz(v) { return 20 * Math.pow(1000, v / 100); }
+  function mxFmt(f) { return f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + " kHz" : Math.round(f) + " Hz"; }
+  function mxIn() {
+    if (MX.nodes && MX.nodes.ctx === ac) return MX.nodes.inp;
+    var n = { ctx: ac };
+    n.inp = ac.createGain(); n.dry = ac.createGain();
+    n.split = ac.createChannelSplitter(2); n.l = ac.createGain(); n.l.gain.value = 0.5; n.r = ac.createGain(); n.r.gain.value = -0.5; n.kar = ac.createGain();
+    n.hp = ac.createBiquadFilter(); n.hp.type = "highpass"; n.hp.Q.value = 0.707;
+    n.lp = ac.createBiquadFilter(); n.lp.type = "lowpass"; n.lp.Q.value = 0.707;
+    n.pk = ac.createBiquadFilter(); n.pk.type = "peaking";
+    n.vol = ac.createGain(); n.an = ac.createAnalyser(); n.an.fftSize = 4096; n.an.smoothingTimeConstant = 0.75;
+    n.inp.connect(n.dry); n.dry.connect(n.hp);
+    n.inp.connect(n.split); n.split.connect(n.l, 0); n.split.connect(n.r, 1); n.l.connect(n.kar); n.r.connect(n.kar); n.kar.connect(n.hp);
+    n.hp.connect(n.lp); n.lp.connect(n.pk); n.pk.connect(n.vol); n.vol.connect(master()); n.vol.connect(n.an);
+    MX.nodes = n; mxApply();
+    return n.inp;
+  }
+  function mxStereo(b) { MX.stereo = b.numberOfChannels > 1; $("mx-kar").disabled = !MX.stereo; if (!MX.stereo && mxP().kar) { prefs.mx.kar = false; mxUI(); mxApply(); } }
+  function mxApply() {
+    var p = mxP(), n = MX.nodes;
+    if (n && n.ctx) {
+      var t = ac.currentTime, sm = function (prm, v) { try { prm.setTargetAtTime(v, t, 0.03); } catch (e) { prm.value = v; } };
+      sm(n.vol.gain, p.vol / 100);
+      sm(n.hp.frequency, p.hp <= 0 ? 10 : mxHz(p.hp));
+      sm(n.lp.frequency, p.lp >= 100 ? Math.min(22000, ac.sampleRate / 2 - 100) : mxHz(p.lp));
+      sm(n.pk.frequency, mxHz(p.pf)); sm(n.pk.gain, p.pg); n.pk.Q.value = +p.pq;
+      var k = p.kar && MX.stereo; sm(n.dry.gain, k ? 0 : 1); sm(n.kar.gain, k ? 1 : 0);
+    }
+    var parts = [];
+    if (p.vol !== 100) parts.push(p.vol + "%");
+    if (p.hp > 0) parts.push("low cut " + mxFmt(mxHz(p.hp)));
+    if (p.lp < 100) parts.push("high cut " + mxFmt(mxHz(p.lp)));
+    if (p.pg) parts.push((p.pg > 0 ? "+" : "") + p.pg + " dB at " + mxFmt(mxHz(p.pf)));
+    if (p.kar) parts.push("karaoke");
+    $("mx-sum").textContent = parts.length ? "\u00a0· " + parts.join(", ") : "\u00a0· flat";
+  }
+  function mxUI() {
+    var p = mxP();
+    $("mx-vol").value = p.vol; $("mx-vol-v").textContent = p.vol + "%";
+    $("mx-hp").value = p.hp; $("mx-hp-v").textContent = p.hp <= 0 ? "Off" : mxFmt(mxHz(p.hp));
+    $("mx-lp").value = p.lp; $("mx-lp-v").textContent = p.lp >= 100 ? "Off" : mxFmt(mxHz(p.lp));
+    $("mx-pf").value = p.pf; $("mx-pf-v").textContent = mxFmt(mxHz(p.pf));
+    $("mx-pg").value = p.pg; $("mx-pg-v").textContent = (p.pg > 0 ? "+" : "") + p.pg + " dB";
+    $("mx-pq").value = p.pq; $("mx-kar").checked = !!p.kar;
+  }
+  ["vol", "hp", "lp", "pf", "pg"].forEach(function (k) {
+    $("mx-" + k).addEventListener("input", function () { mxP()[k] = +this.value; $("mx-pre").value = ""; mxUI(); mxApply(); savePrefs(); });
+  });
+  $("mx-pq").addEventListener("change", function () { mxP().pq = this.value; mxApply(); savePrefs(); });
+  $("mx-kar").addEventListener("change", function () { mxP().kar = this.checked; mxApply(); savePrefs(); });
+  $("mx-pre").addEventListener("change", function () {
+    var pr = MX_PRE[this.value]; if (!pr) return;
+    var p = mxP(); for (var k in MX_DEF) p[k] = MX_DEF[k]; for (var k2 in pr) p[k2] = pr[k2];
+    if (p.kar && !MX.stereo) { p.kar = false; $("mx-sum").textContent = "· this file is mono, so karaoke can't work"; }
+    mxUI(); mxApply(); savePrefs();
+  });
+  $("mx-reset").addEventListener("click", function () { $("mx-pre").value = "flat"; $("mx-pre").dispatchEvent(new Event("change")); });
+  function mxDraw() {
+    MX.raf = 0;
+    var box = $("mx-box"); if (!box.open || box.hidden) return;
+    MX.raf = requestAnimationFrame(mxDraw);
+    var cv = $("mx-spec"), w = cv.clientWidth || 300, h = 120, dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    var xOf = function (f) { return Math.log(f / 20) / Math.log(1000) * w; };
+    c.fillStyle = TH.muted; c.font = "10px system-ui, sans-serif"; c.globalAlpha = 0.6;
+    [50, 100, 200, 500, 1000, 2000, 5000, 10000].forEach(function (f) { var x = xOf(f); c.fillRect(x, 0, 1, h); c.fillText(f >= 1000 ? f / 1000 + "k" : String(f), x + 2, h - 3); });
+    c.globalAlpha = 1;
+    var n = MX.nodes;
+    if (n && n.ctx === ac && song.playing) {
+      var data = new Uint8Array(n.an.frequencyBinCount); n.an.getByteFrequencyData(data);
+      var ny = ac.sampleRate / 2, bars = Math.max(40, Math.floor(w / 4));
+      c.fillStyle = GOOD; c.globalAlpha = 0.55;
+      for (var b = 0; b < bars; b++) {
+        var f0 = 20 * Math.pow(1000, b / bars), f1 = 20 * Math.pow(1000, (b + 1) / bars), i0 = Math.floor(f0 / ny * data.length), i1 = Math.max(i0 + 1, Math.ceil(f1 / ny * data.length)), mx = 0;
+        for (var i = i0; i < i1 && i < data.length; i++) if (data[i] > mx) mx = data[i];
+        var bh = mx / 255 * (h - 14); c.fillRect(b / bars * w, h - 12 - bh, w / bars - 1, bh);
+      }
+      c.globalAlpha = 1;
+    }
+    /* EQ curve: 0 dB in the middle, ±18 dB to the edges */
+    if (n && n.ctx === ac) {
+      var N = 120, fr = new Float32Array(N), m1 = new Float32Array(N), m2 = new Float32Array(N), m3 = new Float32Array(N), ph = new Float32Array(N);
+      for (var j = 0; j < N; j++) fr[j] = 20 * Math.pow(1000, j / (N - 1));
+      n.hp.getFrequencyResponse(fr, m1, ph); n.lp.getFrequencyResponse(fr, m2, ph); n.pk.getFrequencyResponse(fr, m3, ph);
+      var g = n.vol.gain.value * (n.dry.gain.value + n.kar.gain.value > 0 ? 1 : 0);
+      c.strokeStyle = TH.text; c.lineWidth = 2; c.beginPath();
+      for (j = 0; j < N; j++) {
+        var db = 20 * Math.log10(Math.max(1e-4, m1[j] * m2[j] * m3[j] * Math.max(1e-4, g)));
+        var y = (h - 12) / 2 - clamp(db, -24, 18) / 24 * ((h - 12) / 2);
+        if (j) c.lineTo(fr[j] === fr[j] ? xOf(fr[j]) : 0, y); else c.moveTo(0, y);
+      }
+      c.stroke();
+    } else { c.fillStyle = TH.muted; c.fillText("Press Play to see the spectrum", 8, 16); }
+  }
+  $("mx-box").addEventListener("toggle", function () { if (this.open && !MX.raf) mxDraw(); });
+  mxUI(); mxApply();
 
   /* ---------- pitch map picture of an uploaded recording: note blocks with names, the pitch line, key and range ---------- */
   var pmBlob = null, pmUrl = null;
