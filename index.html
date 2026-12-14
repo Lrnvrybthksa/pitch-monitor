@@ -2894,13 +2894,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var W = x.length >> 1, tMin = Math.max(2, Math.floor(sr / fmax)), tMax = Math.min(W - 2, Math.ceil(sr / fmin)), d = new Float32Array(tMax + 2), c = new Float32Array(tMax + 2), t, i, run = 0, out = [];
     for (t = 1; t <= tMax + 1; t++) { var s = 0; for (i = 0; i < W; i++) { var df = x[i] - x[i + t]; s += df * df; } d[t] = s; run += s; c[t] = run ? s * t / run : 1; }
     for (t = tMin; t <= tMax; t++) {
-      if (c[t] < c[t - 1] && c[t] <= c[t + 1] && c[t] < 0.6) {
+      if (c[t] < c[t - 1] && c[t] <= c[t + 1] && c[t] < 0.75) {
         var a = c[t - 1], b = c[t], g = c[t + 1], den = a - 2 * b + g, sh = den ? 0.5 * (a - g) / den : 0;
         out.push({ f: sr / (t + clamp(sh, -1, 1)), d: b });
       }
     }
     /* deeper dips win, but each later (lower) dip pays a little, so a true high note isn't lost to its ghost an octave or more below */
-    out.forEach(function (o, k) { o.d = o.d + 0.06 * k; });
+    out.forEach(function (o, k) { o.d = o.d + 0.1 * k; });
     out.sort(function (p, q) { return p.d - q.d; });
     return out.slice(0, 6);
   }
@@ -2946,13 +2946,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         if (at < frames) { setTimeout(chunk, 0); return; }
         /* Viterbi: each frame picks one guess (or silence); jumps cost more the bigger they are, octave leaps most */
         var cost = [], back = [], k, a, bb;
-        function obs(c) { return c.d * 6; }
-        function tr(m1, m2) { var dm = Math.abs(m1 - m2); return dm < 0.8 ? dm * 0.6 : 0.6 + dm * 0.25 + (Math.abs(dm - 12) < 0.7 || Math.abs(dm - 19) < 0.7 || Math.abs(dm - 24) < 0.7 ? 1.5 : 0); }
+        function obs(c) { return c.d * 5; }
+        function tr(m1, m2) { var dm = Math.abs(m1 - m2); return dm < 0.8 ? dm * 0.6 : 0.6 + dm * 0.25 + (Math.abs(dm - 12) < 0.7 || Math.abs(dm - 19) < 0.7 || Math.abs(dm - 24) < 0.7 ? 0.8 : 0); }
         var UNV = 1.6, SW = 1.2;
         for (k = 0; k < frames; k++) {
           var cs2 = cands[k], ck = [], bk = [], loud = level[k] > gates[k];
           /* state 0 = silence */
-          var uo = loud ? UNV : 0;
+          /* calling a loud moment silent costs more the louder it is (relative to the music around it), so smeared
+             held notes in split-out vocals aren't dropped; quiet moments can still fall silent easily */
+          var uo = loud ? 1.2 + 3 * clamp(level[k] / Math.max(1e-6, gates[k] / 0.03) * 2.5, 0, 1) : 0;
           if (k === 0) { ck.push(uo); bk.push(-1); cs2.forEach(function (c) { ck.push(obs(c)); bk.push(-1); }); }
           else {
             var pc = cost[k - 1], pcs = cands[k - 1];
@@ -2980,6 +2982,21 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
           if ((e - k) * hop / sr2 < 0.06) for (j = k; j < e; j++) out[j] = null;
           k = e;
         }
+        /* drop blips that don't belong to the singing ("s" sounds, splitter leftovers): under 0.15 s and 9+ semitones from
+           the singing on both sides; under 0.25 s with no singing within half a second; above C7 and under 0.3 s */
+        var runs = [];
+        for (k = 0; k < frames; ) { if (out[k] == null) { k++; continue; } var e2 = k; while (e2 < frames && out[e2] != null) e2++; runs.push([k, e2, median(out.slice(k, e2))]); k = e2; }
+        var near = Math.round(0.5 * sr2 / hop), shortR = 0.15 * sr2 / hop;
+        runs.forEach(function (r, ri) {
+          if (r[1] - r[0] >= shortR) return;
+          var pv = ri > 0 && r[0] - runs[ri - 1][1] <= near ? runs[ri - 1] : null, nx = ri < runs.length - 1 && runs[ri + 1][0] - r[1] <= near ? runs[ri + 1] : null;
+          var far = (!pv || Math.abs(pv[2] - r[2]) >= 9) && (!nx || Math.abs(nx[2] - r[2]) >= 9) && (pv || nx);
+          if (far || (!pv && !nx)) for (j = r[0]; j < r[1]; j++) out[j] = null;
+        });
+        runs.forEach(function (r, ri) {
+          var len = r[1] - r[0], pv = ri > 0 && r[0] - runs[ri - 1][1] <= near ? runs[ri - 1] : null, nx = ri < runs.length - 1 && runs[ri + 1][0] - r[1] <= near ? runs[ri + 1] : null;
+          if ((r[2] >= 96 && len < 0.3 * sr2 / hop) || (!pv && !nx && len < 0.25 * sr2 / hop)) for (j = r[0]; j < r[1]; j++) out[j] = null;
+        });
         var sm = new Array(frames);
         for (k = 0; k < frames; k++) {
           if (out[k] == null) { sm[k] = null; continue; }
@@ -9819,12 +9836,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("gate-reset").addEventListener("click", function () { prefs.gate = 0; savePrefs(); gateShow(); $("gate-msg").textContent = "Back to the default gate."; });
   gateShow();
   $("lf-sel").value = String(prefs.lf ? 1 : 0); $("lf-sel").addEventListener("change", function () { prefs.lf = +this.value; savePrefs(); });
-  function listen(b, sr) {
+  function listen(b, sr, lvl) {
     var thr = prefs.lf ? 0.1 : 0.15, n = b.length, f = 0;
     /* shorter slice for high notes (faster, sharper), full slice for low notes (steadier) */
     if (lastF > 420) n = 1024; else if (lastF > 220) n = 2048;
     if (n < b.length) { f = yin(b.subarray(b.length - n), sr, thr); if (f && f < sr / (n / 2) * 2.2) f = 0; }
-    if (!f) f = yin(b, sr, thr);
+    /* a clearly loud sound with a smeared shape (split-out vocals, a speaker, a big room): accept the best match anyway */
+    if (!f) f = yin(b, sr, thr, !prefs.lf && lvl > gateLvl() * 4 ? 0.45 : 0);
     lastF = f;
     return f;
   }
@@ -10123,7 +10141,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         analyser.getFloatTimeDomainData(buf);
         var lvl = rms(buf); curDb = 20 * Math.log10(lvl + 1e-6);
         if (GATE.cal) gateSample(lvl, now);
-        var f = lvl > gateLvl() ? listen(buf, ac.sampleRate) : 0;
+        var f = lvl > gateLvl() ? listen(buf, ac.sampleRate, lvl) : 0;
         if (f > 0) f = glitchGuard(now, f);
         if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
       }
