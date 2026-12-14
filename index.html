@@ -2922,16 +2922,19 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     for (i = 0; i < n2; i++) { var xv = x[i]; py = al * (py + xv - px); px = xv; x[i] = py; }
     var win = 1024, hop = 160, frames = Math.max(0, Math.floor((n2 - win) / hop)), level = new Float32Array(frames);
     for (i = 0; i < frames; i++) level[i] = rms(x.subarray(i * hop, i * hop + win));
-    var sorted = Array.prototype.slice.call(level).sort(function (p, q) { return p - q; });
-    var gate = Math.max(0.0012, 0.035 * (sorted[Math.floor(sorted.length * 0.95)] || 0));
+    /* loudness gate that follows the music: compared with the loudest part of the few seconds around each moment,
+       not the loudest moment of the whole song, so soft verses next to a huge belt are still heard */
+    var lsm = new Float32Array(frames), gates = new Float32Array(frames), R2 = Math.round(0.8 * sr2 / hop);
+    for (i = 0; i < frames; i++) { var w5 = []; for (j = Math.max(0, i - 2); j <= Math.min(frames - 1, i + 2); j++) w5.push(level[j]); lsm[i] = median(w5); }
+    for (i = 0; i < frames; i++) { var mx = 0; for (j = Math.max(0, i - R2); j <= Math.min(frames - 1, i + R2); j++) if (lsm[j] > mx) mx = lsm[j]; gates[i] = Math.max(0.0005, 0.03 * mx); }
     var cands = new Array(frames), at = 0;
     return new Promise(function (resolve) {
       (function chunk() {
         var stop = Math.min(frames, at + 200);
         for (; at < stop; at++) {
-          var cs = level[at] > gate ? yinCands(x.subarray(at * hop, at * hop + win), sr2, 60, 4200) : [];
+          var gate = gates[at], cs = level[at] > gate ? yinCands(x.subarray(at * hop, at * hop + win), sr2, 60, 4200) : [];
           /* very high notes (above about C#6): re-check at the file's full quality, the 16 kHz copy is too coarse up there */
-          if (level[at] > gate && D > 1 && cs.length && cs[0].f > 1100) {
+          if (level[at] > gates[at] && D > 1 && cs.length && cs[0].f > 1100) {
             var cc = Math.round((at * hop + win / 2) * D), hw = 1024, a0 = Math.max(0, cc - hw / 2), seg = new Float32Array(hw);
             for (var z = 0; z < hw && a0 + z < N; z++) seg[z] = ch1 ? (ch0[a0 + z] + ch1[a0 + z]) * 0.5 : ch0[a0 + z];
             var hc = yinCands(seg, sr0, 1000, 4300);
@@ -2947,7 +2950,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         function tr(m1, m2) { var dm = Math.abs(m1 - m2); return dm < 0.8 ? dm * 0.6 : 0.6 + dm * 0.25 + (Math.abs(dm - 12) < 0.7 || Math.abs(dm - 19) < 0.7 || Math.abs(dm - 24) < 0.7 ? 1.5 : 0); }
         var UNV = 1.6, SW = 1.2;
         for (k = 0; k < frames; k++) {
-          var cs2 = cands[k], ck = [], bk = [], loud = level[k] > gate;
+          var cs2 = cands[k], ck = [], bk = [], loud = level[k] > gates[k];
           /* state 0 = silence */
           var uo = loud ? UNV : 0;
           if (k === 0) { ck.push(uo); bk.push(-1); cs2.forEach(function (c) { ck.push(obs(c)); bk.push(-1); }); }
