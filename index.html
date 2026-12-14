@@ -1141,6 +1141,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     </div>
     <div class="row" id="rv-audio-row" hidden>
       <button type="button" class="ghost" id="rv-play">Play take</button>
+      <label class="fld" style="flex:1 1 100%">What to save<select id="rv-part"><option value="mix">Everything (my voice + music)</option><option value="voice">My voice only</option><option value="music">Music only (backing, drums, notes)</option></select></label>
       <button type="button" class="ghost" id="rv-mp3">Download MP3</button>
       <button type="button" class="ghost" id="rv-wav">Download WAV</button>
       <a class="ghost" id="rv-audio-dl" download="pitch-take.webm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px">Original file</a>
@@ -3897,7 +3898,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     lo.value = "40"; hi.value = "84";
     var s = $("nm-snd"); SOUNDS.forEach(function (x) { var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; s.appendChild(o); }); s.value = "piano";
   })();
-  var takeBlob = null;
+  var takeBlob = null, REC2 = { parts: {} }, TAKEP = { voice: null, music: null };
   function duetKeyMsg() { $("duet-key").textContent = song.duet ? "The guide stays inside " + keyName() + ". Change the key in the Key tab. Voice 1 is the thin line, your guide is the wide green one." : ""; }
   $("duet-use").addEventListener("click", function () {
     if (!takeBlob) return;
@@ -4000,11 +4001,28 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       try { var rdst = ac.createMediaStreamDestination(); recDest = ac.createGain(); recDest.gain.value = 0.55; srcNode.connect(recDest); master().connect(recDest); recDest.connect(rdst); feed = rdst.stream; } catch (e2) { recDest = null; }
       rec = new MediaRecorder(feed, { audioBitsPerSecond: 96000 });
       rec.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+      /* also record the voice alone and the app's music alone, so a take can be saved as separate parts */
+      REC2.parts = {};
+      [["voice", srcNode], ["music", master()]].forEach(function (pr) {
+        try {
+          var g = ac.createGain(), d = ac.createMediaStreamDestination(); g.gain.value = 0.9; pr[1].connect(g); g.connect(d);
+          var r2 = new MediaRecorder(d.stream, { audioBitsPerSecond: 128000 }), ch = [];
+          r2.ondataavailable = function (e) { if (e.data && e.data.size) ch.push(e.data); };
+          REC2.parts[pr[0]] = { rec: r2, chunks: ch, src: pr[1], g: g };
+        } catch (e3) {}
+      });
       rec.start(1000);
+      Object.keys(REC2.parts).forEach(function (k) { try { REC2.parts[k].rec.start(1000); } catch (e4) {} });
     } catch (e) { rec = null; }
   }
   function recStop() {
     var r = rec; rec = null;
+    var parts = REC2.parts || {}; REC2.parts = {}; TAKEP = { voice: null, music: null };
+    Object.keys(parts).forEach(function (k) {
+      var P = parts[k];
+      P.rec.onstop = function () { if (P.chunks.length) TAKEP[k] = new Blob(P.chunks, { type: P.rec.mimeType || P.chunks[0].type || "audio/webm" }); setTimeout(function () { try { P.src.disconnect(P.g); } catch (e) {} }, 50); rvPartUI(); };
+      try { if (P.rec.state !== "inactive") P.rec.stop(); } catch (e) {}
+    });
     if (recDest) { var rd = recDest; recDest = null; setTimeout(function () { try { master().disconnect(rd); } catch (e) {} }, 400); }
     if (!r || r.state === "inactive") return;
     r.onstop = function () {
@@ -4015,7 +4033,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       $("duet-msg").textContent = "Your last take is ready to use as voice 1.";
       rvAudio.src = takeUrl; $("rv-audio-dl").href = takeUrl; $("rv-audio-dl").setAttribute("download", "pitch-take." + ext);
       $("rv-audio-dl").textContent = "Original ." + ext + " (" + (blob.size / 1048576 < 0.1 ? Math.max(1, Math.round(blob.size / 1024)) + " KB" : (blob.size / 1048576).toFixed(1) + " MB") + ")";
-      $("rv-audio-row").hidden = false;
+      $("rv-audio-row").hidden = false; rvPartUI();
     };
     try { r.stop(); } catch (e) {}
   }
@@ -4074,25 +4092,37 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
   $("rv-mp3").addEventListener("click", function () {
-    if (!takeBlob) return;
+    var src = rvPartBlob(); if (!src) return;
     var btn = this, msgEl = $("rv-mp3-msg"); btn.disabled = true; msgEl.hidden = false; msgEl.textContent = "Making the MP3...";
-    toMp3(takeBlob, function (f) { btn.textContent = "Making MP3... " + Math.round(f * 100) + "%"; }).then(function (r) {
+    toMp3(src, function (f) { btn.textContent = "Making MP3... " + Math.round(f * 100) + "%"; }).then(function (r) {
       btn.disabled = false; btn.textContent = "Download MP3";
-      var nm = stampName("pitch-take") + "." + r.ext, kb = r.blob.size / 1024;
+      var nm = stampName(rvPartName()) + "." + r.ext, kb = r.blob.size / 1024;
       fileOut(r.blob, nm, "rv-mp3-msg", (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB") + (r.ext === "wav" ? "; the MP3 maker couldn't load (offline?), so this is a WAV" : ""));
     }, function () { btn.disabled = false; btn.textContent = "Download MP3"; msgEl.textContent = "Couldn't make an MP3 from this take."; });
   });
 
+
+  function rvPartBlob() {
+    var k = $("rv-part").value;
+    return k === "mix" ? takeBlob : TAKEP[k];
+  }
+  function rvPartUI() {
+    var sel = $("rv-part"); if (!sel) return;
+    [].forEach.call(sel.options, function (o) { o.disabled = o.value !== "mix" && !TAKEP[o.value]; });
+    if (sel.options[sel.selectedIndex].disabled) sel.value = "mix";
+  }
+  function rvPartName() { return { mix: "pitch-take", voice: "pitch-take-voice", music: "pitch-take-music" }[$("rv-part").value]; }
   /* WAV: full quality, no encoder needed, bigger file */
   $("rv-wav").addEventListener("click", function () {
-    if (!takeBlob) return;
+    var src = rvPartBlob(); if (!src) return;
     var btn = this, msgEl = $("rv-mp3-msg"); btn.disabled = true; btn.textContent = "Making WAV..."; msgEl.hidden = false; msgEl.textContent = "Making the WAV...";
-    audioToBuffer(takeBlob).then(function (b) {
+    audioToBuffer(src).then(function (b) {
       var w = bufToWav(b), kb = w.size / 1024; btn.disabled = false; btn.textContent = "Download WAV";
-      fileOut(w, stampName("pitch-take") + ".wav", "rv-mp3-msg", kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB");
+      fileOut(w, stampName(rvPartName()) + ".wav", "rv-mp3-msg", kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB");
     }, function () { btn.disabled = false; btn.textContent = "Download WAV"; msgEl.textContent = "Couldn't make a WAV from this take."; });
   });
   function takeClear() {
+    TAKEP = { voice: null, music: null }; if ($("rv-part")) { $("rv-part").value = "mix"; rvPartUI(); }
     try { rvAudio.pause(); } catch (e) {}
     rvAudio.removeAttribute("src");
     if (takeUrl) { try { URL.revokeObjectURL(takeUrl); } catch (e) {} takeUrl = null; }
