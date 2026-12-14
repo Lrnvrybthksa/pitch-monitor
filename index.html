@@ -1124,8 +1124,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     </div>
     <div class="row" id="rv-audio-row" hidden>
       <button type="button" class="ghost" id="rv-play">Play take</button>
-      <a class="ghost" id="rv-audio-dl" download="pitch-take.webm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px">Download audio</a>
+      <button type="button" class="ghost" id="rv-mp3">Download MP3</button>
+      <a class="ghost" id="rv-audio-dl" download="pitch-take.webm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px">Original file</a>
     </div>
+    <p class="small" id="rv-mp3-msg" hidden style="margin:0"></p>
     <audio id="rv-audio" preload="auto" hidden></audio>
     <button type="button" class="ghost" id="rv-wide">Save the whole take as a picture (in rows)</button>
     <label class="fld" id="rv-pos-wrap" hidden><span id="rv-pos-lbl">Scroll through the take</span><input type="range" id="rv-pos" min="0" max="1" step="0.5" value="0"></label>
@@ -3926,11 +3928,75 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       takeUrl = URL.createObjectURL(blob); takeBlob = blob; $("duet-use").disabled = false;
       $("duet-msg").textContent = "Your last take is ready to use as voice 1.";
       rvAudio.src = takeUrl; $("rv-audio-dl").href = takeUrl; $("rv-audio-dl").setAttribute("download", "pitch-take." + ext);
-      $("rv-audio-dl").textContent = "Download audio (" + (blob.size / 1048576 < 0.1 ? Math.max(1, Math.round(blob.size / 1024)) + " KB" : (blob.size / 1048576).toFixed(1) + " MB") + ")";
+      $("rv-audio-dl").textContent = "Original ." + ext + " (" + (blob.size / 1048576 < 0.1 ? Math.max(1, Math.round(blob.size / 1024)) + " KB" : (blob.size / 1048576).toFixed(1) + " MB") + ")";
       $("rv-audio-row").hidden = false;
     };
     try { r.stop(); } catch (e) {}
   }
+
+  /* ---------- MP3 export: the LAME encoder (lamejs, LGPL) is fetched only when needed; WAV if it can't load ---------- */
+  var LAME_SRC = ["https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js", "https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"], lameP = null;
+  function lameLoad() {
+    if (window.lamejs) return Promise.resolve();
+    if (lameP) return lameP;
+    lameP = new Promise(function (res, rej) {
+      var i = 0;
+      (function next() {
+        if (i >= LAME_SRC.length) { lameP = null; rej(new Error("no encoder")); return; }
+        var sc = document.createElement("script"); sc.src = LAME_SRC[i++]; sc.async = true;
+        sc.onload = function () { if (window.lamejs) res(); else next(); }; sc.onerror = function () { sc.remove(); next(); };
+        document.head.appendChild(sc);
+      })();
+    });
+    return lameP;
+  }
+  function audioToBuffer(blob) {
+    return ensureContext().then(function () { return blob.arrayBuffer(); }).then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); });
+  }
+  function bufToWav(b) {
+    var ch = Math.min(2, b.numberOfChannels), n = b.length, dv = new DataView(new ArrayBuffer(44 + n * ch * 2)), i, c, o = 44;
+    function ws(off, str) { for (var k = 0; k < str.length; k++) dv.setUint8(off + k, str.charCodeAt(k)); }
+    ws(0, "RIFF"); dv.setUint32(4, 36 + n * ch * 2, true); ws(8, "WAVEfmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, ch, true);
+    dv.setUint32(24, b.sampleRate, true); dv.setUint32(28, b.sampleRate * ch * 2, true); dv.setUint16(32, ch * 2, true); dv.setUint16(34, 16, true); ws(36, "data"); dv.setUint32(40, n * ch * 2, true);
+    var data = []; for (c = 0; c < ch; c++) data.push(b.getChannelData(c));
+    for (i = 0; i < n; i++) for (c = 0; c < ch; c++) { var v = Math.max(-1, Math.min(1, data[c][i])); dv.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2; }
+    return new Blob([dv], { type: "audio/wav" });
+  }
+  /* returns a Promise of { blob, ext } — MP3 when the encoder loads, otherwise WAV */
+  function toMp3(blob, onProg) {
+    var bufP = audioToBuffer(blob);
+    return Promise.all([bufP, lameLoad().then(function () { return true; }, function () { return false; })]).then(function (r) {
+      var b = r[0], ok = r[1];
+      if (!ok) return { blob: bufToWav(b), ext: "wav" };
+      var ch = Math.min(2, b.numberOfChannels), sr = b.sampleRate, kbps = ch === 2 ? 192 : 128;
+      var enc = new lamejs.Mp3Encoder(ch, sr, kbps), L = b.getChannelData(0), R = ch === 2 ? b.getChannelData(1) : null, n = b.length, out = [], pos = 0, BLK = 1152, STEP = BLK * 120;
+      function i16(src, a, z) { var o = new Int16Array(z - a); for (var k = a; k < z; k++) { var v = src[k] < -1 ? -1 : src[k] > 1 ? 1 : src[k]; o[k - a] = v < 0 ? v * 0x8000 : v * 0x7fff; } return o; }
+      return new Promise(function (res) {
+        (function chunk() {
+          var stop = Math.min(n, pos + STEP);
+          for (; pos < stop; pos += BLK) {
+            var z = Math.min(n, pos + BLK), l = i16(L, pos, z), d = ch === 2 ? enc.encodeBuffer(l, i16(R, pos, z)) : enc.encodeBuffer(l);
+            if (d.length) out.push(new Uint8Array(d));
+          }
+          if (onProg) onProg(pos / n);
+          if (pos < n) { setTimeout(chunk, 0); return; }
+          var f = enc.flush(); if (f.length) out.push(new Uint8Array(f));
+          res({ blob: new Blob(out, { type: "audio/mpeg" }), ext: "mp3" });
+        })();
+      });
+    });
+  }
+  function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
+  $("rv-mp3").addEventListener("click", function () {
+    if (!takeBlob) return;
+    var btn = this, msgEl = $("rv-mp3-msg"); btn.disabled = true; msgEl.hidden = false; msgEl.textContent = "Making the MP3...";
+    toMp3(takeBlob, function (f) { btn.textContent = "Making MP3... " + Math.round(f * 100) + "%"; }).then(function (r) {
+      btn.disabled = false; btn.textContent = "Download MP3";
+      var nm = stampName("pitch-take") + "." + r.ext, kb = r.blob.size / 1024;
+      fileOut(r.blob, nm, "rv-mp3-msg", (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB") + (r.ext === "wav" ? "; the MP3 maker couldn't load (offline?), so this is a WAV" : ""));
+    }, function () { btn.disabled = false; btn.textContent = "Download MP3"; msgEl.textContent = "Couldn't make an MP3 from this take."; });
+  });
+
   function takeClear() {
     try { rvAudio.pause(); } catch (e) {}
     rvAudio.removeAttribute("src");
@@ -8537,7 +8603,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         var bt = document.createElement("div"); bt.className = "row";
         var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Save file"; dl.onclick = function () { fileOut(r.blob, r.name.replace(/[^\w\- ]+/g, "") + (/wav/.test(r.blob.type) ? ".wav" : /mp4|aac/.test(r.blob.type) ? ".m4a" : ".webm"), "nb-rmsg", "recording"); };
         var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.textContent = "Delete"; del.onclick = function () { if (!confirm("Delete this recording?")) return; L.splice(i, 1); nbRecPut(L); };
-        bt.appendChild(dl); bt.appendChild(del); row.appendChild(au); row.appendChild(bt); host.appendChild(row);
+        var mp = document.createElement("button"); mp.type = "button"; mp.className = "ghost"; mp.textContent = "Save MP3";
+        mp.onclick = function () { mp.disabled = true; toMp3(r.blob, function (f) { mp.textContent = Math.round(f * 100) + "%"; }).then(function (o) { mp.disabled = false; mp.textContent = "Save MP3"; fileOut(o.blob, r.name.replace(/[^\w\- ]+/g, "") + "." + o.ext, "nb-rmsg", o.ext === "wav" ? "the MP3 maker couldn't load, so this is a WAV" : ""); }, function () { mp.disabled = false; mp.textContent = "Save MP3"; }); };
+        bt.appendChild(mp); bt.appendChild(dl); bt.appendChild(del); row.appendChild(au); row.appendChild(bt); host.appendChild(row);
       });
     });
   }
