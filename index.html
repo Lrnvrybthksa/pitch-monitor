@@ -1113,6 +1113,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
 
   <section class="panel" id="review" hidden>
     <div><b id="rv-title" style="font-size:22px;font-weight:700;display:block">Last take</b><span id="rv-info" style="font-family:var(--mono);font-size:12px;color:var(--muted)"></span></div>
+    <div id="rv-stats" class="stgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:8px 0"></div>
     <canvas id="rv-canvas" style="height:280px" aria-label="Pitch chart of the whole take"></canvas>
     <div class="row">
       <label class="fld">Show<select id="rv-zoom">
@@ -3204,6 +3205,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (notes.length) { lo = Math.min.apply(null, notes.map(function (n) { return n.m; })) - 0.5; hi = Math.max.apply(null, notes.map(function (n) { return n.m; })) + 0.5; }
     var nlo = Math.floor(lo) - 1, nhi = Math.ceil(hi) + 1, lanes = nhi - nlo + 1;
     var per = Math.min(+$("pm-per").value, Math.max(2, Math.ceil(dur))), rows = Math.max(1, Math.ceil(dur / per)), W = 1600, L = 80, Rm = 30, laneH = clamp(Math.round(420 / lanes), 14, 30), rowH = lanes * laneH, gap = 54, top = 170;
+    var pmPairs = []; try { pmPairs = statPairs(takeStats(tr.map(function (m, i) { return { t: i * hop * 1000, m: m, g: true }; }), false)).filter(function (p) { return p[0] !== "Range" && p[0] !== "Notes"; }); } catch (e) {}
+    var pmStH = pmPairs.length ? Math.ceil(pmPairs.length / 5) * 74 + 10 : 0; top += pmStH;
     var H = top + rows * (rowH + gap) + 40;
     if (H > 30000) { per = Math.ceil(dur / Math.floor((30000 - top) / (rowH + gap))); rows = Math.ceil(dur / per); H = top + rows * (rowH + gap) + 40; }
     var cv = document.createElement("canvas"), c = cv.getContext("2d"); cv.width = W; cv.height = H;
@@ -3214,6 +3217,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillStyle = TH.muted; c.font = "22px " + F;
     c.fillText(fmt(dur) + "  ·  range " + rawLabel(lowN) + " to " + rawLabel(highN) + " (" + span + " semitones)  ·  key guess: " + pmKey(notes) + "  ·  " + notes.length + " notes", 40, 96);
     c.font = "18px " + F; c.fillText("Blocks = the notes it heard (names above). Line = the exact pitch; fainter where it's less sure." + (sw("ncmark") ? "  J jump · S slide · C scoop · F fall" : ""), 40, 128);
+    if (pmPairs.length) drawStatTiles(c, 40, 146, W - 80, pmPairs, 5, F);
     var pts = tr.map(function (m, i) { return { t: i * hop * 1000, m: m }; }), marks = sw("ncmark") ? ncClassify(pts) : [];
     for (var r = 0; r < rows; r++) {
       var a = r * per, b = Math.min(dur, a + per), y0 = top + r * (rowH + gap);
@@ -4033,6 +4037,102 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     rvCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawReview(rvCtx, w, h, wn[0], wn[1], 1);
   }
+
+  /* ---------- stats for a take or a recording: resample to 10 ms, split into notes, then measure ---------- */
+  function takeStats(pts, isTake) {
+    if (!pts || !pts.length) return null;
+    var dur = pts[pts.length - 1].t / 1000, H = 0.01, N = Math.max(1, Math.ceil(dur / H) + 1), tr = new Array(N), gd = new Array(N), j = 0, i;
+    for (i = 0; i < N; i++) {
+      var t = i * H * 1000;
+      while (j < pts.length - 1 && pts[j + 1].t <= t) j++;
+      var a = pts[j], b = pts[Math.min(pts.length - 1, j + 1)], q = Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a;
+      tr[i] = Math.abs(q.t - t) <= 60 ? (q.x != null && q.m != null ? q.x : q.m) : null; gd[i] = q.g;
+    }
+    var voiced = 0, good = 0, ms = [];
+    for (i = 0; i < N; i++) if (tr[i] != null) { voiced++; if (gd[i]) good++; ms.push(tr[i]); }
+    if (voiced < 20) return null;
+    ms.sort(function (x, y) { return x - y; });
+    var lo = ms[Math.floor(ms.length * 0.02)], hi = ms[Math.min(ms.length - 1, Math.floor(ms.length * 0.98))];
+    var notes = nmSegment(tr, H).filter(function (n) { return n.t1 - n.t0 >= 0.1; });
+    var byNote = {}, byPc = {}, longest = null, hiHeld = null, loHeld = null, sumAbs = 0, sumSig = 0, wsum = 0, sds = [], vibT = 0, heldT = 0, vR = 0, vW = 0, vN = 0, leaps = [], i2;
+    notes.forEach(function (n, k) {
+      var d = n.t1 - n.t0, a0 = Math.round(n.t0 / H), a1 = Math.min(N - 1, Math.round(n.t1 / H)), seg = [];
+      for (i2 = a0; i2 <= a1; i2++) if (tr[i2] != null) seg.push((tr[i2] - n.m) * 100);
+      byNote[n.m] = (byNote[n.m] || 0) + d;
+      if (!longest || d > longest.d) longest = { m: n.m, d: d };
+      if (d >= 0.4) { if (!hiHeld || n.m > hiHeld) hiHeld = n.m; if (loHeld == null || n.m < loHeld) loHeld = n.m; }
+      if (k && notes[k - 1].t1 > n.t0 - 1) leaps.push(Math.abs(n.m - notes[k - 1].m));
+      if (seg.length < 8) return;
+      var mean = seg.reduce(function (x, y) { return x + y; }, 0) / seg.length;
+      /* intonation from the middle of the note (skips the scoop in and the fall off) */
+      var mid = seg.slice(Math.floor(seg.length * 0.2), Math.ceil(seg.length * 0.8)), mm = median(mid);
+      sumAbs += Math.abs(mm) * d; sumSig += mm * d; wsum += d;
+      var pc = pcOf(n.m); if (!byPc[pc]) byPc[pc] = { e: 0, w: 0, n: 0 }; byPc[pc].e += Math.abs(mm) * d; byPc[pc].w += d; byPc[pc].n++;
+      if (d >= 0.5) {
+        heldT += d;
+        var sd = Math.sqrt(mid.reduce(function (x, y) { return x + (y - mm) * (y - mm); }, 0) / mid.length);
+        /* vibrato: count crossings of the note's center, after a light 5-point smooth */
+        var sm5 = mid.map(function (v, q) { var s5 = 0, c5 = 0; for (var z = Math.max(0, q - 2); z <= Math.min(mid.length - 1, q + 2); z++) { s5 += mid[z]; c5++; } return s5 / c5 - mm; });
+        var cr = 0; for (var z2 = 1; z2 < sm5.length; z2++) if ((sm5[z2 - 1] < 0) !== (sm5[z2] < 0)) cr++;
+        var rate = cr / 2 / (mid.length * H), width = sd * Math.SQRT2;
+        if (rate >= 3.5 && rate <= 9 && width >= 15 && width <= 150) { vibT += d; vR += rate * d; vW += width * d; vN += d; }
+        else sds.push(sd);
+      }
+    });
+    var most = null; Object.keys(byNote).forEach(function (k) { if (most == null || byNote[k] > byNote[most]) most = k; });
+    var best = null, worst = null;
+    Object.keys(byPc).forEach(function (k) { var b2 = byPc[k]; if (b2.n < 3) return; var e = b2.e / b2.w; if (!best || e < best.e) best = { pc: +k, e: e }; if (!worst || e > worst.e) worst = { pc: +k, e: e }; });
+    var marks = ncClassify(pts), mc = { jump: 0, slide: 0, scoop: 0, fall: 0 }; marks.forEach(function (m) { mc[m.kind]++; });
+    return {
+      dur: dur, sing: voiced * H, pctSing: voiced / N, onPitch: isTake ? good / voiced : null, lo: lo, hi: hi, span: Math.round(hi) - Math.round(lo),
+      notes: notes.length, npm: notes.length / Math.max(0.1, voiced * H / 60), most: most == null ? null : +most,
+      longest: longest, hiHeld: hiHeld, loHeld: loHeld, cents: wsum ? sumAbs / wsum : null, lean: wsum ? sumSig / wsum : null,
+      steady: sds.length ? median(sds) : null, vibPct: heldT ? vibT / heldT : null, vibRate: vN ? vR / vN : null, vibW: vN ? vW / vN : null,
+      bigLeap: leaps.length ? Math.max.apply(null, leaps) : null, avgLeap: leaps.length ? leaps.reduce(function (x, y) { return x + y; }, 0) / leaps.length : null,
+      marks: mc, best: best, worst: worst, isTake: !!isTake
+    };
+  }
+  function statPairs(st) {
+    if (!st) return [];
+    var P = [], pc = function (x) { return Math.round(x * 100) + "%"; }, IV = ["unison", "half step", "whole step", "minor 3rd", "major 3rd", "4th", "tritone", "5th", "minor 6th", "major 6th", "minor 7th", "major 7th", "octave"];
+    if (st.onPitch != null) P.push(["On pitch", pc(st.onPitch)]);
+    P.push(["Singing time", fmt(st.sing) + " (" + pc(st.pctSing) + ")"]);
+    P.push(["Range", noteLabel(Math.round(st.lo)) + " – " + noteLabel(Math.round(st.hi)) + " (" + st.span + " st)"]);
+    if (st.hiHeld != null) P.push(["Highest held", noteLabel(st.hiHeld)]);
+    if (st.loHeld != null) P.push(["Lowest held", noteLabel(st.loHeld)]);
+    if (st.longest) P.push(["Longest note", noteLabel(st.longest.m) + " · " + st.longest.d.toFixed(1) + " s"]);
+    P.push(["Notes", st.notes + " (" + Math.round(st.npm) + "/min)"]);
+    if (st.most != null) P.push(["Most-sung note", noteLabel(st.most)]);
+    if (st.cents != null) P.push(["Avg off-center", Math.round(st.cents) + "¢"]);
+    if (st.lean != null) P.push(["Leans", Math.abs(st.lean) < 5 ? "centered" : (st.lean > 0 ? "sharp +" : "flat −") + Math.round(Math.abs(st.lean)) + "¢"]);
+    if (st.steady != null) P.push(["Steadiness", "±" + Math.round(st.steady) + "¢"]);
+    if (st.vibPct != null) P.push(["Vibrato", pc(st.vibPct) + " of held notes" + (st.vibRate ? " · " + st.vibRate.toFixed(1) + " Hz ±" + Math.round(st.vibW) + "¢" : "")]);
+    if (st.bigLeap != null) P.push(["Biggest leap", st.bigLeap + " st" + (st.bigLeap <= 12 ? " (" + IV[st.bigLeap] + ")" : "")]);
+    if (st.avgLeap != null) P.push(["Avg step", st.avgLeap.toFixed(1) + " st"]);
+    P.push(["Moves", st.marks.jump + " J · " + st.marks.slide + " S · " + st.marks.scoop + " C · " + st.marks.fall + " F"]);
+    if (st.best) P.push(["Best note", SHARP[st.best.pc] + " (" + Math.round(st.best.e) + "¢)"]);
+    if (st.worst && st.worst.pc !== (st.best && st.best.pc)) P.push(["Needs work", SHARP[st.worst.pc] + " (" + Math.round(st.worst.e) + "¢)"]);
+    return P;
+  }
+  function statsHTML(pairs) {
+    return pairs.map(function (p) { return '<div style="border:1px solid var(--line);border-radius:10px;padding:6px 8px"><div class="small" style="opacity:.75">' + p[0] + '</div><b style="font-size:15px">' + p[1] + "</b></div>"; }).join("");
+  }
+  /* draw stat tiles on a picture; returns the height used */
+  function drawStatTiles(c, x, y, w, pairs, cols, F) {
+    if (!pairs.length) return 0;
+    cols = cols || 4; F = F || "system-ui, -apple-system, 'Segoe UI', sans-serif";
+    var gap = 10, tw = (w - gap * (cols - 1)) / cols, th = 64, rows = Math.ceil(pairs.length / cols);
+    pairs.forEach(function (p, k) {
+      var cx = x + (k % cols) * (tw + gap), cy = y + Math.floor(k / cols) * (th + gap);
+      c.fillStyle = TH.text; c.globalAlpha = 0.07; c.beginPath(); if (c.roundRect) c.roundRect(cx, cy, tw, th, 10); else c.rect(cx, cy, tw, th); c.fill(); c.globalAlpha = 1;
+      c.textAlign = "left"; c.fillStyle = TH.muted; c.font = "16px " + F; c.fillText(p[0], cx + 12, cy + 24);
+      c.fillStyle = TH.text; var fs = 22; c.font = "700 " + fs + "px " + F;
+      while (fs > 13 && c.measureText(p[1]).width > tw - 24) { fs--; c.font = "700 " + fs + "px " + F; }
+      c.fillText(p[1], cx + 12, cy + 52);
+    });
+    return rows * (th + gap);
+  }
+
   function showReview(pts, title, isTake) {
     var lo = 1e9, hi = -1e9, vo = 0, gd = 0;
     pts.forEach(function (p) {
@@ -4048,6 +4148,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     while (hi - lo < 11) { hi++; if (hi - lo < 11) lo--; }
     takeClear();
     rv = { pts: pts, title: title, dur: Math.max(1, pts[pts.length - 1].t / 1000), lo: lo, hi: hi, take: !!isTake, cursor: null, marks: ncClassify(pts) };
+    try { rv.stats = statPairs(takeStats(pts, isTake)); } catch (e) { rv.stats = []; }
+    $("rv-stats").innerHTML = statsHTML(rv.stats);
     $("rv-title").textContent = title;
     $("rv-info").textContent = fmt(rv.dur) + (isTake ? " · " + Math.round(gd / vo * 100) + "% on pitch" : "") + " · " + (Math.round(vlo) === Math.round(vhi) ? noteLabel(vlo) : noteLabel(vlo) + " to " + noteLabel(vhi));
     $("rv-foot").textContent = isTake ? "Tap the chart to jump to a moment. This take and its audio are erased when you start listening again." : "This is the chart of your audio file. It is replaced by your take when you stop listening.";
@@ -4063,7 +4165,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function rvShot(wide) {
     if (!rv) return;
     if (wide) { rvRows(); return; }
-    var wn = wide ? [0, rv.dur] : rvWindow(), W = wide ? clamp(Math.round(rv.dur * 44) + 160, 1200, 12000) : 1200, H = 780, cv = document.createElement("canvas"), c = cv.getContext("2d");
+    var stRows = Math.ceil((rv.stats || []).length / 4), wn = wide ? [0, rv.dur] : rvWindow(), W = wide ? clamp(Math.round(rv.dur * 44) + 160, 1200, 12000) : 1200, H = 780 + (stRows ? stRows * 74 + 40 : 0), cv = document.createElement("canvas"), c = cv.getContext("2d");
     $("rv-img").style.width = "100%"; $("rv-img").style.height = "auto"; $("rv-img").style.maxWidth = "100%";
     cv.width = W; cv.height = H;
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
@@ -4072,7 +4174,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
     c.fillText(rv.title + " · " + fmt(wn[0]) + " to " + fmt(wn[1]) + " · " + $("rv-info").textContent.split(" · ").slice(1).join(" · ") + " · " + new Date().toLocaleDateString(), 40, 94);
     if (sw("ncmark") && rv.marks && rv.marks.length) { c.textAlign = "right"; c.fillStyle = TH.muted; c.font = "20px system-ui, sans-serif"; c.fillText("J jump · S slide · C scoop · F fall into the note", W - 40, 58); c.textAlign = "left"; }
-    c.save(); c.translate(40, 120); drawReview(c, W - 80, H - 150, wn[0], wn[1], 2); c.restore();
+    c.save(); c.translate(40, 120); drawReview(c, W - 80, 630, wn[0], wn[1], 2); c.restore();
+    if (stRows) { c.fillStyle = TH.text; c.font = "700 22px system-ui, sans-serif"; c.textAlign = "left"; c.fillText(rv.take ? "Stats for the whole take" : "Stats for the whole recording", 40, 790); drawStatTiles(c, 40, 806, W - 80, rv.stats, 4); }
     cv.toBlob(function (blob) {
       if (!blob) return;
       if (rvUrl) { try { URL.revokeObjectURL(rvUrl); } catch (e) {} }
@@ -4086,7 +4189,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   /* The whole take as rows, like sheet music: about 20 seconds per row, stacked down the page. */
   function rvRows() {
     var per = rv.dur <= 30 ? Math.max(5, Math.ceil(rv.dur)) : 20, n = Math.ceil(rv.dur / per), W = 1200, notes = rv.hi - rv.lo + 1;
-    var rowH = clamp(notes * 22, 260, 520), gap = 46, top = 130, H = top + n * (rowH + gap) + 40, cv = document.createElement("canvas"), c = cv.getContext("2d");
+    var stH = rv.stats && rv.stats.length ? Math.ceil(rv.stats.length / 4) * 74 + 16 : 0;
+    var rowH = clamp(notes * 22, 260, 520), gap = 46, top = 130 + stH, H = top + n * (rowH + gap) + 40, cv = document.createElement("canvas"), c = cv.getContext("2d");
     if (H > 30000) { per = Math.ceil(rv.dur / Math.floor((30000 - top) / (rowH + gap))); n = Math.ceil(rv.dur / per); H = top + n * (rowH + gap) + 40; }
     cv.width = W; cv.height = H;
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
@@ -4094,9 +4198,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
     c.fillText(rv.title + " · " + $("rv-info").textContent + " · " + new Date().toLocaleDateString(), 40, 94);
     if (sw("ncmark") && rv.marks && rv.marks.length) { c.textAlign = "right"; c.fillStyle = TH.muted; c.font = "20px system-ui, sans-serif"; c.fillText("J jump · S slide · C scoop · F fall into the note", W - 40, 58); c.textAlign = "left"; }
+    if (stH) drawStatTiles(c, 40, 116, W - 80, rv.stats, 4);
     for (var r = 0; r < n; r++) {
       var a = r * per, b = Math.min(rv.dur, a + per), y0 = top + r * (rowH + gap);
-      c.fillStyle = TH.text; c.font = "600 20px system-ui, sans-serif"; c.fillText(fmt(a) + " – " + fmt(b), 40, y0 - 10);
+      c.textAlign = "left"; c.fillStyle = TH.text; c.font = "600 20px system-ui, sans-serif"; c.fillText(fmt(a) + " – " + fmt(b), 40, y0 - 10);
       c.save(); c.translate(40, y0); drawReview(c, (W - 80) * (b - a) / per, rowH, a, b, 2); c.restore();
     }
     $("rv-img").style.width = "100%"; $("rv-img").style.height = "auto"; $("rv-img").style.maxWidth = "100%";
@@ -10223,7 +10328,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }
     curSm = sm; curGood = good;
     if (CSV.pr && CSV.pr.on) saxPrTick(sm, dt);
-    if (log.length < 60000) log.push({ t: now - logStart, m: sm, g: good, r: ref });
+    if (log.length < 60000) log.push({ t: now - logStart, m: sm, x: m, g: good, r: ref });
     showPitch(sm, cents, good, ref, keyOut);
     if (mode === "key") hsTick(sm);
     if (KF.on) kfTick(sm, dt);
