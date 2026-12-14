@@ -381,6 +381,23 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <button type="button" class="ghost" id="song-play" style="flex:0 1 96px">Play</button>
       <label class="fld" style="flex:3 1 180px"><span id="song-time">0:00 / 0:00</span><input type="range" id="song-seek" min="0" max="1" step="0.1" value="0" aria-label="Position in the recording"></label>
     </div>
+    <details class="builder" id="bk-box" hidden style="margin:0" open>
+      <summary><b>Backing track</b> <span class="small" id="bk-sum" style="opacity:.75">&nbsp;· add the matching instrumental</span></summary>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+        <label class="filebtn" id="bk-pick">Add the instrumental (backing) file<input type="file" id="bk-file" accept="audio/*"></label>
+        <p class="small" id="bk-msg" style="margin:0">Load the instrumental that goes with this vocal file. They play together in sync, each with its own volume. The pitch line still follows the first (vocal) file.</p>
+        <div id="bk-ctl" hidden style="display:flex;flex-direction:column;gap:8px">
+          <div class="tol-row"><span>Vocals volume</span><b id="bk-vv">100%</b></div>
+          <input type="range" id="bk-vvol" min="0" max="150" step="5" value="100" aria-label="Vocals volume">
+          <div class="tol-row"><span>Backing volume</span><b id="bk-bv">100%</b></div>
+          <input type="range" id="bk-bvol" min="0" max="150" step="5" value="100" aria-label="Backing volume">
+          <div class="row"><button type="button" class="ghost" id="bk-solo-v">Vocals only</button><button type="button" class="ghost" id="bk-both">Both</button><button type="button" class="ghost" id="bk-solo-b">Backing only</button></div>
+          <div class="tol-row"><span>Backing starts</span><b id="bk-ov">in sync</b></div>
+          <input type="range" id="bk-off" min="-500" max="500" step="10" value="0" aria-label="Backing timing offset in milliseconds">
+          <button type="button" class="ghost" id="bk-remove">Remove the backing track</button>
+        </div>
+      </div>
+    </details>
     <details class="builder" id="mx-box" hidden style="margin:0">
       <summary><b>Mixer</b> <span class="small" id="mx-sum" style="opacity:.75"></span></summary>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
@@ -2894,6 +2911,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (!song.playing) return;
     song.offset = songTime(); song.playing = false;
     try { song.node.onended = null; song.node.stop(); } catch (e) {}
+    bkStop();
     nmStopNotes();
     $("song-play").textContent = "Play";
   }
@@ -2908,7 +2926,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (song.loopOn && song.loopB > song.loopA) { if (song.offset >= song.loopB || song.offset < song.loopA - 0.05) song.offset = song.loopA; n.loop = true; n.loopStart = song.loopA * stf; n.loopEnd = song.loopB * stf; }
       n.onended = function () { if (song.node === n && song.playing) { song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
       if (!$("nm-box").hidden && NM.play === "notes") { n.disconnect(); }
-      n.start(0, song.offset * stf); song.node = n; song.startAt = ac.currentTime; song.playing = true;
+      var t0 = ac.currentTime + 0.03; n.start(t0, song.offset * stf); song.node = n; song.startAt = t0; song.playing = true;
+      bkStart(t0);
       if (!$("nm-box").hidden) { try { nmStartNotes(); } catch (e) {} }
       $("song-play").textContent = "Pause";
     });
@@ -3042,7 +3061,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
   function songLoadFile(file, label) {
     var st = $("song-status");
-    songPause(); song.buf = null; song.track = null; $("song-player").hidden = true; $("nm-box").hidden = true;
+    songPause(); song.buf = null; song.track = null; $("song-player").hidden = true; $("nm-box").hidden = true; bkClear();
     song.job++; song.shift = 0; song.playBuf = null; song.rate = 1; song.speed = 1; song.stretch = 1; song.loopOn = false; song.loopA = 0; song.loopB = 0; if ($("lp-speed")) { $("lp-speed").value = "1"; $("lp-on").checked = false; lpShow(); } $("song-shift").hidden = true; $("shift-lbl").textContent = "Original key";
     st.textContent = "Reading the file…";
     ensureContext().then(function () { return file.arrayBuffer(); })
@@ -3053,7 +3072,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
           song.buf = b; song.track = r.track; song.hop = r.hop; song.conf = r.conf; $("pm-box").hidden = false; $("pm-out").hidden = true; song.dur = b.duration; song.offset = 0;
           var pts = [], voicedN = 0;
           r.track.forEach(function (m, i) { pts.push({ t: i * r.hop * 1000 + 40, m: m, g: true, r: null }); if (m != null) voicedN++; });
-          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
+          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bk-box").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
           if (!voicedN) { st.textContent = "I couldn't find a clear single voice in that file. If it's an instrument or chords, use Notes and chords below."; song.track = null; }
           else {
             st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones.";
@@ -3071,6 +3090,65 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     e.target.value = "";
   });
 
+
+
+  /* ---------- Backing track: a second file (the instrumental) that plays in sync with the vocal file ---------- */
+  var BKT = { buf: null, playBuf: null, node: null, gain: null, name: "" };
+  function bkGain() {
+    if (!BKT.gain || BKT.gain.context !== ac) { BKT.gain = ac.createGain(); BKT.gain.connect(master()); }
+    BKT.gain.gain.value = (prefs.bkVol == null ? 100 : prefs.bkVol) / 100;
+    return BKT.gain;
+  }
+  function bkStart(t0) {
+    bkStop();
+    if (!BKT.buf) return;
+    var buf = BKT.playBuf || BKT.buf, stf = song.stretch || 1, offMs = prefs.bkOff || 0;
+    var n = ac.createBufferSource(); n.buffer = buf; n.playbackRate.value = BKT.playBuf && BKT.playBuf !== BKT.buf ? song.rate : 1;
+    n.connect(bkGain());
+    var pos = (song.offset - offMs / 1000) * (BKT.playBuf && BKT.playBuf !== BKT.buf ? stf : 1), when = t0;
+    if (song.loopOn && song.loopB > song.loopA) { var s2 = BKT.playBuf && BKT.playBuf !== BKT.buf ? stf : 1; n.loop = true; n.loopStart = Math.max(0, (song.loopA - offMs / 1000) * s2); n.loopEnd = Math.max(n.loopStart + 0.05, (song.loopB - offMs / 1000) * s2); }
+    if (pos < 0) { when = t0 - pos / (n.playbackRate.value || 1); pos = 0; }
+    if (pos >= buf.duration) return;
+    try { n.start(when, pos); BKT.node = n; } catch (e) {}
+  }
+  function bkStop() { if (BKT.node) { try { BKT.node.stop(); } catch (e) {} BKT.node = null; } }
+  function bkClear() { bkStop(); BKT.buf = null; BKT.playBuf = null; BKT.name = ""; $("bk-ctl").hidden = true; $("bk-sum").textContent = " · add the matching instrumental"; $("bk-msg").textContent = "Load the instrumental that goes with this vocal file. They play together in sync, each with its own volume. The pitch line still follows the first (vocal) file."; }
+  function bkUI() {
+    var vv = mxP().vol, bv = prefs.bkVol == null ? 100 : prefs.bkVol, off = prefs.bkOff || 0;
+    $("bk-vvol").value = vv; $("bk-vv").textContent = vv + "%"; $("bk-bvol").value = bv; $("bk-bv").textContent = bv + "%";
+    $("bk-off").value = off; $("bk-ov").textContent = off ? (Math.abs(off) + " ms " + (off > 0 ? "later" : "earlier")) : "in sync";
+    if (BKT.buf) $("bk-sum").textContent = " · " + BKT.name + " · vocals " + vv + "% · backing " + bv + "%";
+  }
+  function bkSet(vv, bv) {
+    if (vv != null) { mxP().vol = vv; mxUI(); mxApply(); }
+    if (bv != null) { prefs.bkVol = bv; if (BKT.gain) BKT.gain.gain.setTargetAtTime(bv / 100, ac.currentTime, 0.03); }
+    savePrefs(); bkUI();
+  }
+  $("bk-vvol").addEventListener("input", function () { bkSet(+this.value, null); });
+  $("bk-bvol").addEventListener("input", function () { bkSet(null, +this.value); });
+  $("bk-solo-v").addEventListener("click", function () { bkSet(mxP().vol || 100, 0); });
+  $("bk-solo-b").addEventListener("click", function () { bkSet(0, prefs.bkVol || 100); });
+  $("bk-both").addEventListener("click", function () { bkSet(100, 100); });
+  $("bk-off").addEventListener("change", function () { prefs.bkOff = +this.value; savePrefs(); bkUI(); if (song.playing) { songPause(); songPlay(); } });
+  $("bk-off").addEventListener("input", function () { prefs.bkOff = +this.value; bkUI(); });
+  $("bk-remove").addEventListener("click", function () { var was = song.playing; songPause(); bkClear(); if (was) songPlay(); });
+  $("bk-file").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!file || !song.buf) return;
+    $("bk-msg").textContent = "Reading the backing file…";
+    ensureContext().then(function () { return file.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
+      .then(function (b) {
+        var was = song.playing; songPause();
+        BKT.buf = b; BKT.playBuf = null; BKT.name = file.name.replace(/\.[^.]+$/, "").slice(0, 40);
+        var diff = b.duration - song.dur;
+        $("bk-msg").textContent = "Backing track loaded (" + fmt(b.duration) + "). " + (Math.abs(diff) > 2 ? "Heads up: it's " + fmt(Math.abs(diff)) + (diff > 0 ? " longer" : " shorter") + " than the vocal file, so it may be a different version. Use \"Backing starts\" to line them up." : "Same length as the vocal file, so they should line up.");
+        $("bk-ctl").hidden = false; bkUI();
+        if ((song.shift || 0) !== 0 || (song.speed || 1) !== 1) songShift(song.shift || 0);
+        else if (was) songPlay();
+      })
+      .catch(function () { $("bk-msg").textContent = "Couldn't read that file. Try an mp3, m4a or wav."; });
+  });
 
   /* ---------- Mixer for the uploaded song: volume, low cut, high cut, one boost/cut band, karaoke, live spectrum ---------- */
   var MX = { nodes: null, stereo: true, raf: 0 };
@@ -3132,7 +3210,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     $("mx-pq").value = p.pq; $("mx-kar").checked = !!p.kar;
   }
   ["vol", "hp", "lp", "pf", "pg"].forEach(function (k) {
-    $("mx-" + k).addEventListener("input", function () { mxP()[k] = +this.value; $("mx-pre").value = ""; mxUI(); mxApply(); savePrefs(); });
+    $("mx-" + k).addEventListener("input", function () { mxP()[k] = +this.value; $("mx-pre").value = ""; mxUI(); mxApply(); savePrefs(); bkUI(); });
   });
   $("mx-pq").addEventListener("change", function () { mxP().pq = this.value; mxApply(); savePrefs(); });
   $("mx-kar").addEventListener("change", function () { mxP().kar = this.checked; mxApply(); savePrefs(); });
@@ -3182,7 +3260,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     } else { c.fillStyle = TH.muted; c.fillText("Press Play to see the spectrum", 8, 16); }
   }
   $("mx-box").addEventListener("toggle", function () { if (this.open && !MX.raf) mxDraw(); });
-  mxUI(); mxApply();
+  mxUI(); mxApply(); bkUI();
 
   /* ---------- pitch map picture of an uploaded recording: note blocks with names, the pitch line, key and range ---------- */
   var pmBlob = null, pmUrl = null;
@@ -3871,14 +3949,21 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (was) songPlay();
     }
     var spd = song.speed || 1;
-    if (n === 0 && spd === 1) { song.playBuf = song.buf; song.rate = 1; song.stretch = 1; done(); return; }
+    if (n === 0 && spd === 1) { song.playBuf = song.buf; song.rate = 1; song.stretch = 1; if (BKT.buf) BKT.playBuf = BKT.buf; done(); return; }
     var b = song.buf, r = Math.pow(2, n / 12), mono = new Float32Array(b.length), c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : null;
     for (var i = 0; i < b.length; i++) mono[i] = c1 ? (c0[i] + c1[i]) * 0.5 : c0[i];
     lbl.textContent = "Working…";
     stretchMono(mono, r / spd, function (p) { if (job === song.job) st.textContent = (spd !== 1 && n === 0 ? "Slowing it down… " : "Shifting the pitch… ") + Math.round(p * 100) + "%"; }).then(function (y) {
       if (job !== song.job) return;
       var nb = ac.createBuffer(1, y.length, b.sampleRate); nb.getChannelData(0).set(y);
-      song.playBuf = nb; song.rate = r; song.stretch = r / spd; done();
+      song.playBuf = nb; song.rate = r; song.stretch = r / spd;
+      if (!BKT.buf) { done(); return; }
+      var bb = BKT.buf, bm = new Float32Array(bb.length), d0 = bb.getChannelData(0), d1 = bb.numberOfChannels > 1 ? bb.getChannelData(1) : null;
+      for (var k = 0; k < bb.length; k++) bm[k] = d1 ? (d0[k] + d1[k]) * 0.5 : d0[k];
+      stretchMono(bm, r / spd, function (p) { if (job === song.job) st.textContent = "Doing the same to the backing track… " + Math.round(p * 100) + "%"; }).then(function (y2) {
+        if (job !== song.job) return;
+        var nb2 = ac.createBuffer(1, y2.length, bb.sampleRate); nb2.getChannelData(0).set(y2); BKT.playBuf = nb2; done();
+      });
     });
   }
   $("shift-down").addEventListener("click", function () { songShift(song.shift - 1); });
