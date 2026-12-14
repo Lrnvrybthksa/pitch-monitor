@@ -1125,6 +1125,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <div class="row" id="rv-audio-row" hidden>
       <button type="button" class="ghost" id="rv-play">Play take</button>
       <button type="button" class="ghost" id="rv-mp3">Download MP3</button>
+      <button type="button" class="ghost" id="rv-wav">Download WAV</button>
       <a class="ghost" id="rv-audio-dl" download="pitch-take.webm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px">Original file</a>
     </div>
     <p class="small" id="rv-mp3-msg" hidden style="margin:0"></p>
@@ -3997,6 +3998,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }, function () { btn.disabled = false; btn.textContent = "Download MP3"; msgEl.textContent = "Couldn't make an MP3 from this take."; });
   });
 
+  /* WAV: full quality, no encoder needed, bigger file */
+  $("rv-wav").addEventListener("click", function () {
+    if (!takeBlob) return;
+    var btn = this, msgEl = $("rv-mp3-msg"); btn.disabled = true; btn.textContent = "Making WAV..."; msgEl.hidden = false; msgEl.textContent = "Making the WAV...";
+    audioToBuffer(takeBlob).then(function (b) {
+      var w = bufToWav(b), kb = w.size / 1024; btn.disabled = false; btn.textContent = "Download WAV";
+      fileOut(w, stampName("pitch-take") + ".wav", "rv-mp3-msg", kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB");
+    }, function () { btn.disabled = false; btn.textContent = "Download WAV"; msgEl.textContent = "Couldn't make a WAV from this take."; });
+  });
   function takeClear() {
     try { rvAudio.pause(); } catch (e) {}
     rvAudio.removeAttribute("src");
@@ -8605,7 +8615,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.textContent = "Delete"; del.onclick = function () { if (!confirm("Delete this recording?")) return; L.splice(i, 1); nbRecPut(L); };
         var mp = document.createElement("button"); mp.type = "button"; mp.className = "ghost"; mp.textContent = "Save MP3";
         mp.onclick = function () { mp.disabled = true; toMp3(r.blob, function (f) { mp.textContent = Math.round(f * 100) + "%"; }).then(function (o) { mp.disabled = false; mp.textContent = "Save MP3"; fileOut(o.blob, r.name.replace(/[^\w\- ]+/g, "") + "." + o.ext, "nb-rmsg", o.ext === "wav" ? "the MP3 maker couldn't load, so this is a WAV" : ""); }, function () { mp.disabled = false; mp.textContent = "Save MP3"; }); };
-        bt.appendChild(mp); bt.appendChild(dl); bt.appendChild(del); row.appendChild(au); row.appendChild(bt); host.appendChild(row);
+        var wv = document.createElement("button"); wv.type = "button"; wv.className = "ghost"; wv.textContent = "Save WAV";
+        wv.onclick = function () { wv.disabled = true; audioToBuffer(r.blob).then(function (b) { wv.disabled = false; fileOut(bufToWav(b), r.name.replace(/[^\w\- ]+/g, "") + ".wav", "nb-rmsg", ""); }, function () { wv.disabled = false; }); };
+        bt.appendChild(mp); bt.appendChild(wv); bt.appendChild(dl); bt.appendChild(del); row.appendChild(au); row.appendChild(bt); host.appendChild(row);
       });
     });
   }
