@@ -2708,7 +2708,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillStyle = TH.muted; c.font = "24px ui-monospace, Menlo, Consolas, monospace";
     c.fillText($("map-notes").textContent + ($("player").value === "voice" ? "" : "   ·   " + $("player").selectedOptions[0].textContent), 40, 102);
     c.save(); c.translate(40, 130); (mapView === "sheet" ? drawStaff : drawMap)(c, W - 80, H - 170, 2, st, false); c.restore();
-    cv.toBlob(function (blob) {
+    safeBlob(cv, function (blob) {
       if (!blob) return;
       var url = URL.createObjectURL(blob);
       $("map-img").src = url; $("map-dl").href = url; $("map-out").hidden = false;
@@ -3673,7 +3673,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("cp-shot").addEventListener("click", function () {
     if (!CP.ta) return;
     var D = cpDur(), per = 20, rows = Math.max(1, Math.ceil(D / per)), W = 1600, rowH = 300, gap = 50, F = "system-ui, -apple-system, 'Segoe UI', sans-serif";
-    var stH = Math.ceil(CP.pairs.length / 5) * 74 + 10, top = 176 + stH, H = Math.min(30000, top + rows * (rowH + gap) + 30);
+    var stH = Math.ceil(CP.pairs.length / 5) * 74 + 10, top = 176 + stH, H = Math.min(9500, top + rows * (rowH + gap) + 30);
     rows = Math.floor((H - top - 30) / (rowH + gap)); per = Math.max(per, Math.ceil(D / rows));
     /* one note range for every row (1st–99th percentile of the whole song), so rows line up and rare blips don't squash them */
     var all = [], A2 = CP.ta; for (var q = 0; q < A2.length; q += 2) { if (A2[q] != null) all.push(A2[q]); var bq2 = cpB(q); if (bq2 != null) all.push($("cp-oct").checked && A2[q] != null ? A2[q] + cpDiff(A2[q], bq2) / 100 : bq2); }
@@ -3694,7 +3694,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       c.fillStyle = TH.text; c.font = "600 20px " + F; c.textAlign = "left"; c.fillText(fmt(a) + " – " + fmt(b), 40, y0 - 12);
       c.save(); c.translate(40, y0); cpRender(c, (W - 80) * (b - a) / per, rowH, a, b, 1.6, F, { lo: fx[0] - 1.5, hi: fx[1] + 1.5, thin: 0.75 }); c.restore();
     }
-    cv.toBlob(function (blob) {
+    safeBlob(cv, function (blob) {
       if (!blob) return; var url = URL.createObjectURL(blob);
       $("cp-img").src = url; $("cp-out").hidden = false;
       fileOut(blob, stampName("cover-vs-original") + ".png", "cp-omsg", "");
@@ -3961,7 +3961,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var pmPairs = []; try { pmPairs = statPairs(takeStats(tr.map(function (m, i) { return { t: i * hop * 1000, m: m, g: true }; }), false)).filter(function (p) { return p[0] !== "Range" && p[0] !== "Notes"; }); } catch (e) {}
     var pmStH = pmPairs.length ? Math.ceil(pmPairs.length / 5) * 74 + 10 : 0; top += pmStH;
     var H = top + rows * (rowH + gap) + 40;
-    if (H > 30000) { per = Math.ceil(dur / Math.floor((30000 - top) / (rowH + gap))); rows = Math.ceil(dur / per); H = top + rows * (rowH + gap) + 40; }
+    if (H > 9500) { per = Math.ceil(dur / Math.floor((9500 - top) / (rowH + gap))); rows = Math.ceil(dur / per); H = top + rows * (rowH + gap) + 40; }
     var cv = document.createElement("canvas"), c = cv.getContext("2d"); cv.width = W; cv.height = H;
     var F = "system-ui, -apple-system, 'Segoe UI', sans-serif", pw = W - L - Rm;
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
@@ -4014,7 +4014,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       });
       c.textAlign = "left";
     }
-    cv.toBlob(function (blob) {
+    safeBlob(cv, function (blob) {
       if (!blob) return;
       if (pmUrl) { try { URL.revokeObjectURL(pmUrl); } catch (e) {} }
       pmBlob = blob; pmUrl = URL.createObjectURL(blob);
@@ -4145,7 +4145,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     g.fillStyle = TH.text; g.font = "700 34px system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillText("Note map · " + (NM.name || "Recording"), 30, 52);
     g.fillStyle = TH.muted; g.font = "21px system-ui, sans-serif"; g.fillText(fmt(t0) + "–" + fmt(t1) + " · notes " + noteLabel(lo + 1) + " to " + noteLabel(hi - 1) + " · blocks are the notes, the thin line is the raw pitch", 30, 88);
     for (var r = 0; r < n; r++) { var a = t0 + r * per, b = Math.min(t1, a + per), y0 = top + r * (rowH + gap); nmPaint(g, 20, y0, (W - 40) * (whole ? (b - a) / per : 1), rowH, a, b, lo, hi, k); }
-    cv.toBlob(function (blob) {
+    safeBlob(cv, function (blob) {
       if (!blob) { $("nm-out-msg").textContent = "That picture was too big for this device. Try a shorter view."; return; }
       if (NM.url) { try { URL.revokeObjectURL(NM.url); } catch (e) {} }
       NM.blob = blob; NM.url = URL.createObjectURL(blob); $("nm-img").src = NM.url; $("nm-dl").href = NM.url; $("nm-out").hidden = false;
@@ -4570,7 +4570,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       var a = t0 + r * per, b = Math.min(t1, a + per), y0 = top + r * (rowH + gap);
       cvPaint(g, 20, y0, (W - 40) * (whole ? (b - a) / per : 1), rowH, a, b, U.lo, U.hi, true, k);
     }
-    cv.toBlob(function (blob) {
+    safeBlob(cv, function (blob) {
       if (!blob) { $("cv-out-msg").textContent = "That picture was too big for this device. Try a shorter view."; return; }
       if (CV.url) { try { URL.revokeObjectURL(CV.url); } catch (e) {} }
       CV.blob = blob; CV.url = URL.createObjectURL(blob); $("cv-img").src = CV.url; $("cv-dl").href = CV.url; $("cv-out").hidden = false;
@@ -5194,6 +5194,25 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     return rows * (th + gap);
   }
 
+  /* Phones and iPads refuse very big pictures (iPad Safari: about 16.7 million pixels) and then give no file at all.
+     Pictures are kept under that size; if the browser still can't make the file (low memory), retry smaller. */
+  function safeBlob(cv, cb, type, tries) {
+    tries = tries || 0;
+    var src = cv;
+    if (tries || cv.width * cv.height > 15000000) {
+      var sc = Math.min(Math.sqrt(15000000 / (cv.width * cv.height)), 1) * Math.pow(0.7, tries), sm = document.createElement("canvas");
+      sm.width = Math.max(1, Math.round(cv.width * sc)); sm.height = Math.max(1, Math.round(cv.height * sc));
+      try { sm.getContext("2d").drawImage(cv, 0, 0, sm.width, sm.height); src = sm; } catch (e) {}
+    }
+    var done = false;
+    try {
+      src.toBlob(function (blob) {
+        if (done) return; done = true;
+        if (src !== cv) { src.width = src.height = 0; }
+        if (!blob && tries < 2) safeBlob(cv, cb, type, tries + 1); else { cv.width = cv.height = 0; cb(blob); }
+      }, type || "image/png");
+    } catch (e) { if (!done) { done = true; if (tries < 2) safeBlob(cv, cb, type, tries + 1); else cb(null); } }
+  }
   function showReview(pts, title, isTake) {
     var lo = 1e9, hi = -1e9, vo = 0, gd = 0;
     pts.forEach(function (p) {
@@ -5237,8 +5256,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (sw("ncmark") && rv.marks && rv.marks.length) { c.textAlign = "right"; c.fillStyle = TH.muted; c.font = "20px system-ui, sans-serif"; c.fillText("J jump · S slide · C scoop · F fall into the note", W - 40, 58); c.textAlign = "left"; }
     c.save(); c.translate(40, 120); drawReview(c, W - 80, 630, wn[0], wn[1], 2); c.restore();
     if (stRows) { c.fillStyle = TH.text; c.font = "700 22px system-ui, sans-serif"; c.textAlign = "left"; c.fillText(rv.take ? "Stats for the whole take" : "Stats for the whole recording", 40, 790); drawStatTiles(c, 40, 806, W - 80, rv.stats, 4); }
-    cv.toBlob(function (blob) {
-      if (!blob) return;
+    safeBlob(cv, function (blob) {
+      if (!blob) { $("rv-foot").textContent = "Couldn't make the picture on this device. Try “Save as a picture” for the part on screen."; return; }
       if (rvUrl) { try { URL.revokeObjectURL(rvUrl); } catch (e) {} }
       rvBlob = blob; rvUrl = URL.createObjectURL(blob);
       $("rv-img").src = rvUrl; $("rv-dl").href = rvUrl; $("rv-out").hidden = false;
@@ -5252,8 +5271,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var per = rv.dur <= 30 ? Math.max(5, Math.ceil(rv.dur)) : 20, n = Math.ceil(rv.dur / per), W = 1200, notes = rv.hi - rv.lo + 1;
     var stH = rv.stats && rv.stats.length ? Math.ceil(rv.stats.length / 4) * 74 + 16 : 0;
     var rowH = clamp(notes * 22, 260, 520), gap = 46, top = 130 + stH, H = top + n * (rowH + gap) + 40, cv = document.createElement("canvas"), c = cv.getContext("2d");
-    if (H > 30000) { per = Math.ceil(rv.dur / Math.floor((30000 - top) / (rowH + gap))); n = Math.ceil(rv.dur / per); H = top + n * (rowH + gap) + 40; }
+    if (H > 10000) { per = Math.ceil(rv.dur / Math.floor((10000 - top) / (rowH + gap))); n = Math.ceil(rv.dur / per); H = top + n * (rowH + gap) + 40; }
     cv.width = W; cv.height = H;
+    if (!c) { $("rv-foot").textContent = "Couldn't make the picture on this device. Try “Save as a picture” for the part on screen."; return; }
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
     c.textBaseline = "alphabetic"; c.fillStyle = TH.text; c.font = "700 34px system-ui, -apple-system, 'Segoe UI', sans-serif"; c.fillText("Ricardo’s Pitchy App", 40, 58);
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -5266,8 +5286,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       c.save(); c.translate(40, y0); drawReview(c, (W - 80) * (b - a) / per, rowH, a, b, 2); c.restore();
     }
     $("rv-img").style.width = "100%"; $("rv-img").style.height = "auto"; $("rv-img").style.maxWidth = "100%";
-    cv.toBlob(function (blob) {
-      if (!blob) return;
+    safeBlob(cv, function (blob) {
+      if (!blob) { $("rv-foot").textContent = "Couldn't make the picture on this device. Try “Save as a picture” for the part on screen."; return; }
       if (rvUrl) { try { URL.revokeObjectURL(rvUrl); } catch (e) {} }
       rvBlob = blob; rvUrl = URL.createObjectURL(blob);
       $("rv-img").src = rvUrl; $("rv-dl").href = rvUrl; $("rv-out").hidden = false;
@@ -8120,7 +8140,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     return cv;
   }
   function chartShow(cv, title) {
-    cv.toBlob(function (blob) {
+    safeBlob(cv, function (blob) {
       if (!blob) return;
       if (chartUrl) { try { URL.revokeObjectURL(chartUrl); } catch (e) {} }
       chartUrl = URL.createObjectURL(blob);
@@ -9709,7 +9729,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var y = P; g.textBaseline = "top";
     lines.forEach(function (l) { if (l.gap) { y += l.gap; return; } g.font = l.f; g.fillStyle = l.c; g.fillText(l.t, P, y); y += parseInt(l.f.match(/(\d+)px/)[1], 10) * 1.3; });
     g.font = "22px system-ui, sans-serif"; g.fillStyle = "#5d6b85"; g.fillText("Made with Ricardo's Pitchy App", P, H - P);
-    cv.toBlob(function (bl) { fileOut(bl, (n.title || "song-idea").replace(/[^\w\- ]+/g, "") + ".png", "nb-rmsg", "picture"); }, "image/png");
+    safeBlob(cv, function (bl) { fileOut(bl, (n.title || "song-idea").replace(/[^\w\- ]+/g, "") + ".png", "nb-rmsg", "picture"); }, "image/png");
   }
   $("nb-pic").addEventListener("click", nbPicture);
 
