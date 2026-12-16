@@ -437,6 +437,16 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <button type="button" class="ghost" id="cpl-reset">Use the skin's colors</button>
         <p class="small" style="margin:0;opacity:.8">The original's thickness is the Guide line setting in the Song tab.</p>
       </details>
+      <div class="fn-box" style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:10px;padding:8px">
+        <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center"><input type="text" class="fn-title" placeholder="File name (e.g. ven o voy)" style="flex:1;min-width:0"><button type="button" class="ghost fn-song" style="padding:6px 10px;font-size:12px">Use song name</button></div>
+        <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center">
+          <select class="fn-tag" style="flex:1;min-width:0" aria-label="Tag"><option value="">No tag</option><option value="cover">_cover</option><option value="practice">_practice</option><option value="take">_take</option><option value="original">_original</option><option value="harmony">_harmony</option><option value="vocals">_vocals</option><option value="instrumental">_instrumental</option><option value="sax">_sax</option><option value="guitar">_guitar</option><option value="custom">My own tag…</option></select>
+          <select class="fn-pos" style="flex:0 1 auto" aria-label="Tag position"><option value="after">after the name</option><option value="before">before the name</option></select>
+        </div>
+        <input type="text" class="fn-ctag" placeholder="My own tag (e.g. v2, live, demo)" hidden>
+        <label class="check" style="margin:0"><input type="checkbox" class="fn-date"> Add date and time (so files never share a name)</label>
+        <p class="small fn-prev" style="margin:0;opacity:.85"></p>
+      </div>
       <div class="row"><button type="button" class="ghost" id="cp-shot">Save the comparison as a picture</button><button type="button" class="ghost" id="vr-cmp">🥽 See it around you in VR</button></div>
 
       <div id="cp-out" hidden style="display:flex;flex-direction:column;gap:6px"><img id="cp-img" alt="Comparison picture" style="width:100%;border-radius:10px"><p class="small" id="cp-omsg" style="margin:0"></p></div>
@@ -1221,9 +1231,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <p>Clap, tap, say "ta" or play one note on each dot. One bar of clicks counts you in, then four bars are scored. Use headphones so the mic doesn't hear the click, and run Calibrate timing once on each device.</p>
   </section>
 
-  <section class="card trace-wrap">
+  <section class="card trace-wrap" id="trace-card">
     <canvas id="trace" aria-label="Pitch over the last six seconds"></canvas>
-    <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><span id="trace-note">Follows your voice</span></div>
+    <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><button type="button" class="ghost" id="tc-play" hidden style="padding:4px 12px;min-height:32px;font-size:13px">▶ Play</button><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><span id="trace-note">Follows your voice</span></div>
     <div id="nc-sum" style="font-size:12px;opacity:.8;margin:2px 0 0;min-height:16px"></div>
     <div id="song-mini-w" hidden style="margin-top:6px"><canvas id="song-mini" style="height:64px;cursor:pointer;touch-action:none" aria-label="Whole song: tap to jump"></canvas>
       <div class="row" style="align-items:center;justify-content:space-between;margin-top:4px"><span class="small" id="ss-line" style="opacity:.85"></span><button type="button" class="ghost" id="ss-reset" style="padding:5px 10px;font-size:12px">Reset score</button></div></div>
@@ -1243,6 +1253,16 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       </select></label>
       <button type="button" class="ghost" id="rv-shot">Save a picture</button>
     </div>
+    <div class="fn-box" style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:10px;padding:8px">
+        <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center"><input type="text" class="fn-title" placeholder="File name (e.g. ven o voy)" style="flex:1;min-width:0"><button type="button" class="ghost fn-song" style="padding:6px 10px;font-size:12px">Use song name</button></div>
+        <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center">
+          <select class="fn-tag" style="flex:1;min-width:0" aria-label="Tag"><option value="">No tag</option><option value="cover">_cover</option><option value="practice">_practice</option><option value="take">_take</option><option value="original">_original</option><option value="harmony">_harmony</option><option value="vocals">_vocals</option><option value="instrumental">_instrumental</option><option value="sax">_sax</option><option value="guitar">_guitar</option><option value="custom">My own tag…</option></select>
+          <select class="fn-pos" style="flex:0 1 auto" aria-label="Tag position"><option value="after">after the name</option><option value="before">before the name</option></select>
+        </div>
+        <input type="text" class="fn-ctag" placeholder="My own tag (e.g. v2, live, demo)" hidden>
+        <label class="check" style="margin:0"><input type="checkbox" class="fn-date"> Add date and time (so files never share a name)</label>
+        <p class="small fn-prev" style="margin:0;opacity:.85"></p>
+      </div>
     <div class="row" id="rv-audio-row" hidden>
       <button type="button" class="ghost" id="rv-play">Play take</button>
       <label class="fld" style="flex:1 1 100%">What to save<select id="rv-part"><option value="mix">Everything (my voice + music)</option><option value="voice">My voice only</option><option value="music">Music only (backing, drums, notes)</option></select></label>
@@ -1370,6 +1390,19 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <p class="dgrp">Practice</p>
       <div id="drawer-slot" style="display:flex;flex-direction:column;gap:10px"></div>
       <p class="dgrp">App</p>
+      <details class="dsec" id="ds-fn"><summary>File names</summary><div class="dsec-body">
+        <p class="small" style="margin:0">Used for every take, MP3/WAV, and picture you save. The same box also shows next to the take and Compare downloads.</p>
+        <div class="fn-box" style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:10px;padding:8px">
+        <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center"><input type="text" class="fn-title" placeholder="File name (e.g. ven o voy)" style="flex:1;min-width:0"><button type="button" class="ghost fn-song" style="padding:6px 10px;font-size:12px">Use song name</button></div>
+        <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center">
+          <select class="fn-tag" style="flex:1;min-width:0" aria-label="Tag"><option value="">No tag</option><option value="cover">_cover</option><option value="practice">_practice</option><option value="take">_take</option><option value="original">_original</option><option value="harmony">_harmony</option><option value="vocals">_vocals</option><option value="instrumental">_instrumental</option><option value="sax">_sax</option><option value="guitar">_guitar</option><option value="custom">My own tag…</option></select>
+          <select class="fn-pos" style="flex:0 1 auto" aria-label="Tag position"><option value="after">after the name</option><option value="before">before the name</option></select>
+        </div>
+        <input type="text" class="fn-ctag" placeholder="My own tag (e.g. v2, live, demo)" hidden>
+        <label class="check" style="margin:0"><input type="checkbox" class="fn-date"> Add date and time (so files never share a name)</label>
+        <p class="small fn-prev" style="margin:0;opacity:.85"></p>
+      </div>
+      </div></details>
       <details class="dsec" id="ds-switch"><summary>Switches</summary><div class="dsec-body">
         
         <p>Turn parts of the app on or off. Everything starts on.</p>
@@ -3903,7 +3936,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("pm-per").addEventListener("change", function () { if (!$("pm-out").hidden) pmMake(); });
   $("pm-share").addEventListener("click", function () {
     if (!pmBlob) return;
-    try { navigator.share({ files: [new File([pmBlob], "pitch-map.png", { type: "image/png" })], title: "Pitch map" }).then(null, function () {}); } catch (e) {}
+    try { navigator.share({ files: [new File([pmBlob], fname("pitch-map.png"), { type: "image/png" })], title: "Pitch map" }).then(null, function () {}); } catch (e) {}
   });
 
   /* ---------- note map: turn the pitch line of an audio file into note blocks you can see, hear and edit ---------- */
@@ -4030,7 +4063,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
   $("nm-shot").addEventListener("click", function () { nmShot(false); });
   $("nm-shotall").addEventListener("click", function () { nmShot(true); });
-  $("nm-share").addEventListener("click", function () { if (NM.blob) try { navigator.share({ files: [new File([NM.blob], "note-map.png", { type: "image/png" })], title: "Note map" }).catch(function () {}); } catch (e) {} });
+  $("nm-share").addEventListener("click", function () { if (NM.blob) try { navigator.share({ files: [new File([NM.blob], fname("note-map.png"), { type: "image/png" })], title: "Note map" }).catch(function () {}); } catch (e) {} });
   function nmDraw() {
     if ($("nm-box").hidden) return;
     var G = nmGeo(), g = G.c.g, W = G.c.W, H = G.c.H, r = G.r, now = songTime();
@@ -4405,7 +4438,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("cv-all").addEventListener("change", function () { cvDraw(); });
   $("cv-shot").addEventListener("click", function () { cvShot(false); });
   $("cv-shotall").addEventListener("click", function () { cvShot(true); });
-  $("cv-share").addEventListener("click", function () { if (CV.blob) try { navigator.share({ files: [new File([CV.blob], "notes-and-chords.png", { type: "image/png" })], title: "Notes and chords" }).catch(function () {}); } catch (e) {} });
+  $("cv-share").addEventListener("click", function () { if (CV.blob) try { navigator.share({ files: [new File([CV.blob], fname("notes-and-chords.png"), { type: "image/png" })], title: "Notes and chords" }).catch(function () {}); } catch (e) {} });
   $("cv-txt").addEventListener("click", function () {
     if (!CV.V) return; var txt = cvText(), done = function () { $("cv-out-msg").textContent = "Copied the chord list. Paste it next to the picture."; };
     if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, function () { $("cv-out-msg").textContent = txt; }); else $("cv-out-msg").textContent = txt;
@@ -4958,7 +4991,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
   $("rv-share").addEventListener("click", function () {
     if (!rvBlob) return;
-    try { navigator.share({ files: [new File([rvBlob], "pitch-take.png", { type: "image/png" })], title: "Pitch Monitor take" }).then(null, function () {}); } catch (e) {}
+    try { navigator.share({ files: [new File([rvBlob], fname("pitch-take.png"), { type: "image/png" })], title: "Pitch Monitor take" }).then(null, function () {}); } catch (e) {}
   });
 
   /* ---------- chart zoom ---------- */
@@ -6914,7 +6947,59 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     });
     return new Uint8Array(all);
   }
+  /* ---------- File names: my title + tag before/after + date, for every download ---------- */
+  var FN_KIND = { "pitch-take": "", "pitch-take-voice": "voice", "pitch-take-music": "music", "pitch-map": "pitch-map", "note-map": "note-map", "notes-and-chords": "chords-map", "cover-vs-original": "comparison", "my-loop": "loop" };
+  function fnStamp() { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "_" + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()); }
+  function fname(name, peek) {
+    var mm = String(name).match(/^(.*?)(\.[a-z0-9]{2,5})$/i); if (!mm) return name;
+    var base = mm[1].replace(/-\d{4}-\d\d-\d\d-\d{4}$/, ""), ext = mm[2];
+    if (!(base in FN_KIND)) return name;
+    var kind = FN_KIND[base]; if (base === "pitch-take" && /png|jpe?g/i.test(ext)) kind = "picture";
+    var title = (prefs.fnTitle || "").trim().replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80);
+    var core = title || base;
+    var tag = prefs.fnTag === "custom" ? (prefs.fnCtag || "").trim().replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 30) : (prefs.fnTag || "");
+    if (tag) core = prefs.fnPos === "before" ? tag + "_" + core : core + "_" + tag;
+    if (title && kind) core += "_" + kind;
+    if (prefs.fnDate !== false) core += "_" + fnStamp();
+    return core + ext;
+  }
+  function fnUI() {
+    Array.prototype.forEach.call(document.querySelectorAll(".fn-box"), function (bx) {
+      var q = function (c) { return bx.querySelector(c); };
+      if (document.activeElement !== q(".fn-title")) q(".fn-title").value = prefs.fnTitle || "";
+      q(".fn-tag").value = prefs.fnTag || ""; q(".fn-pos").value = prefs.fnPos || "after";
+      if (document.activeElement !== q(".fn-ctag")) q(".fn-ctag").value = prefs.fnCtag || "";
+      q(".fn-ctag").hidden = prefs.fnTag !== "custom"; q(".fn-date").checked = prefs.fnDate !== false;
+      q(".fn-prev").textContent = "Next file: " + fname(bx.closest("#panel-compare") ? "cover-vs-original.png" : "pitch-take.mp3");
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".fn-box"), function (bx) {
+    var q = function (c) { return bx.querySelector(c); };
+    q(".fn-title").addEventListener("input", function () { prefs.fnTitle = this.value; savePrefs(); fnUI(); });
+    q(".fn-ctag").addEventListener("input", function () { prefs.fnCtag = this.value; savePrefs(); fnUI(); });
+    q(".fn-tag").addEventListener("change", function () { prefs.fnTag = this.value; savePrefs(); fnUI(); });
+    q(".fn-pos").addEventListener("change", function () { prefs.fnPos = this.value; savePrefs(); fnUI(); });
+    q(".fn-date").addEventListener("change", function () { prefs.fnDate = this.checked; savePrefs(); fnUI(); });
+    q(".fn-song").addEventListener("click", function () { var n = mode === "compare" && CP.a ? CP.a.name : song.gname || (CP.a && CP.a.name) || ""; if (!n) { q(".fn-prev").textContent = "Load a song first."; return; } prefs.fnTitle = n.replace(/[_-]?(vocals?_?mixed|vocals?)( ?\d+)?$/i, "").replace(/[_]+/g, " ").trim() || n; savePrefs(); fnUI(); });
+  });
+  fnUI();
+  /* links with a download name (pictures, original take file) get renamed the moment you tap them */
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[download]") : null; if (!a) return;
+    var cur = a.getAttribute("download"), base = a.dataset.named === cur ? a.dataset.base : cur, nn = fname(base);
+    a.dataset.base = base; a.setAttribute("download", nn); a.dataset.named = nn; setTimeout(fnUI, 0);
+  }, true);
+  /* ---------- pitch chart near the top (switch, on by default): chart + Start button go right under the note readout ---------- */
+  var CHART_HOME = { next: $("review") };
+  function chartPlace() {
+    var tc = $("trace-card"), tg = $("toggle"), card = $("card");
+    if (sw("charttop")) { if (card.nextElementSibling !== tc) { card.parentNode.insertBefore(tc, card.nextSibling); tc.parentNode.insertBefore(tg, tc.nextSibling); } }
+    else if (tc.nextElementSibling !== tg || tg.nextElementSibling !== CHART_HOME.next) { CHART_HOME.next.parentNode.insertBefore(tc, CHART_HOME.next); CHART_HOME.next.parentNode.insertBefore(tg, CHART_HOME.next); }
+  }
+  $("sw-list").addEventListener("change", function () { setTimeout(chartPlace, 0); });
+  chartPlace();
   function fileOut(blob, name, msgId, what) {
+    name = fname(name); setTimeout(fnUI, 0);
     var done = function (txt) { if (msgId && $(msgId)) $(msgId).textContent = txt; };
     try {
       var f = new File([blob], name, { type: blob.type });
@@ -10700,6 +10785,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
   function ssLine() { var el = $("ss-line"); if (el) el.textContent = ssText() || "Your score for this play shows here while you sing."; }
   $("ss-reset").addEventListener("click", ssReset);
+  $("tc-play").addEventListener("click", function () { $("song-play").click(); });
   function songExtras(c, xOf, yOf, w, h, now, sNow, WIN, nowFrac, rowH, full) {
     var tgt = trackAt(sNow - 0.08), sh = song.shift || 0, i;
     c.save();
@@ -10733,7 +10819,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   var SMINI = { frame: 0, img: null, for: null };
   function songMiniDraw() {
     var wrap = $("song-mini-w"), on = songPath();
-    if (wrap.hidden === on) { wrap.hidden = !on; $("tz-ctl").hidden = !on; $("trace-note").style.display = on ? "none" : ""; }
+    if (wrap.hidden === on) { wrap.hidden = !on; $("tz-ctl").hidden = !on; $("tc-play").hidden = !on; $("trace-note").style.display = on ? "none" : ""; }
+    if (on) { var pl = song.playing ? "❚❚ Pause" : "▶ Play"; if ($("tc-play").textContent !== pl) $("tc-play").textContent = pl; }
     if (!on || (SMINI.frame++ % 4)) return;
     var cv = $("song-mini"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); SMINI.for = null; }
@@ -11382,6 +11469,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     ["stats", "Show the stats tiles"],
     ["coach", "Show coaching text (Sharp, Flat, On pitch)"],
     ["follow", "Chart scrolls to follow my pitch"],
+    ["charttop", "Put the pitch chart near the top (under the note readout)"],
     ["centercam", "Keep the arrow in the middle of the chart"],
     ["steadycam", "Steady camera (when the arrow isn't kept in the middle: chart moves only when my voice leaves the view)"],
     ["ncmark", "Mark note changes (jump, slide, scoop)"],
