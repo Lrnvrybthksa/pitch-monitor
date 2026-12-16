@@ -4669,7 +4669,11 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("sp-line").addEventListener("change", function () { prefs.songLine = this.value; savePrefs(); });
   $("sp-hear").addEventListener("change", function () { $("nm-play").value = this.value; $("nm-play").dispatchEvent(new Event("change")); if (this.value !== "orig" && (!NM.notes || !NM.notes.length)) spMsg("The note map isn't ready yet; open Note map once the song is charted."); else spMsg(this.value === "notes" ? "Hearing the melody on " + $("sp-inst").selectedOptions[0].textContent + " only." : this.value === "both" ? "Recording plus the melody on " + $("sp-inst").selectedOptions[0].textContent + "." : "As recorded."); });
   $("sp-inst").addEventListener("change", function () { prefs.spInst = this.value; savePrefs(); $("nm-snd").value = this.value; if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
-  $("sp-midi").addEventListener("click", function () { if (!NM.notes || !NM.notes.length) { spMsg("No notes yet."); return; } $("nm-midi").click(); spMsg("Saved the melody as a MIDI file. Open it in BandLab or any music app and pick any instrument."); });
+  $("sp-midi").addEventListener("click", function () {
+    if (!NM.notes || !NM.notes.length) { spMsg("No notes yet. Wait until the song is charted (the note map builds then)."); return; }
+    var ev = NM.notes.map(function (n) { return { t: n.t0, d: Math.max(0.05, n.t1 - n.t0), m: n.m + (song.shift || 0), v: 96 }; });
+    midiSave([{ name: "Melody", ch: 0, prog: 65, ev: ev }], 120, 4, (NM.name || song.gname || "melody").replace(/\.[a-z0-9]+$/i, "") + " melody.mid", "sp-msg");
+  });
   $("sp-bpm").addEventListener("change", function () { var v = parseFloat(this.value); if (song.beat && isFinite(v) && v >= 40) { song.beat.bpm = v; song.beat.user = true; spMsg("Metronome set to " + v + " BPM."); } });
   $("sp-met").addEventListener("change", function () { metEnsureBeat("song"); metStart(); });
   $("cp-met").addEventListener("change", function () { metEnsureBeat("cmp"); metStart(); });
@@ -7153,13 +7157,26 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   });
   function fileOut(blob, name, msgId, what) {
     name = fname(name); setTimeout(fnUI, 0);
-    var done = function (txt) { if (msgId && $(msgId)) $(msgId).textContent = txt; };
+    var u = URL.createObjectURL(blob);
+    setTimeout(function () { URL.revokeObjectURL(u); }, 600000);
+    /* always leave a tappable link next to the message, in case the phone blocked the automatic download or share */
+    var done = function (txt) {
+      var el = msgId && $(msgId); if (!el) return;
+      el.hidden = false; el.textContent = txt + " ";
+      var l = document.createElement("a"); l.href = u; l.download = name; l.textContent = "Didn't get it? Tap here to download " + name; l.style.cssText = "font-weight:700;text-decoration:underline;color:inherit;word-break:break-all";
+      el.appendChild(l);
+    };
+    function dl() { var a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 4000); }
     try {
       var f = new File([blob], name, { type: blob.type });
-      if (navigator.canShare && navigator.canShare({ files: [f] }) && /iPad|iPhone|Android/i.test(navigator.userAgent)) { navigator.share({ files: [f], title: name }).then(function () { done("Shared " + name + "."); }, function () { done("Share cancelled."); }); return; }
+      /* phones: share sheet only for pictures and audio; MIDI, backups etc. download straight away */
+      if (/^(image|audio)\//.test(blob.type) && !/midi/.test(blob.type) && navigator.canShare && navigator.canShare({ files: [f] }) && /iPad|iPhone|Android/i.test(navigator.userAgent)) {
+        navigator.share({ files: [f], title: name }).then(function () { done("Shared " + name + "."); }, function (e) { if (e && e.name === "AbortError") done("Share closed."); else { dl(); done("Downloading " + name + "."); } });
+        return;
+      }
     } catch (e) {}
-    var a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
-    done("Saved " + name + (what ? " (" + what + ")" : "") + ". Open it in BandLab (Import file) or any music app.");
+    dl();
+    done("Saved " + name + (what ? " (" + what + ")" : "") + " to your Downloads. Open it in BandLab (Import file) or any music app.");
   }
   function midiSave(tracks, bpm, beats, name, msgId) {
     tracks = tracks.filter(function (tr) { return tr.ev.length; });
