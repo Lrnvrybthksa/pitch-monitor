@@ -1223,8 +1223,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
 
   <section class="card trace-wrap">
     <canvas id="trace" aria-label="Pitch over the last six seconds"></canvas>
-    <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><span id="trace-note">Follows your voice</span></div>
+    <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><span id="trace-note">Follows your voice</span></div>
     <div id="nc-sum" style="font-size:12px;opacity:.8;margin:2px 0 0;min-height:16px"></div>
+    <div id="song-mini-w" hidden style="margin-top:6px"><canvas id="song-mini" style="height:64px;cursor:pointer;touch-action:none" aria-label="Whole song: tap to jump"></canvas>
+      <div class="row" style="align-items:center;justify-content:space-between;margin-top:4px"><span class="small" id="ss-line" style="opacity:.85"></span><button type="button" class="ghost" id="ss-reset" style="padding:5px 10px;font-size:12px">Reset score</button></div></div>
     <div id="vis-row" hidden style="display:flex;gap:8px;margin-top:6px"><canvas id="pclock" width="150" height="150" hidden style="width:150px;height:150px;flex:0 0 150px"></canvas><canvas id="spec" width="300" height="150" hidden style="height:150px;border-radius:8px"></canvas></div>
   </section>
 
@@ -3197,7 +3199,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     });
   }
   function songLoadFile(file, label) {
-    if (file && file.name) { song.gname = file.name.replace(/\.[^.]+$/, ""); recentRemember(file); ghostLoad(); }
+    if (file && file.name) { song.gname = file.name.replace(/\.[^.]+$/, ""); recentRemember(file); ghostLoad(); ssReset(); }
     var st = $("song-status");
     songPause(); song.buf = null; song.track = null; $("song-player").hidden = true; $("nm-box").hidden = true; bkClear();
     song.job++; song.shift = 0; song.playBuf = null; song.rate = 1; song.speed = 1; song.stretch = 1; song.loopOn = false; song.loopA = 0; song.loopB = 0; if ($("lp-speed")) { $("lp-speed").value = "1"; $("lp-on").checked = false; lpShow(); } $("song-shift").hidden = true; $("shift-lbl").textContent = "Original key";
@@ -10679,6 +10681,85 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     drawTrace();
     requestAnimationFrame(frameDraw);
   }
+  /* ---------- Song chart extras: time zoom, note names on the song line, lit target lane, time marks, live score, whole-song mini map ---------- */
+  var SWINS = [3000, 4000, 6000, 8000, 12000, 20000, 30000];
+  function songWin() { return prefs.swin || 8000; }
+  function tzUI() { var v = songWin() / 1000; $("tz-lbl").textContent = v + " s"; }
+  $("tz-in").addEventListener("click", function () { var i = SWINS.indexOf(songWin()); prefs.swin = SWINS[Math.max(0, (i < 0 ? 3 : i) - 1)]; savePrefs(); tzUI(); });
+  $("tz-out").addEventListener("click", function () { var i = SWINS.indexOf(songWin()); prefs.swin = SWINS[Math.min(SWINS.length - 1, (i < 0 ? 3 : i) + 1)]; savePrefs(); tzUI(); });
+  tzUI();
+  var SS = { n: 0, ok: 0, sum: 0, abs: 0, miss: 0, N: 400, ct: null, cok: null };
+  function ssReset() { SS.n = SS.ok = SS.sum = SS.abs = SS.miss = 0; SS.ct = new Float32Array(SS.N); SS.cok = new Float32Array(SS.N); ssLine(); }
+  function ssCol() { return song.dur ? clamp(Math.floor(songTime() / song.dur * SS.N), 0, SS.N - 1) : 0; }
+  function ssVoiced(good, cents, dt) { if (!(mode === "song" && song.playing && song.track)) return; if (!SS.ct) ssReset(); SS.n += dt; if (good) SS.ok += dt; SS.sum += cents * dt; SS.abs += Math.abs(cents) * dt; var c = ssCol(); SS.ct[c] += dt; if (good) SS.cok[c] += dt; }
+  function ssUnvoiced(dt) { if (!(mode === "song" && song.playing && song.track) || trackAt(songTime() - 0.08) == null) return; if (!SS.ct) ssReset(); SS.miss += dt; SS.ct[ssCol()] += dt * 0.001; }
+  function ssText() {
+    if (SS.n < 300) return "";
+    var all = SS.n + SS.miss, lean = SS.sum / SS.n;
+    return "Match " + Math.round(SS.ok / SS.n * 100) + "% · sang " + Math.round(SS.n / all * 100) + "% of the notes · avg " + Math.round(SS.abs / SS.n) + "¢" + (Math.abs(lean) >= 5 ? " · leans " + (lean > 0 ? "sharp" : "flat") : "");
+  }
+  function ssLine() { var el = $("ss-line"); if (el) el.textContent = ssText() || "Your score for this play shows here while you sing."; }
+  $("ss-reset").addEventListener("click", ssReset);
+  function songExtras(c, xOf, yOf, w, h, now, sNow, WIN, nowFrac, rowH, full) {
+    var tgt = trackAt(sNow - 0.08), sh = song.shift || 0, i;
+    c.save();
+    /* lit lane for the note you should be on */
+    if (tgt != null && full) { var ty = yOf(Math.round(tgt)); c.fillStyle = rgba(GOOD, 0.13); c.fillRect(34, ty - rowH / 2, w - 34, rowH - 1); c.fillStyle = GOOD; c.fillRect(34, ty - rowH / 2, 3, rowH - 1); }
+    /* note names riding on the song line */
+    var ns = vrSongNotes(), t0 = sNow - WIN * nowFrac / 1000, t1 = sNow + WIN * (1 - nowFrac) / 1000, lastX = -99, lastM = null, fs = clamp(Math.round(rowH * 0.42), 10, 15);
+    c.textBaseline = "bottom"; c.textAlign = "left";
+    for (i = 0; i < ns.length; i++) {
+      var nt = ns[i]; if (nt.t1 < t0) continue; if (nt.t0 > t1) break; if (nt.t1 - nt.t0 < 0.12) continue;
+      var m = nt.m + sh, x = Math.max(36, xOf(now + (nt.t0 - sNow) * 1000)), cur = nt.t0 <= sNow && nt.t1 >= sNow;
+      if (m === lastM && x - lastX < 120) continue; if (x - lastX < (WIN > 12000 ? 34 : 26) || x > w - 20) continue; if (WIN > 12000 && nt.t1 - nt.t0 < 0.3 && !cur) continue;
+      var lab = noteLabel(m); c.font = (cur ? "700 " : "600 ") + (cur ? fs + 2 : fs) + "px system-ui, sans-serif";
+      var yy = yOf(m) - Math.max(rowH * 0.45, 7) - 1, tw = c.measureText(lab).width;
+      c.fillStyle = rgba(TH.chart, 0.75); c.fillRect(x - 2, yy - fs - 2, tw + 4, fs + 3);
+      c.fillStyle = cur ? GOOD : prefs.lcm && prefs.lcm !== "pitch" ? noteCol(m) : TH.text; c.globalAlpha = nt.t1 < sNow ? 0.45 : 1; c.fillText(lab, x, yy); c.globalAlpha = 1;
+      lastX = x; lastM = m;
+    }
+    /* song time marks along the bottom */
+    var stp = WIN <= 6000 ? 1 : WIN <= 12000 ? 2 : WIN <= 20000 ? 5 : 10;
+    c.font = "10px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom"; c.fillStyle = TH.muted; c.strokeStyle = TH.grid;
+    for (var tk = Math.ceil(Math.max(0, t0) / stp) * stp; tk <= t1; tk += stp) { var xt = xOf(now + (tk - sNow) * 1000); if (xt < 50 || xt > w - 14) continue; c.fillRect(xt - 0.5, h - 6, 1, 6); c.fillText(fmt(tk), xt, h - 7); }
+    /* progress through the song */
+    if (song.dur) { c.fillStyle = rgba(TH.text, 0.12); c.fillRect(34, 0, w - 34, 3); c.fillStyle = GOOD; c.fillRect(34, 0, (w - 34) * clamp(sNow / song.dur, 0, 1), 3); }
+    /* live score */
+    var st = ssText();
+    if (st && song.playing) { c.font = "600 12px system-ui, sans-serif"; c.textAlign = "left"; c.textBaseline = "top"; var sw2 = c.measureText(st).width; c.fillStyle = rgba(TH.chart, 0.8); c.fillRect(40, 8, sw2 + 12, 20); c.fillStyle = TH.text; c.fillText(st, 46, 12); }
+    c.restore();
+  }
+  /* whole-song mini map: the song's shape, my on/off per moment, playhead; tap to jump */
+  var SMINI = { frame: 0, img: null, for: null };
+  function songMiniDraw() {
+    var wrap = $("song-mini-w"), on = songPath();
+    if (wrap.hidden === on) { wrap.hidden = !on; $("tz-ctl").hidden = !on; $("trace-note").style.display = on ? "none" : ""; }
+    if (!on || (SMINI.frame++ % 4)) return;
+    var cv = $("song-mini"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); SMINI.for = null; }
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var key = (song.shift || 0) + "|" + W + "|" + TH.bg + "|" + guideCents();
+    if (SMINI.for !== key || SMINI.tr !== song.track) {
+      SMINI.for = key; SMINI.tr = song.track; var tr = song.track, n = tr.length, vals = [], lo = 999, hi = -999, x;
+      for (x = 0; x < W; x++) { var a0 = Math.floor(x / W * n), a1 = Math.floor((x + 1) / W * n), v = []; for (var q = a0; q < a1; q++) if (tr[q] != null) v.push(tr[q]); var md = v.length * 3 >= a1 - a0 ? median(v) : null; vals.push(md); if (md != null) { lo = Math.min(lo, md); hi = Math.max(hi, md); } }
+      SMINI.vals = vals; SMINI.lo = lo - 1; SMINI.hi = hi + 1;
+    }
+    g.clearRect(0, 0, W, H); g.fillStyle = TH.chart; g.fillRect(0, 0, W, H);
+    var V = SMINI.vals, L = SMINI.lo, HI = SMINI.hi, Y = function (m) { return 4 + (H - 16) * (1 - (m - L) / Math.max(1, HI - L)); };
+    g.strokeStyle = guideColor(); g.lineWidth = 2; g.beginPath(); var pen = false;
+    for (var xi = 0; xi < V.length; xi++) { if (V[xi] == null) { pen = false; continue; } if (!pen) { g.moveTo(xi, Y(V[xi])); pen = true; } else g.lineTo(xi, Y(V[xi])); }
+    g.stroke();
+    if (SS.ct) for (var k = 0; k < SS.N; k++) { if (SS.ct[k] < 50) continue; var r = SS.cok[k] / SS.ct[k]; g.fillStyle = r >= 0.7 ? GOOD : r >= 0.4 ? mix(GOOD, WARN, 0.5) : WARN; g.fillRect(k / SS.N * W, H - 8, W / SS.N + 0.5, 6); }
+    var px = song.dur ? songTime() / song.dur * W : 0; g.fillStyle = TH.text; g.fillRect(px - 1, 0, 2, H);
+    ssLine();
+  }
+  (function () {
+    var cv = $("song-mini"), dn = false;
+    function seek(e) { if (!song.buf || !song.dur) return; var r = cv.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1), was = song.playing; songPause(); song.offset = f * song.dur; if ($("song-seek")) $("song-seek").value = song.offset; if (was) songPlay(); SMINI.frame = 0; songMiniDraw(); }
+    cv.addEventListener("pointerdown", function (e) { dn = true; try { cv.setPointerCapture(e.pointerId); } catch (er) {} seek(e); });
+    cv.addEventListener("pointermove", function (e) { if (dn) seek(e); });
+    cv.addEventListener("pointerup", function () { dn = false; });
+  })();
   function drawTrace() {
     var dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -10686,8 +10767,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx2d.clearRect(0, 0, w, h);
-    var now = performance.now(), gl = gliding(), sp = songPath(), nowFrac = 0.5, span = gl ? 16 : 12;
-    while (history.length && now - history[0].t > WINDOW + 500) history.shift();
+    songMiniDraw();
+    var now = performance.now(), gl = gliding(), sp = songPath(), nowFrac = 0.5, span = gl ? 16 : 12, WIN = sp ? songWin() : WINDOW;
+    while (history.length && now - history[0].t > Math.max(WINDOW, 30000) + 500) history.shift();
     var ref = modeRef(now);
     var spT = null;
     if (sp) { var s0 = songTime(); for (var la = 0; la <= 2 && spT == null; la += 0.1) spT = trackAt(s0 + la); }
@@ -10708,7 +10790,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }
     var cc = full ? fcen : center, lo2 = cc - span / 2, hi2 = cc + span / 2;
     function yOf(m) { return h - ((m - lo2) / (hi2 - lo2)) * h; }
-    function xOf(t) { return 34 + (w - 34) * (nowFrac - (now - t) / WINDOW); }
+    function xOf(t) { return 34 + (w - 34) * (nowFrac - (now - t) / WIN); }
     ctx2d.font = "10px ui-monospace, Menlo, Consolas, monospace"; ctx2d.textBaseline = "middle";
     if (full) {
       var rowH = h / (hi2 - lo2), act = hasPitch ? Math.round(curSm) : null, MONO = "px ui-monospace, Menlo, Consolas, monospace";
@@ -10737,7 +10819,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       ctx2d.fillStyle = mode === "key" ? (inKey ? TH.text : TH.dim) : TH.muted; ctx2d.fillText(noteLabel(m), 3, y);
     }
     if (gl) {
-      var from = Math.max(ex.t0, now - WINDOW * nowFrac), to = Math.min(ex.gEnd, now + WINDOW * (1 - nowFrac));
+      var from = Math.max(ex.t0, now - WIN * nowFrac), to = Math.min(ex.gEnd, now + WIN * (1 - nowFrac));
       ctx2d.lineCap = "butt"; ctx2d.lineJoin = "round";
       ctx2d.lineWidth = Math.max(8, 2 * curTol() / 100 * h / span); ctx2d.strokeStyle = rgba(GOOD, 0.22);
       ctx2d.beginPath();
@@ -10762,7 +10844,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       ctx2d.lineCap = "round"; ctx2d.lineJoin = "round";
       if (song.duet) {
         ctx2d.lineWidth = 2; ctx2d.strokeStyle = TH.muted; ctx2d.beginPath();
-        for (var pt0 = now - WINDOW * nowFrac; pt0 <= now + WINDOW * (1 - nowFrac); pt0 += 32) {
+        for (var pt0 = now - WIN * nowFrac; pt0 <= now + WIN * (1 - nowFrac); pt0 += 32) {
           var pm0 = trackAt(sNow + (pt0 - now) / 1000, true);
           if (pm0 == null) { started = false; continue; }
           if (started && Math.abs(pm0 - (trackAt(sNow + (pt0 - 32 - now) / 1000, true) || pm0)) > 1.5) started = false;
@@ -10773,7 +10855,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       ctx2d.lineWidth = guideW(h / (hi2 - lo2), 6); ctx2d.strokeStyle = guideColor();
       ctx2d.beginPath();
       var lastPm = null;
-      for (var pt = now - WINDOW * nowFrac; pt <= now + WINDOW * (1 - nowFrac); pt += 32) {
+      for (var pt = now - WIN * nowFrac; pt <= now + WIN * (1 - nowFrac); pt += 32) {
         var pm = trackAt(sNow + (pt - now) / 1000);
         if (pm == null) { started = false; lastPm = null; continue; }
         if (started && Math.abs(pm - lastPm) > 1.5) started = false;
@@ -10783,7 +10865,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       ctx2d.stroke();
       if (harmSemi()) {
         var hs = harmSemi(); ctx2d.save(); ctx2d.lineWidth = Math.max(4, guideW(h / (hi2 - lo2), 6) * 0.7); ctx2d.strokeStyle = rgba(TH.note, prefs.harmGrade ? 0.75 : 0.45); ctx2d.setLineDash([10, 6]); ctx2d.beginPath(); started = false; lastPm = null;
-        for (var hp2 = now - WINDOW * nowFrac; hp2 <= now + WINDOW * (1 - nowFrac); hp2 += 32) {
+        for (var hp2 = now - WIN * nowFrac; hp2 <= now + WIN * (1 - nowFrac); hp2 += 32) {
           var hm2 = trackAt(sNow + (hp2 - now) / 1000); if (hm2 == null) { started = false; lastPm = null; continue; }
           if (started && Math.abs(hm2 - lastPm) > 1.5) started = false;
           if (!started) { ctx2d.moveTo(xOf(hp2), yOf(hm2 + hs)); started = true; } else ctx2d.lineTo(xOf(hp2), yOf(hm2 + hs));
@@ -10791,7 +10873,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         }
         ctx2d.stroke(); ctx2d.restore();
       }
-      ghostDraw(ctx2d, xOf, yOf, now, sNow, now - WINDOW * nowFrac, now + WINDOW * (1 - nowFrac));
+      ghostDraw(ctx2d, xOf, yOf, now, sNow, now - WIN * nowFrac, now + WIN * (1 - nowFrac));
+      songExtras(ctx2d, xOf, yOf, w, h, now, sNow, WIN, nowFrac, h / (hi2 - lo2), full);
       ctx2d.strokeStyle = "rgba(238,241,246,.5)"; ctx2d.lineWidth = 1;
       ctx2d.beginPath(); ctx2d.moveTo(xOf(now), 0); ctx2d.lineTo(xOf(now), h); ctx2d.stroke();
     }
@@ -11096,6 +11179,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var hp = history.length ? history[history.length - 1] : null;
     history.push({ t: now, midi: plot, good: good, plain: ungraded(), db: curDb, vib: vibOn(now), brk: !!(hp && hp.midi != null && Math.abs(plot - hp.midi) > 0.75) });
     hmAdd(ref != null ? ref : sm, good, dt);
+    if (ref != null) ssVoiced(good, gdiff * 100, dt);
     ncTick(now, sm, plot);
     if (mode === "tune") tuUpdate(now, sm);
     voicedMs += dt;
@@ -11128,7 +11212,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (mode === "exercise" && ex.state === "running") exStep(dt, good);
   }
   function unvoiced(now, dt) {
-    holdGap += dt; if (holdGap > 200) holdCur = 0;
+    holdGap += dt; if (holdGap > 200) holdCur = 0; ssUnvoiced(dt);
     if (log.length < 60000) log.push({ t: now - logStart, m: null, g: false, r: modeRef(now) });
     if (now - lastVoice > 250) {
       steady = []; steadyNote = null;
