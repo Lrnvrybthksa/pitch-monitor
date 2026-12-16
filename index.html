@@ -368,8 +368,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <label class="filebtn" style="flex:1">2. My cover<input type="file" id="cp-f2" accept="audio/*"></label>
     </div>
       <p class="small" style="margin:4px 0 0;opacity:.8">Recent files: tap to load as the original (first row) or your cover (second row). The app keeps a copy of your last 10 files on this device.</p>
-      <div id="rc-cp1" class="row" hidden style="flex-wrap:wrap;gap:4px;align-items:center"></div>
-      <div id="rc-cp2" class="row" hidden style="flex-wrap:wrap;gap:4px;align-items:center"></div>
+      <div id="rc-cp1" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
+      <div id="rc-cp2" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
       <details class="mini" id="cps-box"><summary><b>Saved comparisons</b></summary>
         <div class="row" style="flex-wrap:nowrap;gap:6px;margin-top:6px"><input type="text" id="cps-name" placeholder="Name (optional)" style="flex:1;min-width:0"><button type="button" id="cps-save">Save this one</button></div>
         <p class="small" id="cps-msg" style="margin:0"></p>
@@ -378,6 +378,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       </details>
     <p class="small" id="cp-msg" style="margin:4px 0">Vocal-only files work best (split-out vocals are fine).</p>
     <div id="cp-main" hidden style="display:flex;flex-direction:column;gap:8px">
+<details class="builder fold" id="cp-f-time" style="margin:0"><summary><b>Match, timing and key</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <div class="row" style="align-items:flex-end">
         <label class="fld" style="flex:1">Match within<select id="cp-tol"><option value="10">±10¢ (very strict)</option><option value="25">±25¢ (strict)</option><option value="50" selected>±50¢ (same note)</option><option value="100">±100¢ (within a half step)</option><option value="c">Custom…</option></select></label>
         <label class="fld" id="cp-tolc-w" hidden style="flex:0 1 90px">Cents<input type="number" id="cp-tolc" min="1" max="300" value="35"></label>
@@ -396,6 +397,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><label class="small" style="display:flex;align-items:center;gap:6px;flex:1;min-width:0">Type it (s) <input type="number" id="cp-offn" step="0.05" value="0" style="width:90px"></label><button type="button" class="ghost" id="cp-auto" style="flex:1;min-width:0">Auto-align (whole song)</button></div>
       <label class="small" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cp-dragc"> Drag on the map moves my cover (instead of scrolling)</label>
       <p class="small" style="margin:0;opacity:.8">Positive = your singing comes later in your recording than in the original; negative = sooner. The slider reaches as far as the longer file.</p>
+</div></details>
+<details class="builder fold" id="cp-f-stats" data-open="1" style="margin:0"><summary><b>Stats</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <div id="cp-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px"></div>
       <div class="row" style="align-items:center;gap:10px;font-size:13px">
         <span><i style="display:inline-block;width:18px;height:9px;background:var(--good);opacity:.4;vertical-align:middle;border-radius:4px"></i> Original</span>
@@ -403,6 +406,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <span><i style="display:inline-block;width:18px;height:4px;background:var(--warn);vertical-align:middle"></i> Me, off</span>
         <span><i id="cp-lg-note" style="display:inline-block;width:18px;height:4px;vertical-align:middle"></i> Me, original silent</span>
       </div>
+</div></details>
       <canvas id="cp-canvas" style="width:100%;height:340px;border-radius:12px;touch-action:pan-y" aria-label="Original and cover pitch lines"></canvas>
       <div class="row" style="flex-wrap:nowrap;gap:6px">
         <button type="button" class="ghost" id="cp-tw-in" style="flex:1;min-width:0">⇥⇤ Closer</button>
@@ -422,10 +426,12 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       </div>
       <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-prev" style="flex:1;min-width:0">◀ Bad spot</button><button type="button" class="ghost" id="cp-play" style="flex:1.2;min-width:0">Play both</button><button type="button" class="ghost" id="cp-next" style="flex:1;min-width:0">Bad spot ▶</button></div>
       <div id="cp-bad" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+<details class="builder fold" id="cp-f-vol" style="margin:0"><summary><b>Volumes</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <div class="tol-row"><span>Original volume</span><b id="cp-v1v">100%</b></div>
       <input type="range" id="cp-v1" min="0" max="150" step="5" value="100" aria-label="Original volume">
       <div class="tol-row"><span>My cover volume</span><b id="cp-v2v">100%</b></div>
       <input type="range" id="cp-v2" min="0" max="150" step="5" value="100" aria-label="Cover volume">
+</div></details>
       <details class="mini"><summary><b>Line colors and strength</b></summary>
         <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">
           <label class="small" style="display:flex;align-items:center;gap:6px"><input type="color" id="cpl-o"> Original</label>
@@ -461,25 +467,25 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <p id="yt-msg">The video plays here and your voice is drawn on the chart underneath. Wear headphones so the mic doesn't hear the song.</p>
     <div class="ytlist" id="yt-list" hidden></div>
     <label class="filebtn">Or chart an audio file<input type="file" id="song-file" accept="audio/*"></label>
-    <div id="rc-song" class="row" hidden style="flex-wrap:wrap;gap:4px;align-items:center"></div>
+    <div id="rc-song" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
     <p id="song-status">A voice-only recording works best. The app maps its notes onto the chart, plays it back, and you can sing along.</p>
-    <div id="pm-box" hidden style="display:flex;flex-direction:column;gap:6px;margin:6px 0">
+    <div class="row" id="song-player" hidden>
+      <button type="button" class="ghost" id="song-play" style="flex:0 1 96px">Play</button>
+      <label class="fld" style="flex:3 1 180px"><span id="song-time">0:00 / 0:00</span><input type="range" id="song-seek" min="0" max="1" step="0.1" value="0" aria-label="Position in the recording"></label>
+    </div>
+    <details class="builder fold" id="pm-box" hidden style="margin:0"><summary><b>Pitch map picture</b></summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
       <div class="row"><button type="button" class="ghost" id="pm-make">Make a pitch map picture</button>
       <label class="fld" style="flex:0 1 150px">Seconds per row<select id="pm-per"><option value="8">8</option><option value="12" selected>12</option><option value="20">20</option><option value="30">30</option></select></label></div>
       <div id="pm-out" hidden style="display:flex;flex-direction:column;gap:6px">
         <img id="pm-img" alt="Pitch map of the recording" style="width:100%;border-radius:10px">
         <div class="row"><a class="ghost" id="pm-dl" download="pitch-map.png" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;flex:1">Download picture</a><button type="button" class="ghost" id="pm-share" hidden>Share</button></div>
       </div>
-    </div>
-    <div class="row" id="song-player" hidden>
-      <button type="button" class="ghost" id="song-play" style="flex:0 1 96px">Play</button>
-      <label class="fld" style="flex:3 1 180px"><span id="song-time">0:00 / 0:00</span><input type="range" id="song-seek" min="0" max="1" step="0.1" value="0" aria-label="Position in the recording"></label>
-    </div>
-    <details class="builder" id="bt-box" hidden style="margin:0" open>
+    </div></details>
+    <details class="builder fold" id="bt-box" hidden style="margin:0">
       <summary><b>Backing tracks</b> <span class="small" id="bt-sum" style="opacity:.75">&nbsp;· add the matching instrumental</span></summary>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
         <label class="filebtn" id="bt-pick">Add backing files (one mix, or several stems)<input type="file" id="bt-file" accept="audio/*" multiple></label>
-        <div id="rc-bt" class="row" hidden style="flex-wrap:wrap;gap:4px;align-items:center"></div>
+        <div id="rc-bt" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
         <p class="small" id="bt-msg" style="margin:0">Load the instrumental that goes with this vocal file. They play together in sync, each with its own volume. The pitch line still follows the first (vocal) file.</p>
         <div id="bt-ctl" hidden style="display:flex;flex-direction:column;gap:8px">
           <div class="tol-row"><span>Vocals volume</span><b id="bt-vv">100%</b></div>
@@ -495,7 +501,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         </div>
       </div>
     </details>
-    <details class="builder" id="mx-box" hidden style="margin:0">
+    <details class="builder fold" id="mx-box" hidden style="margin:0">
       <summary><b>Mixer</b> <span class="small" id="mx-sum" style="opacity:.75"></span></summary>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
         <label class="fld">Presets<select id="mx-pre">
@@ -521,16 +527,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <p class="small" style="margin:0">The mixer changes only what you hear. The pitch line and note map still use the original recording.</p>
       </div>
     </details>
-    <div class="builder" id="lp-box" hidden style="display:flex;flex-direction:column;gap:6px">
-      <b>Loop and slow down</b>
+    <details class="builder fold" id="lp-box" hidden style="margin:0"><summary><b>Loop and slow down</b></summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
       <label class="fld">Speed (the pitch stays the same)<select id="lp-speed"><option value="1">100% (normal)</option><option value="0.9">90%</option><option value="0.8">80%</option><option value="0.75">75%</option><option value="0.7">70%</option><option value="0.6">60%</option><option value="0.5">50%</option></select></label>
       <div class="row"><button type="button" class="ghost" id="lp-a">Loop starts here (A)</button><button type="button" class="ghost" id="lp-b">Loop ends here (B)</button></div>
       <div class="row"><label class="check" style="flex:1"><input type="checkbox" id="lp-on"> Loop A to B</label><button type="button" class="ghost" id="lp-clear" style="flex:0 0 auto">Clear the loop</button></div>
       <button type="button" class="ghost" id="lp-bg">Play in the background (iPhone and iPad)</button>
       <p class="small" id="lp-msg">Play the recording, tap A at the start of the hard part and B at the end, then turn on the loop. Slow it down to learn it, and speed it back up as it gets easier.</p>
-    </div>
-    <div class="builder" id="nm-box" hidden style="display:flex;flex-direction:column;gap:8px">
-      <b>Note map</b>
+    </div></details>
+    <details class="builder fold" id="nm-box" hidden style="margin:0"><summary><b>Note map</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <p class="small" id="nm-msg"></p>
       <canvas id="nm-cv" style="width:100%;height:280px;border-radius:10px;touch-action:none;cursor:pointer"></canvas>
       <input type="range" id="nm-pos" min="0" max="1" step="0.1" value="0" aria-label="Scroll the note map">
@@ -575,9 +579,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <div id="nm-out" hidden><img id="nm-img" alt="Picture of the note map" style="width:100%;border-radius:8px;display:block"><div class="row"><a class="ghost" id="nm-dl" download="note-map.png" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Download the picture</a><button type="button" class="ghost" id="nm-share" hidden>Share the picture</button></div></div>
       <label class="check"><input type="checkbox" id="nm-use" checked> Use the note map as the guide when I sing along</label>
       <p class="small">Select: tap a note to hear it, drag empty space to scroll. Add notes: tap where a note should go. Erase area: drag across notes to delete them. Skip a part: drag across a part (like a sax solo) to remove it and keep it out when you rebuild. Your edits save on this device for this file.</p>
-    </div>
-    <div class="builder" id="cv-box" hidden style="display:flex;flex-direction:column;gap:8px">
-      <b>Notes and chords (for instrument tracks)</b>
+    </div></details>
+    <details class="builder fold" id="cv-box" hidden style="margin:0"><summary><b>Notes and chords (for instrument tracks)</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <p class="small">For piano, guitar, pads or anything with chords. Shows every note that is sounding, not just one melody line, and names the chord.</p>
       <label class="check"><input type="checkbox" id="cv-bass"> Bass mode: also show the lowest octave (C1 to B1)</label>
       <button type="button" class="big" id="cv-go" style="font-size:16px">Map the notes and chords</button>
@@ -607,9 +610,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <div id="cv-out" hidden><img id="cv-img" alt="Picture of the note and chord map" style="width:100%;border-radius:8px;display:block"><div class="row"><a class="ghost" id="cv-dl" download="notes-and-chords.png" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Download the picture</a><button type="button" class="ghost" id="cv-share" hidden>Share the picture</button></div></div>
         <p class="small">Tap the map to jump there and see the notes at that moment. Brighter means louder. The strip on top shows the chord names. Each note also rings faintly an octave and a fifth higher, so a faint note there is often an overtone, not a real note. Notes below C2 show only in Bass mode, and very low notes blur together and land a moment late. A solo instrument or a stem works best; reverb makes notes ring into the next chord.</p>
       </div>
-    </div>
-    <div class="builder" id="duet-box">
-      <b>Duet recorder</b>
+    </div></details>
+    <details class="builder fold" id="duet-box" style="margin:0"><summary><b>Duet recorder</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <p class="small" id="duet-msg">Record your first voice in any tab, tap Stop, then come back here and use that take as voice 1.</p>
       <button type="button" class="ghost" id="duet-use" disabled>Use my last take as voice 1</button>
       <label class="fld">Guide for your second voice<select id="duet-guide">
@@ -620,14 +622,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <option value="5">Segunda voz: a sixth above, in the key</option>
       </select></label>
       <p class="small" id="duet-key"></p>
-    </div>
+    </div></details>
     <div class="octrow" id="song-shift" hidden>
       <span>Transpose</span><span class="sp"></span>
       <button type="button" id="shift-down" aria-label="Transpose down a half step">−</button>
       <b id="shift-lbl">Original key</b>
       <button type="button" id="shift-up" aria-label="Transpose up a half step">+</button>
     </div>
-    <div id="song-guide" hidden>
+    <details class="builder fold" id="song-guide" hidden style="margin:0"><summary><b>Guide line, harmony, ghost and VR</b></summary><div style="margin-top:8px">
       <div class="row" style="align-items:center">
         <label class="fld" style="flex:1">Guide line<select id="sg-gw"><option value="10">Thin (±10¢)</option><option value="25">Narrow (±25¢)</option><option value="50" selected>Normal (one note)</option><option value="100">Wide (two notes)</option></select></label>
         <label class="fld" style="flex:1">Strength <b id="sg-gav">85%</b><input type="range" id="sg-ga" min="15" max="100" step="5" value="85" aria-label="Guide line strength"></label>
@@ -640,7 +642,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <label class="check"><input type="checkbox" id="ghost-on"> Ghost of my best run (dashed line)</label>
       <div class="row" style="align-items:center"><p class="small" id="ghost-msg" style="margin:0;flex:1"></p><button type="button" class="ghost" id="ghost-clear" style="padding:6px 10px">Forget best</button></div>
       <button type="button" class="ghost" id="vr-song" style="width:100%;margin-top:8px">🥽 Sing this in VR (studio or stage)</button>
-    </div>
+    </div></details>
   </section>
 
   <section class="panel" id="panel-ex" hidden>
@@ -6992,12 +6994,18 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   /* ---------- pitch chart near the top (switch, on by default): chart + Start button go right under the note readout ---------- */
   var CHART_HOME = { next: $("review") };
   function chartPlace() {
-    var tc = $("trace-card"), tg = $("toggle"), card = $("card");
+    var tc = $("trace-card"), tg = $("toggle"), card = $("kb-card");
     if (sw("charttop")) { if (card.nextElementSibling !== tc) { card.parentNode.insertBefore(tc, card.nextSibling); tc.parentNode.insertBefore(tg, tc.nextSibling); } }
     else if (tc.nextElementSibling !== tg || tg.nextElementSibling !== CHART_HOME.next) { CHART_HOME.next.parentNode.insertBefore(tc, CHART_HOME.next); CHART_HOME.next.parentNode.insertBefore(tg, CHART_HOME.next); }
   }
   $("sw-list").addEventListener("change", function () { setTimeout(chartPlace, 0); });
   chartPlace();
+  /* folding boxes (Song and Compare): closed until you open them; each remembers open/closed */
+  Array.prototype.forEach.call(document.querySelectorAll("details.fold"), function (d) {
+    prefs.fold = prefs.fold || {};
+    d.open = prefs.fold[d.id] != null ? !!prefs.fold[d.id] : d.getAttribute("data-open") === "1";
+    d.addEventListener("toggle", function () { prefs.fold[d.id] = d.open; savePrefs(); if (d.open) setTimeout(function () { try { if (d.id === "nm-box") nmDraw(); if (d.id === "cv-box") cvDraw(); } catch (e) {} }, 0); });
+  });
   function fileOut(blob, name, msgId, what) {
     name = fname(name); setTimeout(fnUI, 0);
     var done = function (txt) { if (msgId && $(msgId)) $(msgId).textContent = txt; };
@@ -11739,12 +11747,12 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         if (!all.length) return;
         var cap = document.createElement("span"); cap.className = "small"; cap.style.opacity = ".8"; cap.textContent = "Recent:"; box.appendChild(cap);
         all.forEach(function (r) {
-          var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "padding:5px 9px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+          var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
           b.textContent = r.name.replace(/\.[^.]+$/, "").slice(0, 28); b.title = r.name + " · " + mb(r.size) + " · " + new Date(r.at).toLocaleString();
           b.addEventListener("click", function () { recentFile(r.id).then(sl[1], function () { recentRender(); }); });
           box.appendChild(b);
         });
-        var cl = document.createElement("button"); cl.type = "button"; cl.className = "ghost"; cl.style.cssText = "padding:5px 9px;font-size:12px;opacity:.7"; cl.textContent = "Clear";
+        var cl = document.createElement("button"); cl.type = "button"; cl.className = "ghost"; cl.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px;opacity:.7"; cl.textContent = "Clear";
         cl.addEventListener("click", function () { Promise.all(all.map(function (r) { return fdbDel("recent", r.id); })).then(recentRender); });
         box.appendChild(cl);
       });
