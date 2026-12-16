@@ -11260,9 +11260,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
      Views: pitch wall (big chart), note highway (song notes fly toward you), compare wall (whole song on a long wall),
      tuner. Places: skin room, three studios, four stages with an audience. Controllers: trigger = click the menu,
      grip = grab the chart to scrub (both grips = zoom), left stick = walk, right stick = turn, A/X = play/pause, B/Y = menu. */
-  var VR = { on: false, xr: false, T: null, loading: null, tickFn: null, place: prefs.vrPlace || "studio1", view: prefs.vrView || "wall", page: "main", zoom: prefs.vrZoom || 8, wallSize: prefs.vrWall || "auto", energy: 0, sang: 0, okT: 0, lastSing: 0, claps: 0 };
+  var VR = { on: false, xr: false, T: null, loading: null, tickFn: null, place: prefs.vrPlace || "studio1", view: prefs.vrView || "wall", spin: prefs.vrSpin !== false, kbBase: prefs.vrKb || 60, page: "main", zoom: prefs.vrZoom || 8, wallSize: prefs.vrWall || "auto", energy: 0, sang: 0, okT: 0, lastSing: 0, claps: 0 };
   var VR_PLACES = [["skin", "Skin room"], ["studio1", "Studio: wood and foam"], ["studio2", "Studio: neon"], ["studio3", "Studio: home bedroom"], ["church", "Stage: church"], ["coffee", "Stage: coffee lounge"], ["park", "Stage: park bandstand"], ["hall", "Stage: concert hall"], ["void", "Just the chart"]];
-  var VR_VIEWS = [["wall", "Pitch wall"], ["hwy", "Note highway"], ["cmp", "Compare wall"], ["tuner", "Tuner"]];
+  var VR_VIEWS = [["wall", "Pitch wall"], ["ring", "Wraparound"], ["hwy", "Note highway"], ["ribbon", "Ribbon"], ["stairs", "Note stairs"], ["keys", "Keyboard"], ["cmp", "Compare wall"], ["tuner", "Tuner"]];
   function schedTick(f) { if (VR.on) VR.tickFn = f; else requestAnimationFrame(f); }
   function vrLoad() {
     if (VR.T) return Promise.resolve(VR.T);
@@ -11291,8 +11291,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
 
   /* ---------- 2D drawings used as textures ---------- */
-  function vrDrawWall(c, now) {
-    var g = c.getContext("2d"), w = c.width, h = c.height, L = 90, sNow = song.track ? songTime() : 0, W = VR.zoom;
+  function vrDrawWall(c, now, Wv) {
+    var g = c.getContext("2d"), w = c.width, h = c.height, L = 90, sNow = song.track ? songTime() : 0, W = Wv || VR.zoom;
     var center = VR.camM == null ? 60 : VR.camM, want = vrVoiced() ? curSm : (song.track ? trackAt(sNow) : null);
     if (want == null && song.track) { for (var la = 0; la < 3 && want == null; la += 0.25) want = trackAt(sNow + la); }
     if (want != null) center += (want - center) * 0.06; VR.camM = center;
@@ -11388,19 +11388,27 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var pl = VR_PLACES.filter(function (p) { return p[0] === VR.place; })[0];
     btn("pprev", 20, 60, 70, 70, "◀"); btn("pnext", 470, 60, 70, 70, "▶");
     g.fillStyle = rgba(TH.text, 0.08); g.fillRect(100, 60, 360, 70); g.fillStyle = TH.text; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 28px system-ui, sans-serif"; g.fillText(pl ? pl[1] : "", 280, 95);
-    btn("bow", 560, 60, 200, 70, "Bow 👏");
-    VR_VIEWS.forEach(function (v, i) { btn("view:" + v[0], 20 + i * 187, 145, 177, 70, v[1], VR.view === v[0]); });
+    btn("bow", 560, 60, 95, 70, "Bow 👏"); btn("wall", 665, 60, 95, 70, { big: "Big", tele: "Tele", auto: "Auto" }[VR.wallSize] || "Auto", false, "wall");
+    VR_VIEWS.forEach(function (v, i) { btn("view:" + v[0], 20 + (i % 4) * 187, 142 + Math.floor(i / 4) * 68, 177, 60, v[1], VR.view === v[0]); });
     var hasSong = !!song.track, cmpOk = !!(CP.ta && CP.tb);
-    if (VR.view === "cmp") btn("cplay", 20, 230, 240, 80, CP.playing ? "Stop" : "Play both", CP.playing, cmpOk ? null : "load both in Compare");
-    else btn("play", 20, 230, 240, 80, song.playing ? "Pause" : "Play song", song.playing, hasSong ? null : "load one in Song tab");
-    btn("restart", 270, 230, 160, 80, "From start");
-    btn("mutev", 440, 230, 320, 80, mxP().vol === 0 ? "Vocals muted" : "Mute vocals", mxP().vol === 0, "pitch map stays");
-    btn("zout", 20, 325, 120, 70, "Wider"); btn("zin", 150, 325, 120, 70, "Closer");
-    g.fillStyle = TH.muted; g.font = "500 22px system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(VR.zoom + " s", 280, 360);
-    btn("wall", 350, 325, 200, 70, VR.wallSize === "big" ? "Big wall" : VR.wallSize === "tele" ? "Teleprompter" : "Wall: auto", false, "tap to switch");
-    btn("mix", 560, 325, 200, 70, "Mixer ›");
-    btn("mic", 20, 410, 360, 80, running ? "Stop listening" : "Start listening", running);
-    btn("exit", 400, 410, 360, 80, "Exit VR");
+    var Y1 = 285, Y2 = 380, Y3 = 470;
+    if (VR.view === "cmp") btn("cplay", 20, Y1, 240, 80, CP.playing ? "Stop" : "Play both", CP.playing, cmpOk ? null : "load both in Compare");
+    else btn("play", 20, Y1, 240, 80, song.playing ? "Pause" : "Play song", song.playing, hasSong ? null : "load one in Song tab");
+    btn("restart", 270, Y1, 160, 80, "From start");
+    btn("mutev", 440, Y1, 320, 80, mxP().vol === 0 ? "Vocals muted" : "Mute vocals", mxP().vol === 0, "pitch map stays");
+    g.fillStyle = TH.muted; g.font = "500 22px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    if (VR.view === "keys") {
+      btn("koct-", 20, Y2, 100, 70, "Oct −"); btn("koct+", 130, Y2, 100, 70, "Oct +"); g.fillText(noteLabel(VR.kbBase), 265, Y2 + 35);
+      btn("kshift-", 300, Y2, 100, 70, "Shift −", false, "keys"); btn("kshift+", 410, Y2, 100, 70, "Shift +", false, "keys");
+    } else if (VR.view === "cmp") {
+      btn("spin", 20, Y2, 490, 70, VR.spin ? "Song scrolls around me" : "Song stays still (turn your head)", VR.spin, "tap to switch");
+    } else {
+      btn("zout", 20, Y2, 100, 70, "Wider"); btn("zin", 130, Y2, 100, 70, "Closer"); g.fillText(VR.zoom + " s", 265, Y2 + 35);
+      btn("skey-", 300, Y2, 100, 70, "Key −", false, "song " + ((song.shift || 0) > 0 ? "+" : "") + (song.shift || 0)); btn("skey+", 410, Y2, 100, 70, "Key +", false, "transpose");
+    }
+    btn("mix", 540, Y2, 220, 70, "Mixer ›");
+    btn("mic", 20, Y3, 360, 80, running ? "Stop listening" : "Start listening", running);
+    btn("exit", 400, Y3, 360, 80, "Exit VR");
   }
 
   /* ---------- scene building ---------- */
@@ -11647,6 +11655,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     VR.hitRing = new T.Mesh(new T.PlaneGeometry(1.7, 1.6), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, depthWrite: false, side: T.DoubleSide })); H.add(VR.hitRing);
     VR.hwyLabel = { c: vrCanvas(128, 1024) }; VR.hwyLabel.tx = new T.CanvasTexture(VR.hwyLabel.c); VR.hwyLabel.tx.colorSpace = T.SRGBColorSpace;
     VR.hwyLabel.m = new T.Mesh(new T.PlaneGeometry(0.16, 1.28), new T.MeshBasicMaterial({ map: VR.hwyLabel.tx, transparent: true })); H.add(VR.hwyLabel.m);
+    VR.trail = new T.InstancedMesh(new T.SphereGeometry(0.02, 8, 6), new T.MeshBasicMaterial(), 200); VR.trail.count = 0; H.add(VR.trail);
     VR.spark = []; for (var i = 0; i < 24; i++) { var s = new T.Mesh(new T.SphereGeometry(0.018, 6, 4), new T.MeshBasicMaterial({ color: GOOD, transparent: true })); s.visible = false; H.add(s); VR.spark.push({ m: s, v: new T.Vector3(), life: 0 }); }
   }
   function vrHighwayLayout(lo, hi) {
@@ -11663,6 +11672,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     for (m = lo; m <= hi; m++) { var pc2 = ((m % 12) + 12) % 12, yy = 1024 - (((m - lo) / (hi - lo)) * 1.25 + 0.015) / 1.28 * 1024; g.font = (pc2 === 0 ? "800 " : "600 ") + "40px system-ui, sans-serif"; g.fillStyle = pc2 === 0 ? TH.text : TH.muted; g.fillText(noteLabel(m), 120, yy); }
     VR.hwyLabel.tx.needsUpdate = true; VR.hwyLabel.m.position.set(-0.92, y0 + 0.625, -1.0);
     VR.hwyY = function (mm) { return y0 + (mm - lo) * sp; };
+    vrHighwayPose();
+  }
+  /* highway = notes come at you; stairs = the same lane system turned sideways (time runs right to left, like steps) */
+  function vrHighwayPose() {
+    if (!VR.hwy) return;
+    var st = VR.view === "stairs", H = VR.hwy;
+    VR.hitRing.material.opacity = st ? 0.03 : 0.06;
+    if (st) { H.rotation.y = -Math.PI / 2; H.position.set(-1.8, 0, -2.6); VR.hwyLabel.m.position.x = 0.05; VR.hwyLabel.m.position.z = -0.75; VR.hwyLabel.m.rotation.y = Math.PI / 2; VR.hitRing.rotation.y = Math.PI / 2; }
+    else { H.rotation.y = 0; H.position.set(0, 0, 0); VR.hwyLabel.m.position.x = -0.92; VR.hwyLabel.m.position.z = -1.0; VR.hwyLabel.m.rotation.y = 0; VR.hitRing.rotation.y = 0; }
   }
   function vrHighwayStep(dt) {
     var T = VR.T, rng = vrSongRange(), lo, hi;
@@ -11671,21 +11689,113 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (lo !== VR.hwyLo || hi !== VR.hwyHi) vrHighwayLayout(lo, hi);
     var speed = 16 / VR.zoom, zHit = -1.0, sNow = song.track ? songTime() : 0, ns = vrSongNotes(), o = VR.o3 || (VR.o3 = new T.Object3D()), n = 0, col = new T.Color(), sh = song.shift || 0;
     var vY = vrVoiced() ? VR.hwyY(curSm) : null, hitNow = false;
-    for (var i = 0; i < ns.length && n < 400; i++) {
+    var tolC = Math.max(25, guideCents()), thick = Math.max(VR.view === "stairs" ? 0.06 : 0.025, 1.25 / (hi - lo) * (guideCents() / 50) * 0.8);
+    if (VR.view === "ribbon") {
+      /* the song's melody as one continuous glowing ribbon flowing toward you */
+      var tEnd = sNow + 9 * VR.zoom / 8, stp = Math.max(0.03, (tEnd - sNow + 1.5) / 380), pv = null, pt = 0, p1 = new T.Vector3(), p2 = new T.Vector3();
+      for (var tt = sNow - 0.4; tt <= tEnd && n < 400; tt += stp) {
+        var v = trackAt(tt);
+        if (v != null && pv != null && Math.abs(v - pv) < 1.5) {
+          p1.set(0, VR.hwyY(pv), zHit - (pt - sNow) * speed); p2.set(0, VR.hwyY(v), zHit - (tt - sNow) * speed);
+          var liveR = pt <= sNow && tt >= sNow, hitR = liveR && vY != null && Math.abs(curSm - v) * 100 <= tolC; if (hitR) hitNow = true;
+          o.rotation.set(0, 0, 0); o.position.copy(p1).add(p2).multiplyScalar(0.5); o.lookAt(p2); o.scale.set(0.28, Math.max(0.03, thick * 0.8), p1.distanceTo(p2) + 0.002); o.updateMatrix();
+          VR.hwyNotes.setMatrixAt(n, o.matrix); col.set(hitR ? GOOD : tt < sNow ? TH.muted : mix(GOOD, TH.bg, 0.3)); VR.hwyNotes.setColorAt(n, col); n++;
+        }
+        pv = v; pt = tt;
+      }
+    } else for (var i = 0; i < ns.length && n < 400; i++) {
       var nt = ns[i]; if (nt.t1 < sNow - 1.5) continue; if (nt.t0 > sNow + 9 * VR.zoom / 8) break;
       var m = nt.m + sh, z0 = zHit - (nt.t0 - sNow) * speed, z1 = zHit - (nt.t1 - sNow) * speed, y = VR.hwyY(m);
       if (m < lo - 1 || m > hi + 1) continue;
-      var live = nt.t0 <= sNow && nt.t1 >= sNow, hit = live && vY != null && Math.abs(curSm - m) * 100 <= Math.max(25, guideCents());
+      var live = nt.t0 <= sNow && nt.t1 >= sNow, hit = live && vY != null && Math.abs(curSm - m) * 100 <= tolC;
       if (hit) hitNow = true;
-      o.position.set(0, y, (z0 + z1) / 2); o.scale.set(live ? 1.25 : 1.1, Math.max(0.025, 1.25 / (hi - lo) * (guideCents() / 50) * 0.8), Math.max(0.03, z0 - z1)); o.updateMatrix();
+      o.rotation.set(0, 0, 0);
+      if (VR.view === "stairs") { var yb = 0.55; o.position.set(0, (y + yb) / 2 + thick / 4, (z0 + z1) / 2); o.scale.set(0.4, y - yb + thick / 2, Math.max(0.03, z0 - z1 - 0.02)); }
+      else { o.position.set(0, y, (z0 + z1) / 2); o.scale.set(live ? 1.25 : 1.1, thick, Math.max(0.03, z0 - z1)); }
+      o.updateMatrix();
       VR.hwyNotes.setMatrixAt(n, o.matrix);
-      col.set(hit ? GOOD : z0 > zHit + 0.02 ? TH.muted : mix(GOOD, TH.bg, 0.35)); VR.hwyNotes.setColorAt(n, col); n++;
+      col.set(hit ? GOOD : z0 > zHit + 0.02 ? TH.muted : VR.view === "stairs" ? mix(GOOD, TH.bg, 0.35 + ((m % 2 + 2) % 2) * 0.12) : mix(GOOD, TH.bg, 0.35)); VR.hwyNotes.setColorAt(n, col); n++;
     }
     VR.hwyNotes.count = n; VR.hwyNotes.instanceMatrix.needsUpdate = true; if (VR.hwyNotes.instanceColor) VR.hwyNotes.instanceColor.needsUpdate = true;
+    /* your own line: what you just sang flows past you behind the hit frame */
+    var nowMs = performance.now(), tn = 0;
+    o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
+    for (var hi2 = history.length - 1; hi2 >= 0 && tn < 200; hi2--) {
+      var hp = history[hi2], age = (nowMs - hp.t) / 1000; if (age > (VR.view === "stairs" ? Math.min(3, 1.8 / speed) : Math.min(3, 0.6 / speed))) break; if (hp.midi == null) continue;
+      o.position.set(0, VR.hwyY(hp.midi), zHit + age * speed); o.updateMatrix(); VR.trail.setMatrixAt(tn, o.matrix); col.set(hp.good ? GOOD : WARN); VR.trail.setColorAt(tn, col); tn++;
+    }
+    VR.trail.count = tn; VR.trail.instanceMatrix.needsUpdate = true; if (VR.trail.instanceColor) VR.trail.instanceColor.needsUpdate = true;
     VR.orb.visible = VR.orbGlow.visible = vY != null;
     if (vY != null) { var oc = curGood || hitNow ? GOOD : WARN; VR.orb.material.color.set(oc); VR.orbGlow.material.color.set(oc); VR.orb.position.set(0, vY, zHit); VR.orbGlow.position.copy(VR.orb.position); VR.orbGlow.scale.setScalar(hitNow ? 1.4 + Math.sin(performance.now() / 80) * 0.15 : 1); }
     if (hitNow && Math.random() < 0.5) { var sp = VR.spark.filter(function (s) { return s.life <= 0; })[0]; if (sp) { sp.m.position.set(0, vY, zHit); sp.v.set((Math.random() - 0.5) * 1.2, Math.random() * 1.2, (Math.random() - 0.2) * 0.8); sp.life = 0.6; sp.m.visible = true; sp.m.material.color.set(GOOD); } }
     VR.spark.forEach(function (s) { if (s.life <= 0) return; s.life -= dt; s.m.position.addScaledVector(s.v, dt); s.v.y -= dt * 2; s.m.material.opacity = Math.max(0, s.life / 0.6); if (s.life <= 0) s.m.visible = false; });
+  }
+
+  /* ---------- wraparound: the pitch chart curved around you; the song scrolls past, now is straight ahead ---------- */
+  function vrRingBuild() {
+    var T = VR.T; VR.ringC = vrCanvas(2048, 560); VR.ringT = new T.CanvasTexture(VR.ringC); VR.ringT.colorSpace = T.SRGBColorSpace;
+    VR.ringT.wrapS = T.RepeatWrapping; VR.ringT.repeat.x = -1; VR.ringT.offset.x = 1;
+    var L = 210 * Math.PI / 180;
+    VR.ringM = new T.Mesh(new T.CylinderGeometry(2.3, 2.3, 1.35, 120, 1, true, Math.PI - L / 2, L), new T.MeshBasicMaterial({ map: VR.ringT, side: T.BackSide }));
+    VR.ringM.position.set(0, 1.55, 0); VR.rig.add(VR.ringM);
+  }
+
+  /* ---------- keyboard: one octave you can play (poke the keys or click them), lights the song's note and yours ---------- */
+  function vrKeysBuild() {
+    var T = VR.T;
+    if (VR.kb) { VR.rig.remove(VR.kb); VR.kb.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+    var K = new T.Group(); VR.kb = K; VR.kbKeys = []; VR.rig.add(K);
+    var W = 0.085, wc = 0, xs = [], base = VR.kbBase, m, i;
+    for (i = 0; i <= 12; i++) { m = base + i; var pc = ((m % 12) + 12) % 12, blk = [1, 3, 6, 8, 10].indexOf(pc) >= 0; xs.push({ m: m, blk: blk, x: blk ? wc * W - W / 2 : wc * W + W / 2 }); if (!blk) wc++; }
+    var cx = wc * W / 2;
+    xs.forEach(function (k) {
+      var g = k.blk ? new T.BoxGeometry(W * 0.6, 0.045, 0.2) : new T.BoxGeometry(W - 0.004, 0.035, 0.32);
+      var mesh = new T.Mesh(g, new T.MeshLambertMaterial({ color: k.blk ? 0x161616 : 0xf4f4f4 }));
+      mesh.position.set(k.x - cx, k.blk ? 0.03 : 0, k.blk ? -0.06 : 0);
+      mesh.userData = { m: k.m, blk: k.blk, y0: mesh.position.y, press: 0, hw: (k.blk ? W * 0.6 : W) / 2, hd: k.blk ? 0.1 : 0.16, top: (k.blk ? 0.03 : 0) + (k.blk ? 0.0225 : 0.0175) };
+      K.add(mesh); VR.kbKeys.push(mesh);
+      if (!k.blk) { var lb = vrSign(K, noteLabel(k.m), 0.07, 0.035, "rgba(0,0,0,0)", "#333333", k.x - cx, 0.019, 0.12, 0); lb.rotation.x = -Math.PI / 2; }
+    });
+    vrBox(K, wc * W + 0.06, 0.05, 0.4, "#2a2a2a", 0, -0.045, -0.01);
+    K.position.set(0, 0.98, -0.42); K.rotation.x = 0.12;
+    VR.kbC = vrCanvas(1024, 300); VR.kbT = new T.CanvasTexture(VR.kbC); VR.kbT.colorSpace = T.SRGBColorSpace;
+    VR.kbPanel = new T.Mesh(new T.PlaneGeometry(1.0, 0.29), new T.MeshBasicMaterial({ map: VR.kbT, transparent: true })); VR.kbPanel.position.set(0, 0.42, -0.25); VR.kbPanel.rotation.x = -0.12; K.add(VR.kbPanel);
+  }
+  function vrKeyHit(m) {
+    if (!ac) return; synth(ac, output(), curInst(), m, ac.currentTime, 0.7);
+    VR.kbKeys.forEach(function (k) { if (k.userData.m === m) k.userData.press = 0.18; });
+  }
+  function vrKeysStep(dt) {
+    var T = VR.T, sNow = song.track ? songTime() : 0, tgt = song.track ? trackAt(sNow) : null, vo = vrVoiced() ? curSm : null;
+    var tr = tgt != null ? Math.round(tgt) : null, vr2 = vo != null ? Math.round(vo) : null, lo = VR.kbBase, hi = lo + 12;
+    function pcOf(x) { return ((x % 12) + 12) % 12; }
+    VR.kbKeys.forEach(function (k) {
+      var u = k.userData, c = u.blk ? "#161616" : "#f4f4f4";
+      var isT = tr != null && (tr === u.m || (tr < lo || tr > hi) && pcOf(tr) === pcOf(u.m) && !(u.m === hi && pcOf(lo) === pcOf(hi)));
+      var isV = vr2 != null && (vr2 === u.m || (vr2 < lo || vr2 > hi) && pcOf(vr2) === pcOf(u.m) && !(u.m === hi && pcOf(lo) === pcOf(hi)));
+      if (isT) c = mix(GOOD, u.blk ? "#000000" : "#ffffff", 0.55);
+      if (isV) c = isT || curGood ? GOOD : WARN;
+      if (u.press > 0) { c = TH.note; u.press -= dt; }
+      k.material.color.set(c); k.position.y = u.y0 - (u.press > 0 ? 0.012 : 0);
+    });
+    /* poke with the controller tips */
+    if (VR.xr) VR.ctrls.forEach(function (c) {
+      var tip = c.localToWorld(new T.Vector3(0, 0, -0.06)), lp = VR.kb.worldToLocal(tip), inK = null;
+      VR.kbKeys.forEach(function (k) { var u = k.userData; if (Math.abs(lp.x - k.position.x) < u.hw && Math.abs(lp.z - k.position.z) < u.hd && lp.y < u.top + 0.005 && lp.y > u.top - 0.06) { if (!inK || u.blk) inK = k; } });
+      var mm = inK ? inK.userData.m : null; if (mm != null && c.userData.inKey !== mm) vrKeyHit(mm); c.userData.inKey = mm;
+    });
+    if (VR.frameN % 3) return;
+    var g = VR.kbC.getContext("2d"), w = VR.kbC.width, h = VR.kbC.height;
+    g.clearRect(0, 0, w, h); g.fillStyle = rgba(TH.bg, 0.9); g.fillRect(0, 0, w, h);
+    g.textBaseline = "middle"; g.textAlign = "center";
+    function oct(x) { return x < lo ? " ↓ lower" : x > hi ? " ↑ higher" : ""; }
+    g.font = "600 34px system-ui, sans-serif"; g.fillStyle = TH.muted; g.fillText("Song", w * 0.25, 50); g.fillText("You", w * 0.75, 50);
+    g.font = "800 96px system-ui, sans-serif";
+    g.fillStyle = tr != null ? mix(GOOD, TH.text, 0.4) : TH.muted; g.fillText(tr != null ? noteLabel(tr) : "–", w * 0.25, 150);
+    g.fillStyle = vr2 != null ? (curGood ? GOOD : WARN) : TH.muted; g.fillText(vr2 != null ? noteLabel(vo) : "–", w * 0.75, 150);
+    g.font = "500 30px system-ui, sans-serif"; g.fillStyle = TH.muted;
+    g.fillText(tr != null ? (oct(tr) ? "than these keys" + oct(tr) : "lit on the keys") : song.track ? "rest" : "load a song to see it here", w * 0.25, 240);
+    g.fillText(vr2 != null ? (vo - vr2 >= 0 ? "+" : "") + Math.round((vo - vr2) * 100) + "¢" + oct(vr2) : running ? "sing or play" : "mic is off", w * 0.75, 240);
   }
 
   /* ---------- compare wall: the whole song on a long wall, playhead walks along it ---------- */
@@ -11722,7 +11832,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (!VR.cmpWall || (VR.frameN % 30 === 0 && VR.cmpFor !== vrCmpSig())) vrCompareBuild();
     if (!VR.cmpHead) return;
     var t = cpNow(); if (t == null) t = (CP.pos || 0) / 100 * VR.cmpDur;
-    VR.cmpAt(Math.PI + VR.cmpL / 2 - clamp(t / VR.cmpDur, 0, 1) * VR.cmpL, VR.cmpR - 0.03, 1.55, VR.cmpHead);
+    var f = clamp(t / VR.cmpDur, 0, 1);
+    VR.cmpAt(Math.PI + VR.cmpL / 2 - f * VR.cmpL, VR.cmpR - 0.03, 1.55, VR.cmpHead);
+    /* scroll mode: turn the whole song so the playhead stays in front of you */
+    if (VR.spin) { var want = f * VR.cmpL - VR.cmpL / 2, cur = VR.cmpWall.rotation.y; VR.cmpWall.rotation.y = Math.abs(want - cur) > 0.5 ? want : cur + (want - cur) * 0.25; }
   }
 
   /* ---------- crowd energy + applause ---------- */
@@ -11755,6 +11868,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     else if (id === "zin" || id === "zout") { var Z = [2, 4, 8, 15, 30]; i = Z.indexOf(VR.zoom); if (i < 0) i = 2; i = clamp(i + (id === "zout" ? 1 : -1), 0, Z.length - 1); VR.zoom = Z[i]; prefs.vrZoom = VR.zoom; savePrefs(); }
     else if (id === "wall") { VR.wallSize = { auto: "big", big: "tele", tele: "auto" }[VR.wallSize] || "auto"; prefs.vrWall = VR.wallSize; savePrefs(); vrPlaceWall(); }
     else if (id === "mix") VR.page = "mix";
+    else if (id === "spin") { VR.spin = !VR.spin; prefs.vrSpin = VR.spin; savePrefs(); if (!VR.spin && VR.cmpWall) VR.cmpWall.rotation.y = 0; }
+    else if (id === "skey-" || id === "skey+") { if (song.buf) songShift((song.shift || 0) + (id === "skey+" ? 1 : -1)); }
+    else if (id === "koct-" || id === "koct+" || id === "kshift-" || id === "kshift+") { VR.kbBase = clamp(VR.kbBase + ({ "koct-": -12, "koct+": 12, "kshift-": -1, "kshift+": 1 })[id], 24, 96); prefs.vrKb = VR.kbBase; savePrefs(); vrKeysBuild(); }
     else if (id === "back") VR.page = "main";
     else if (id === "bow") vrApplause(VR.stage ? 0.8 : 0.5);
     else if (id === "mic") { if (running) stopAll(); else startMic(); }
@@ -11767,14 +11883,18 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     VR.menuDirty = true;
   }
   function vrShowView() {
-    VR.wall.visible = VR.view === "wall"; VR.tuner.visible = VR.view === "tuner"; if (VR.hwy) VR.hwy.visible = VR.view === "hwy"; if (VR.cmpWall) VR.cmpWall.visible = VR.view === "cmp";
-    if (VR.view === "hwy" && !VR.hwy) vrHighwayBuild();
+    var hw = VR.view === "hwy" || VR.view === "ribbon" || VR.view === "stairs";
+    VR.wall.visible = VR.view === "wall"; VR.tuner.visible = VR.view === "tuner"; if (VR.hwy) VR.hwy.visible = hw; if (VR.cmpWall) VR.cmpWall.visible = VR.view === "cmp";
+    if (hw && !VR.hwy) vrHighwayBuild();
+    if (hw) vrHighwayPose();
+    if (VR.view === "ring" && !VR.ringM) vrRingBuild(); if (VR.ringM) VR.ringM.visible = VR.view === "ring";
+    if (VR.view === "keys" && !VR.kb) vrKeysBuild(); if (VR.kb) VR.kb.visible = VR.view === "keys";
     if (VR.view === "cmp") vrCompareBuild();
     if (VR.cmpWall) VR.cmpWall.visible = VR.view === "cmp";
     VR.menuDirty = true;
   }
   function vrMenuHit(uv, click, frac) {
-    var x = uv.x * 768, y = (1 - uv.y) * 512, hit = null;
+    var x = uv.x * 768, y = (1 - uv.y) * 570, hit = null;
     VR_BTNS.forEach(function (b) { if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) hit = b; });
     var id = hit ? hit.id : null;
     if (id !== VR.hover) { VR.hover = id; VR.menuDirty = true; }
@@ -11800,8 +11920,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       var frame = new T.Mesh(new T.BoxGeometry(3.3, 1.9, 0.04), new T.MeshLambertMaterial({ color: 0x111111 })); frame.position.z = -0.03; VR.wall.add(frame);
       VR.tunC = vrCanvas(1024, 512); VR.tunT = new T.CanvasTexture(VR.tunC); VR.tunT.colorSpace = T.SRGBColorSpace;
       VR.tuner = new T.Mesh(new T.PlaneGeometry(1.6, 0.8), new T.MeshBasicMaterial({ map: VR.tunT })); VR.rig.add(VR.tuner);
-      VR.menuC = vrCanvas(768, 512); VR.menuT = new T.CanvasTexture(VR.menuC); VR.menuT.colorSpace = T.SRGBColorSpace;
-      VR.menu = new T.Mesh(new T.PlaneGeometry(0.9, 0.6), new T.MeshBasicMaterial({ map: VR.menuT, transparent: true })); VR.rig.add(VR.menu);
+      VR.menuC = vrCanvas(768, 570); VR.menuT = new T.CanvasTexture(VR.menuC); VR.menuT.colorSpace = T.SRGBColorSpace;
+      VR.menu = new T.Mesh(new T.PlaneGeometry(0.9, 0.668), new T.MeshBasicMaterial({ map: VR.menuT, transparent: true })); VR.rig.add(VR.menu);
       VR.ray = new T.Raycaster();
       VR.ctrls = [0, 1].map(function (i) {
         var c = r.xr.getController(i), line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(0, 0, -1)]), new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }));
@@ -11834,6 +11954,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var hits = VR.ray.intersectObject(VR.menu, false);
     c.userData.line.scale.z = hits.length ? hits[0].distance : 3;
     if (hits.length) { vrMenuHit(hits[0].uv, click); return true; }
+    if (click && VR.view === "keys" && VR.kbKeys) { var kh = VR.ray.intersectObjects(VR.kbKeys, false); if (kh.length) { vrKeyHit(kh[0].object.userData.m); return true; } }
     return false;
   }
   function vrPads(dt) {
@@ -11878,14 +11999,16 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       VR.cam.position.set(0, 1.6, 0); VR.cam.rotation.set(VR.pitch, VR.yaw, 0, "YXZ");
       var k = VR.keys, sp = 2 * dt, mv = new T.Vector3((k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), 0, (k.s || k.arrowdown ? 1 : 0) - (k.w || k.arrowup ? 1 : 0));
       if (mv.lengthSq()) { mv.normalize().multiplyScalar(sp).applyAxisAngle(new T.Vector3(0, 1, 0), VR.yaw); VR.rig.position.add(mv); }
-      if (VR.mouse) { VR.ray.setFromCamera(VR.mouse, VR.cam); var h = VR.ray.intersectObject(VR.menu, false); if (h.length) vrMenuHit(h[0].uv, VR.mouseClick); else if (VR.hover) { VR.hover = null; VR.menuDirty = true; } }
+      if (VR.mouse) { VR.ray.setFromCamera(VR.mouse, VR.cam); var h = VR.ray.intersectObject(VR.menu, false); if (h.length) vrMenuHit(h[0].uv, VR.mouseClick); else { if (VR.hover) { VR.hover = null; VR.menuDirty = true; } if (VR.mouseClick && VR.view === "keys" && VR.kbKeys) { var kh2 = VR.ray.intersectObjects(VR.kbKeys, false); if (kh2.length) vrKeyHit(kh2[0].object.userData.m); } } }
       VR.mouseClick = false;
     } else { vrPads(dt); VR.ctrls.forEach(function (c) { vrPoint(c, false); }); vrGrab(); }
     vrEnergy(dt); vrCrowdPose(now / 1000); vrStepParticles(dt);
     (VR.beams || []).forEach(function (b, i) { var a = now / 1000 * 0.6 + b.ph; b.m.rotation.z = Math.sin(a) * 0.35; b.m.rotation.x = Math.cos(a * 0.8) * 0.25; b.m.material.opacity = 0.06 + VR.energy * 0.14; });
     if (VR.view === "wall" && VR.frameN % (VR.xr ? 2 : 1) === 0) { vrDrawWall(VR.wallC, now); VR.wallT.needsUpdate = true; }
     if (VR.view === "tuner" && VR.frameN % 2 === 0) { vrDrawTuner(VR.tunC); VR.tunT.needsUpdate = true; }
-    if (VR.view === "hwy" && VR.hwy) vrHighwayStep(dt);
+    if ((VR.view === "hwy" || VR.view === "ribbon" || VR.view === "stairs") && VR.hwy) vrHighwayStep(dt);
+    if (VR.view === "ring" && VR.ringM && VR.frameN % (VR.xr ? 2 : 1) === 0) { vrDrawWall(VR.ringC, now, VR.zoom * 2.5); VR.ringT.needsUpdate = true; }
+    if (VR.view === "keys" && VR.kb) vrKeysStep(dt);
     if (VR.view === "cmp") vrCompareStep();
     if (VR.menuDirty || VR.frameN % 15 === 0) { vrDrawMenu(VR.menuC); VR.menuT.needsUpdate = true; VR.menuDirty = false; }
     VR.renderer.render(VR.scene, VR.cam);
