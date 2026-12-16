@@ -489,8 +489,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <label class="fld">BPM<input type="number" id="sp-bpm" min="40" max="240" step="0.5" placeholder="auto"></label>
       <label class="fld">Hear the melody<select id="sp-hear"><option value="orig">As recorded</option><option value="both">Recording + instrument</option><option value="notes">Instrument only</option></select></label>
       <label class="fld">Instrument<select id="sp-inst"></select></label>
-      <label class="check" style="margin:0;align-self:end"><input type="checkbox" id="sp-dyn" checked> Louder and softer with the singer</label>
       <label class="fld">Instrument follows<select id="sp-follow"><option value="voice">The singer (slides, vibrato)</option><option value="syll">The singer, word by word (each syllable)</option><option value="notes">The notes (clean, like MIDI)</option></select></label>
+      <label class="check" style="margin:0;align-self:end"><input type="checkbox" id="sp-dyn" checked> Louder and softer with the singer</label>
+      <label class="fld">Vocals <b id="sp-vv">100%</b><input type="range" id="sp-vvol" min="0" max="150" step="5" value="100" aria-label="Vocals volume"></label>
+      <label class="fld">Instrument <b id="sp-iv">90%</b><input type="range" id="sp-ivol" min="0" max="150" step="5" value="90" aria-label="Instrument volume"></label>
       <button type="button" class="ghost" id="sp-midi" style="align-self:end">Save melody as MIDI</button>
     </div>
     <p class="small" id="sp-msg" hidden style="margin:0"></p>
@@ -3776,6 +3778,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (n) $("bt-sum").textContent = " · " + (n === 1 ? BKT.tracks[0].name : n + " tracks") + " · vocals " + (vv ? vv + "%" : "muted") + " · backing " + bv + "%";
   }
   function bkSet(vv, bv) {
+    setTimeout(function () { try { spMixUI(); } catch (e) {} }, 0);
     if (vv != null) { mxP().vol = vv; mxUI(); mxApply(); }
     if (bv != null) { prefs.bkVol = bv; if (BKT.gain) BKT.gain.gain.setTargetAtTime(bv / 100, ac.currentTime, 0.03); }
     savePrefs(); bkUI();
@@ -4333,13 +4336,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function nmStartNotes() {
     nmStopNotes();
     if (NM.play !== "orig" && prefs.spFollow !== "notes" && song.track) {
-      var gf = ac.createGain(); gf.gain.value = 0.9; gf.connect(master()); NM.gain = gf;
+      var gf = ac.createGain(); gf.gain.value = spIV(); gf.connect(master()); NM.gain = gf;
       var instF = $("nm-snd").value; loadSamples(instF).then(null, function () {});
       followStart(gf, instF, song.startAt || ac.currentTime + 0.03, song.offset, song.speed || 1);
       return;
     }
     if (NM.play === "orig" || !NM.notes.length) return;
-    var gnode = ac.createGain(); gnode.gain.value = 0.9; gnode.connect(master()); NM.gain = gnode;
+    var gnode = ac.createGain(); gnode.gain.value = spIV(); gnode.connect(master()); NM.gain = gnode;
     var inst = $("nm-snd").value, base = ac.currentTime + 0.05, off = song.offset, rate = song.speed || 1;
     NM.next = 0; while (NM.next < NM.notes.length && NM.notes[NM.next].t1 <= off) NM.next++;
     loadSamples(inst).then(null, function () {});
@@ -4779,6 +4782,12 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("sp-inst").addEventListener("change", function () { prefs.spInst = this.value; savePrefs(); $("nm-snd").value = this.value; if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
   $("sp-follow").value = prefs.spFollow || "voice";
   $("sp-dyn").checked = prefs.spDyn !== false;
+  /* separate mix: vocals (the uploaded recording) and the instrument playing the melody */
+  function spIV() { return (prefs.spIV == null ? 90 : prefs.spIV) / 100; }
+  function spMixUI() { var vv = mxP().vol, iv = Math.round(spIV() * 100); $("sp-vvol").value = vv; $("sp-vv").textContent = vv ? vv + "%" : "muted"; $("sp-ivol").value = iv; $("sp-iv").textContent = iv ? iv + "%" : "muted"; }
+  $("sp-vvol").addEventListener("input", function () { bkSet(+this.value, null); spMixUI(); });
+  $("sp-ivol").addEventListener("input", function () { prefs.spIV = +this.value; savePrefs(); if (NM.gain) NM.gain.gain.setTargetAtTime(spIV(), ac.currentTime, 0.03); spMixUI(); });
+  setTimeout(spMixUI, 0);
   $("sp-dyn").addEventListener("change", function () { prefs.spDyn = this.checked; savePrefs(); if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
   $("sp-follow").addEventListener("change", function () { prefs.spFollow = this.value; savePrefs(); if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } spMsg(this.value === "voice" ? "The instrument now follows the singer: every slide, scoop and vibrato." : this.value === "syll" ? "The instrument re-attacks on each syllable and word, and still bends with the voice in between." : "The instrument plays clean notes from the note map (like the MIDI file)."); });
   $("sp-midi").addEventListener("click", function () {
