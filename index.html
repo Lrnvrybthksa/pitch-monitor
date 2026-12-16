@@ -288,6 +288,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   <section class="card kb-card" id="kb-card">
     <div class="kb-scroll" id="kb-scroll"><div class="kb" id="kb"></div></div>
     <p class="small" id="kb-hint">Tap a key to hear it. The key you sing lights up.</p>
+    <div class="row" style="align-items:center"><label class="check" style="flex:1"><input type="checkbox" id="heat-on"> Heat map: how well I hit each note (red → green)</label><button type="button" class="ghost" id="heat-reset" style="padding:6px 10px">Reset</button></div>
   </section>
 
   <section class="panel" id="panel-target" hidden>
@@ -366,6 +367,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <label class="filebtn" style="flex:1">1. Original vocals<input type="file" id="cp-f1" accept="audio/*"></label>
       <label class="filebtn" style="flex:1">2. My cover<input type="file" id="cp-f2" accept="audio/*"></label>
     </div>
+      <p class="small" style="margin:4px 0 0;opacity:.8">Recent files: tap to load as the original (first row) or your cover (second row). The app keeps a copy of your last 10 files on this device.</p>
+      <div id="rc-cp1" class="row" hidden style="flex-wrap:wrap;gap:4px;align-items:center"></div>
+      <div id="rc-cp2" class="row" hidden style="flex-wrap:wrap;gap:4px;align-items:center"></div>
+      <details class="mini" id="cps-box"><summary><b>Saved comparisons</b></summary>
+        <div class="row" style="flex-wrap:nowrap;gap:6px;margin-top:6px"><input type="text" id="cps-name" placeholder="Name (optional)" style="flex:1;min-width:0"><button type="button" id="cps-save">Save this one</button></div>
+        <p class="small" id="cps-msg" style="margin:0"></p>
+        <div id="cps-list" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
+        <p class="small" style="margin:0;opacity:.8">Keeps both files, the timing and your settings on this device, so you can reopen it later.</p>
+      </details>
     <p class="small" id="cp-msg" style="margin:4px 0">Vocal-only files work best (split-out vocals are fine).</p>
     <div id="cp-main" hidden style="display:flex;flex-direction:column;gap:8px">
       <div class="row" style="align-items:flex-end">
@@ -411,11 +421,24 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <label class="fld" style="flex:1">Strength <b id="cpg-gav">85%</b><input type="range" id="cpg-ga" min="15" max="100" step="5" value="85" aria-label="Guide line strength"></label>
       </div>
       <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-prev" style="flex:1;min-width:0">◀ Bad spot</button><button type="button" class="ghost" id="cp-play" style="flex:1.2;min-width:0">Play both</button><button type="button" class="ghost" id="cp-next" style="flex:1;min-width:0">Bad spot ▶</button></div>
+      <div id="cp-bad" style="display:flex;flex-wrap:wrap;gap:4px"></div>
       <div class="tol-row"><span>Original volume</span><b id="cp-v1v">100%</b></div>
       <input type="range" id="cp-v1" min="0" max="150" step="5" value="100" aria-label="Original volume">
       <div class="tol-row"><span>My cover volume</span><b id="cp-v2v">100%</b></div>
       <input type="range" id="cp-v2" min="0" max="150" step="5" value="100" aria-label="Cover volume">
+      <details class="mini"><summary><b>Line colors and strength</b></summary>
+        <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">
+          <label class="small" style="display:flex;align-items:center;gap:6px"><input type="color" id="cpl-o"> Original</label>
+          <label class="small" style="display:flex;align-items:center;gap:6px"><input type="color" id="cpl-g"> Me, matching</label>
+          <label class="small" style="display:flex;align-items:center;gap:6px"><input type="color" id="cpl-w"> Me, off</label>
+        </div>
+        <div class="tol-row"><span>My line strength</span><b id="cpl-av">100%</b></div>
+        <input type="range" id="cpl-a" min="15" max="100" step="5" value="100" aria-label="My line strength">
+        <button type="button" class="ghost" id="cpl-reset">Use the skin's colors</button>
+        <p class="small" style="margin:0;opacity:.8">The original's thickness is the Guide line setting in the Song tab.</p>
+      </details>
       <div class="row"><button type="button" class="ghost" id="cp-shot">Save the comparison as a picture</button><button type="button" class="ghost" id="vr-cmp">🥽 See it around you in VR</button></div>
+
       <div id="cp-out" hidden style="display:flex;flex-direction:column;gap:6px"><img id="cp-img" alt="Comparison picture" style="width:100%;border-radius:10px"><p class="small" id="cp-omsg" style="margin:0"></p></div>
     </div>
   </section>
@@ -428,6 +451,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <p id="yt-msg">The video plays here and your voice is drawn on the chart underneath. Wear headphones so the mic doesn't hear the song.</p>
     <div class="ytlist" id="yt-list" hidden></div>
     <label class="filebtn">Or chart an audio file<input type="file" id="song-file" accept="audio/*"></label>
+    <div id="rc-song" class="row" hidden style="flex-wrap:wrap;gap:4px;align-items:center"></div>
     <p id="song-status">A voice-only recording works best. The app maps its notes onto the chart, plays it back, and you can sing along.</p>
     <div id="pm-box" hidden style="display:flex;flex-direction:column;gap:6px;margin:6px 0">
       <div class="row"><button type="button" class="ghost" id="pm-make">Make a pitch map picture</button>
@@ -445,6 +469,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <summary><b>Backing tracks</b> <span class="small" id="bt-sum" style="opacity:.75">&nbsp;· add the matching instrumental</span></summary>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
         <label class="filebtn" id="bt-pick">Add backing files (one mix, or several stems)<input type="file" id="bt-file" accept="audio/*" multiple></label>
+        <div id="rc-bt" class="row" hidden style="flex-wrap:wrap;gap:4px;align-items:center"></div>
         <p class="small" id="bt-msg" style="margin:0">Load the instrumental that goes with this vocal file. They play together in sync, each with its own volume. The pitch line still follows the first (vocal) file.</p>
         <div id="bt-ctl" hidden style="display:flex;flex-direction:column;gap:8px">
           <div class="tol-row"><span>Vocals volume</span><b id="bt-vv">100%</b></div>
@@ -598,6 +623,12 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <label class="fld" style="flex:1">Strength <b id="sg-gav">85%</b><input type="range" id="sg-ga" min="15" max="100" step="5" value="85" aria-label="Guide line strength"></label>
       </div>
       <p class="small" style="margin:4px 0 0">How the song's pitch shows on the chart. Thin is a harder target; pair it with a tighter "On pitch when within" in Settings.</p>
+      <div class="row" style="align-items:center;margin-top:8px">
+        <label class="fld" style="flex:1">Harmony lane<select id="harm-sel"><option value="0">Off</option><option value="3">Minor 3rd above</option><option value="4">Major 3rd above</option><option value="7">5th above</option><option value="12">Octave above</option><option value="-3">Minor 3rd below</option><option value="-4">Major 3rd below</option><option value="-5">4th below</option><option value="-12">Octave below</option></select></label>
+        <label class="check" style="flex:1"><input type="checkbox" id="harm-grade"> Grade me on the harmony</label>
+      </div>
+      <label class="check"><input type="checkbox" id="ghost-on"> Ghost of my best run (dashed line)</label>
+      <div class="row" style="align-items:center"><p class="small" id="ghost-msg" style="margin:0;flex:1"></p><button type="button" class="ghost" id="ghost-clear" style="padding:6px 10px">Forget best</button></div>
       <button type="button" class="ghost" id="vr-song" style="width:100%;margin-top:8px">🥽 Sing this in VR (studio or stage)</button>
     </div>
   </section>
@@ -1194,6 +1225,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <canvas id="trace" aria-label="Pitch over the last six seconds"></canvas>
     <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><span id="trace-note">Follows your voice</span></div>
     <div id="nc-sum" style="font-size:12px;opacity:.8;margin:2px 0 0;min-height:16px"></div>
+    <div id="vis-row" hidden style="display:flex;gap:8px;margin-top:6px"><canvas id="pclock" width="150" height="150" hidden style="width:150px;height:150px;flex:0 0 150px"></canvas><canvas id="spec" width="300" height="150" hidden style="height:150px;border-radius:8px"></canvas></div>
   </section>
 
   <button type="button" class="big" id="toggle">Start listening</button>
@@ -1309,6 +1341,20 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <label class="pick">Notes on the charts and sheet music<input type="color" id="c-note"></label>
         <label class="pick">Buttons<input type="color" id="c-accent"></label>
         <button type="button" class="ghost" id="c-reset">Reset colors</button></details>
+      </div></details>
+      <details class="dsec" id="ds-vis"><summary>Ways to see pitch</summary><div class="dsec-body">
+        <p class="small" style="margin:0">Works for singing and any instrument the mic hears.</p>
+        <label class="fld">Color my line by<select id="vis-lcm"><option value="pitch">On pitch / off pitch</option><option value="note">Note colors (each note its own color)</option><option value="notedim">Note colors, dimmed when off pitch</option></select></label>
+        <label class="fld">Note colors<select id="vis-pal"><option value="rainbow">Rainbow</option><option value="scriabin">Scriabin (a composer who saw notes as colors)</option><option value="neon">Neon</option><option value="fire">Fire</option><option value="ocean">Ocean</option><option value="pastel">Pastel</option><option value="custom">My own colors</option></select></label>
+        <div id="vis-cols" style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px"></div>
+        <p class="small" style="margin:0;opacity:.8">Tap a note's color to change it; that makes it "My own colors".</p>
+        <label class="fld">Note effects<select id="vis-fx"><option value="">None</option><option value="sparkles">Sparkles</option><option value="lasers">Laser beams</option><option value="fire">Fire</option></select></label>
+        <label class="check"><input type="checkbox" id="vis-loud"> Louder = thicker line</label>
+        <label class="check"><input type="checkbox" id="vis-vib"> Glow when I do vibrato</label>
+        <label class="check"><input type="checkbox" id="vis-clock"> Pitch clock (12 notes in a circle)</label>
+        <label class="check"><input type="checkbox" id="vis-spec"> Spectrogram (every frequency, scrolling)</label>
+        <button type="button" class="ghost" id="vis-try">Try note colors + sparkles + clock</button>
+        <p class="small" id="vis-msg" style="margin:0"></p>
       </div></details>
       <p class="dgrp">VR</p>
       <details class="dsec" id="ds-vr"><summary>VR headset</summary><div class="dsec-body">
@@ -2999,6 +3045,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function songPath() { return mode === "song" && !!song.track; }
   function songPause() {
     if (!song.playing) return;
+    ghostEnd();
     song.offset = songTime(); song.playing = false;
     try { song.node.onended = null; song.node.stop(); } catch (e) {}
     bkStop();
@@ -3014,7 +3061,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (song.offset >= song.dur - 0.1) song.offset = 0;
       var n = ac.createBufferSource(), stf = song.stretch || 1; n.buffer = song.playBuf || song.buf; n.playbackRate.value = song.rate; n.connect(mxIn());
       if (song.loopOn && song.loopB > song.loopA) { if (song.offset >= song.loopB || song.offset < song.loopA - 0.05) song.offset = song.loopA; n.loop = true; n.loopStart = song.loopA * stf; n.loopEnd = song.loopB * stf; }
-      n.onended = function () { if (song.node === n && song.playing) { song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
+      n.onended = function () { if (song.node === n && song.playing) { ghostEnd(); song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
       if (!$("nm-box").hidden && NM.play === "notes") { n.disconnect(); }
       var t0 = ac.currentTime + 0.03; n.start(t0, song.offset * stf); song.node = n; song.startAt = t0; song.playing = true;
       bkStart(t0);
@@ -3150,6 +3197,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     });
   }
   function songLoadFile(file, label) {
+    if (file && file.name) { song.gname = file.name.replace(/\.[^.]+$/, ""); recentRemember(file); ghostLoad(); }
     var st = $("song-status");
     songPause(); song.buf = null; song.track = null; $("song-player").hidden = true; $("nm-box").hidden = true; bkClear();
     song.job++; song.shift = 0; song.playBuf = null; song.rate = 1; song.speed = 1; song.stretch = 1; song.loopOn = false; song.loopA = 0; song.loopB = 0; if ($("lp-speed")) { $("lp-speed").value = "1"; $("lp-on").checked = false; lpShow(); } $("song-shift").hidden = true; $("shift-lbl").textContent = "Original key";
@@ -3231,18 +3279,19 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   }
   function cpDiff(a, b) { var d = b - a; if ($("cp-oct").checked) d = (((d + 6) % 12) + 12) % 12 - 6; return d * 100; }
   function cpLoad(which, file) {
-    if (!file) return;
+    if (!file) return Promise.resolve();
+    if (!CP.restore) recentRemember(file);
     $("cp-msg").textContent = "Reading " + file.name + "…";
-    ensureContext().then(function () { return file.arrayBuffer(); })
+    return ensureContext().then(function () { return file.arrayBuffer(); })
       .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
       .then(function (buf) {
         return analyzeBuffer(buf, function (f) { $("cp-msg").textContent = "Finding the pitches in " + (which === "a" ? "the original" : "your cover") + "… " + Math.round(f * 100) + "%"; })
-          .then(function (r) { CP[which] = { buf: buf, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40) }; CP["t" + which] = r.track; CP.hop = r.hop; });
+          .then(function (r) { CP[which] = { buf: buf, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), file: file }; CP["t" + which] = r.track; CP.hop = r.hop; });
       })
       .then(function () {
         CP.warp = null;
         if (!CP.ta || !CP.tb) { $("cp-msg").textContent = (CP.ta ? "Original" : "Cover") + " ready. Now load " + (CP.ta ? "your cover." : "the original."); return; }
-        cpLagRange(); cpAlign(true);
+        cpLagRange(); if (!cpApplyRestore()) cpAlign(true);
         $("cp-main").hidden = false;
       })
       .catch(function () { $("cp-msg").textContent = "Couldn't read that file. Try an mp3, m4a or wav."; });
@@ -3302,6 +3351,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       [10, 25, 50, 100].forEach(function (t) { if (Math.abs(c) <= t) bands[t]++; });
       var k = Math.floor(i / CH); if (!chunks[k]) chunks[k] = { n: 0, ok: 0, e: 0 }; chunks[k].n++; if (good) chunks[k].ok++; chunks[k].e += Math.abs(c);
     }
+    setTimeout(cpBadList, 0);
     CP.worst = Object.keys(chunks).filter(function (k) { return chunks[k].n > CH * 0.25; }).map(function (k) { return { t: k * 5, r: chunks[k].ok / chunks[k].n, e: chunks[k].e / chunks[k].n }; }).sort(function (x, y) { return x.r - y.r || y.e - x.e; }).slice(0, 8);
     CP.wi = -1;
     var pc = function (x, d) { return d ? Math.round(x / d * 100) + "%" : "—"; }, lean = both ? sumSig / both : 0, sumOrig = both + miss;
@@ -3359,7 +3409,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     /* original: wide soft band */
     /* band thickness: one lane tall, but never fatter than 16 px up close, and thinner on wide views */
     var secPerPx = (t1 - t0) / Math.max(1, w - L), bandMax = (secPerPx > 0.08 ? 7 : secPerPx > 0.03 ? 10 : 16) * k;
-    c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = guideW(rowH, 4 * k, bandMax); c.strokeStyle = guideColor();
+    c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = guideW(rowH, 4 * k, bandMax); c.strokeStyle = cpO();
     c.beginPath(); var on = false;
     /* zoomed out: each point is the middle value of its slot (needs half the slot sung), so onsets and blips don't spike */
     function pick(T, i2, f) { var vs = []; for (var u = i2; u < i2 + st && u <= i1; u++) { var v = f ? f(u) : T[u]; if (v != null) vs.push(v); } return vs.length * 2 >= Math.min(st, i1 - i2 + 1) ? median(vs) : null; }
@@ -3371,7 +3421,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }
     c.stroke();
     /* me: thin line on top, colored by match */
-    c.lineWidth = (secPerPx > 0.08 ? 2.5 : 4) * k * (opt.thin || 1);
+    c.lineWidth = (secPerPx > 0.08 ? 2.5 : 4) * k * (opt.thin || 1); c.globalAlpha = (prefs.cpA || 100) / 100;
     var oct = $("cp-oct").checked, prevSh = null, prevOff = 0, prevX = 0;
     for (i = i0; i <= i1; i += st) {
       var qv = st > 1 ? pick(null, i, cpB) : cpB(i); if (qv == null) { prevSh = null; continue; }
@@ -3379,17 +3429,18 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (oct && a1 != null) { sh = a1 + d / 100; prevOff = sh - qv; } else sh = qv + (oct ? prevOff : 0);
       var xx = X(i * CP.hop);
       if (prevSh != null && Math.abs(sh - prevSh) <= (st > 1 ? 2.5 : 0.75)) {
-        c.strokeStyle = d == null ? TH.note : Math.abs(d) <= tol ? GOOD : WARN;
+        c.strokeStyle = d == null ? TH.note : Math.abs(d) <= tol ? cpG() : cpW();
         c.beginPath(); c.moveTo(prevX, Y(prevSh)); c.lineTo(xx, Y(sh)); c.stroke();
       }
       prevSh = sh; prevX = xx;
     }
+    c.globalAlpha = 1;
     if (opt.now != null) {
       var px = X(opt.now);
       c.strokeStyle = "rgba(238,241,246,.5)"; c.lineWidth = 1; c.beginPath(); c.moveTo(px, 0); c.lineTo(px, h); c.stroke();
       if (curB != null) {
         var ay = Y(curB), ax = px + 4 * k;
-        c.fillStyle = curOk ? GOOD : WARN; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax - 16 * k, ay - 9 * k); c.lineTo(ax - 11 * k, ay); c.lineTo(ax - 16 * k, ay + 9 * k); c.closePath();
+        c.fillStyle = curOk ? cpG() : cpW(); c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax - 16 * k, ay - 9 * k); c.lineTo(ax - 11 * k, ay); c.lineTo(ax - 16 * k, ay + 9 * k); c.closePath();
         c.strokeStyle = TH.chart || TH.bg; c.lineWidth = 2.5 * k; c.stroke(); c.fill();
       }
     }
@@ -3508,7 +3559,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillStyle = TH.muted; c.font = "20px " + F;
     c.fillText(CP.b.name + "  vs  " + CP.a.name + "  ·  match within ±" + cpTol() + "¢" + ($("cp-oct").checked ? " (octave ignored)" : "") + (CP.key ? "  ·  key shift " + (CP.key > 0 ? "+" : "") + CP.key : "") + ($("cp-warp").checked ? "  ·  following my timing" : ""), 40, 92);
     var lx = 40; c.font = "18px " + F;
-    [[mix(GOOD, TH.bg, 0.45), 0.85, "Original"], [GOOD, 1, "Me, matching (±" + cpTol() + "¢)"], [WARN, 1, "Me, off"], [TH.note, 1, "Me, where the original is silent"]].forEach(function (lg) {
+    [[cpO(), 1, "Original"], [cpG(), 1, "Me, matching (±" + cpTol() + "¢)"], [cpW(), 1, "Me, off"], [TH.note, 1, "Me, where the original is silent"]].forEach(function (lg) {
       c.fillStyle = lg[0]; c.globalAlpha = lg[1]; c.fillRect(lx, 112, 26, 8); c.globalAlpha = 1; c.fillStyle = TH.muted; c.fillText(lg[2], lx + 34, 122); lx += 34 + c.measureText(lg[2]).width + 28;
     });
     drawStatTiles(c, 40, 142, W - 80, CP.pairs, 5, F);
@@ -3613,8 +3664,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("bt-off").addEventListener("change", function () { prefs.bkOff = +this.value; savePrefs(); bkUI(); if (song.playing) { songPause(); songPlay(); } });
   $("bt-off").addEventListener("input", function () { prefs.bkOff = +this.value; bkUI(); });
   $("bt-remove").addEventListener("click", function () { var was = song.playing; songPause(); bkClear(); if (was) songPlay(); });
-  $("bt-file").addEventListener("change", function (e) {
-    var files = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
+  $("bt-file").addEventListener("change", function (e) { var fl = Array.prototype.slice.call(e.target.files || []); e.target.value = ""; fl.forEach(recentRemember); btAdd(fl); });
+  function btAdd(files) {
     if (!files.length || !song.buf) return;
     var room = 8 - BKT.tracks.length, skipped = Math.max(0, files.length - room); files = files.slice(0, Math.max(0, room));
     if (!files.length) { $("bt-msg").textContent = "That's 8 tracks already. Remove one to add another."; return; }
@@ -3642,7 +3693,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       else if (was) songPlay();
     }
     ensureContext().then(function () { next(0); });
-  });
+  }
 
   /* ---------- Mixer for the uploaded song: volume, low cut, high cut, one boost/cut band, karaoke, live spectrum ---------- */
   var MX = { nodes: null, stereo: true, raf: 0 };
@@ -10489,7 +10540,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   /* ---------- modes ---------- */
   function modeRef(now) {
     if (mode === "target") return targetMidi;
-    if (mode === "song" && song.track && song.playing) return trackAt(songTime() - 0.08);
+    if (mode === "song" && song.track && song.playing) { var sv = trackAt(songTime() - 0.08); return sv != null && prefs.harmGrade && harmSemi() ? sv + harmSemi() : sv; }
     if (mode === "exercise" && ex.state === "running") {
       if (ex.kind === "glide") return ex.root + glideAt(((now || performance.now()) - ex.gStart) / 1000);
       return ex.steps[ex.idx];
@@ -10730,6 +10781,17 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         lastPm = pm;
       }
       ctx2d.stroke();
+      if (harmSemi()) {
+        var hs = harmSemi(); ctx2d.save(); ctx2d.lineWidth = Math.max(4, guideW(h / (hi2 - lo2), 6) * 0.7); ctx2d.strokeStyle = rgba(TH.note, prefs.harmGrade ? 0.75 : 0.45); ctx2d.setLineDash([10, 6]); ctx2d.beginPath(); started = false; lastPm = null;
+        for (var hp2 = now - WINDOW * nowFrac; hp2 <= now + WINDOW * (1 - nowFrac); hp2 += 32) {
+          var hm2 = trackAt(sNow + (hp2 - now) / 1000); if (hm2 == null) { started = false; lastPm = null; continue; }
+          if (started && Math.abs(hm2 - lastPm) > 1.5) started = false;
+          if (!started) { ctx2d.moveTo(xOf(hp2), yOf(hm2 + hs)); started = true; } else ctx2d.lineTo(xOf(hp2), yOf(hm2 + hs));
+          lastPm = hm2;
+        }
+        ctx2d.stroke(); ctx2d.restore();
+      }
+      ghostDraw(ctx2d, xOf, yOf, now, sNow, now - WINDOW * nowFrac, now + WINDOW * (1 - nowFrac));
       ctx2d.strokeStyle = "rgba(238,241,246,.5)"; ctx2d.lineWidth = 1;
       ctx2d.beginPath(); ctx2d.moveTo(xOf(now), 0); ctx2d.lineTo(xOf(now), h); ctx2d.stroke();
     }
@@ -10739,13 +10801,19 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (p.midi == null || q.midi == null || q.t - p.t > 200 || (q.brk && sw("ncmark"))) continue;
       var x1 = xOf(p.t), x2 = xOf(q.t);
       if (x2 < 34) continue;
-      ctx2d.strokeStyle = q.plain ? TH.note : q.good ? GOOD : WARN;
+      ctx2d.strokeStyle = q.plain ? TH.note : lineCol(q.midi, q.good); ctx2d.lineWidth = loudW(q.db == null ? -32 : q.db);
+      var glow = prefs.vVib && q.vib; if (glow) { ctx2d.shadowColor = ctx2d.strokeStyle; ctx2d.shadowBlur = 12; }
       ctx2d.beginPath(); ctx2d.moveTo(x1, yOf(p.midi)); ctx2d.lineTo(x2, yOf(q.midi)); ctx2d.stroke();
+      if (glow) ctx2d.shadowBlur = 0;
     }
+    ctx2d.lineWidth = 4;
     ncDraw(ctx2d, xOf, yOf, w, h / (hi2 - lo2), now);
     vibDraw(ctx2d, xOf, yOf, w, now);
+    if (hasPitch || FX2.p.length) fx2Draw(ctx2d, nowFrac < 1 ? xOf(now) : w - 4, yOf(curSm), w, h, now, prefs.lcm && prefs.lcm !== "pitch" ? noteCol(curSm) : lineCol(curSm, curGood), hasPitch && now - lastVoice < 120);
+    clockDraw(ref); specDraw();
     if (full && hasPitch) {
-      ctx2d.fillStyle = curGood ? GOOD : WARN;
+      ctx2d.fillStyle = lineCol(curSm, curGood);
+      if (prefs.vVib && vibOn(now)) { ctx2d.save(); ctx2d.globalAlpha = 0.35 + 0.2 * Math.sin(now / 60); ctx2d.beginPath(); ctx2d.arc(nowFrac < 1 ? xOf(now) : w - 2, yOf(curSm), 14, 0, 6.283); ctx2d.fill(); ctx2d.restore(); }
       var axp = nowFrac < 1 ? xOf(now) + 4 : w - 2, ayp = yOf(curSm);
       ctx2d.beginPath(); ctx2d.moveTo(axp, ayp); ctx2d.lineTo(axp - 16, ayp - 9); ctx2d.lineTo(axp - 11, ayp); ctx2d.lineTo(axp - 16, ayp + 9); ctx2d.closePath();
       ctx2d.strokeStyle = TH.chart; ctx2d.lineWidth = 2.5; ctx2d.lineJoin = "round"; ctx2d.stroke(); ctx2d.fill();
@@ -11026,7 +11094,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (KF.on) kfTick(sm, dt);
     if (SC.on) scTick(sm, dt);
     var hp = history.length ? history[history.length - 1] : null;
-    history.push({ t: now, midi: plot, good: good, plain: ungraded(), brk: !!(hp && hp.midi != null && Math.abs(plot - hp.midi) > 0.75) });
+    history.push({ t: now, midi: plot, good: good, plain: ungraded(), db: curDb, vib: vibOn(now), brk: !!(hp && hp.midi != null && Math.abs(plot - hp.midi) > 0.75) });
+    hmAdd(ref != null ? ref : sm, good, dt);
     ncTick(now, sm, plot);
     if (mode === "tune") tuUpdate(now, sm);
     voicedMs += dt;
@@ -11082,6 +11151,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         var f = lvl > gateLvl() ? listen(buf, ac.sampleRate, lvl) : 0;
         if (f > 0) f = glitchGuard(now, f);
         if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
+        ghostTick(now);
       }
       if (daysDirty && now - lastSave > 5000) saveDays();
     }
@@ -11278,6 +11348,300 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   exIdleUI(); renderKeyChips(true); rfRender(); renderProgress();
   applyScale(); showIdle(); renderStats();
   requestAnimationFrame(frameDraw);
+  /* ======================= Ways to see pitch: note colors, loudness, vibrato glow, pitch clock, spectrogram, note effects ======================= */
+  var NPAL = {
+    rainbow: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return hslHex(i * 30, 90, 58); }),
+    scriabin: ["#ff1a1a", "#9b30ff", "#ffe600", "#9fb3c8", "#bfe3ff", "#a50021", "#2f6bff", "#ff8a00", "#c77dff", "#2ecc40", "#b0607a", "#7fd3ff"],
+    neon: ["#ff2bd6", "#b14cff", "#4d7cff", "#00e5ff", "#00ffa3", "#7dff00", "#e8ff00", "#ffb000", "#ff6a00", "#ff2a2a", "#ff4d94", "#c9a0ff"],
+    fire: ["#ff2a00", "#ff4500", "#ff6200", "#ff7f00", "#ff9a00", "#ffb300", "#ffcc33", "#ffe066", "#fff1a8", "#ffd08a", "#ff9e6b", "#ff6e5a"],
+    ocean: ["#003f88", "#00509d", "#0066cc", "#0077b6", "#0096c7", "#00b4d8", "#48cae4", "#7ee8fa", "#90e0ef", "#3ddbd9", "#14b8a6", "#0d9488"],
+    pastel: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { return hslHex(i * 30, 75, 78); })
+  };
+  function hslHex(hh, ss, ll) {
+    ss /= 100; ll /= 100; var k = function (n) { return (n + hh / 30) % 12; }, a = ss * Math.min(ll, 1 - ll);
+    var f = function (n) { var v = ll - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return ("0" + Math.round(v * 255).toString(16)).slice(-2); };
+    return "#" + f(0) + f(8) + f(4);
+  }
+  function npal() { return prefs.npal === "custom" && prefs.ncols && prefs.ncols.length === 12 ? prefs.ncols : NPAL[prefs.npal] || NPAL.rainbow; }
+  function noteCol(m) { return npal()[pcOf(Math.round(m) + (xp || 0))]; }
+  /* the color of my line / arrow: on/off pitch (default), note colors, or note colors dimmed when off */
+  function lineCol(m, good) {
+    var lm = prefs.lcm || "pitch";
+    if (lm === "pitch" || m == null) return good ? GOOD : WARN;
+    var c = noteCol(m); return lm === "notedim" && !good ? mix(c, TH.bg, 0.6) : c;
+  }
+  function loudW(db) { return prefs.vLoud ? clamp(2 + (db + 52) / 40 * 8, 2, 10) : 4; }
+  function vibOn(now) { return VB.on && now - VB.at < 600; }
+
+  /* ---------- 2D note effects at the arrow tip: sparkles, lasers, fire ---------- */
+  var FX2 = { p: [], last: 0 };
+  function fx2Draw(ctx, x, y, w, h, now, col, voicedNow) {
+    var kind = prefs.nfx || "", dt = Math.min(0.05, (now - (FX2.last || now)) / 1000); FX2.last = now;
+    if (!kind) { FX2.p.length = 0; return; }
+    var loud = clamp((curDb + 52) / 40, 0.15, 1), i;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    if (voicedNow) {
+      if (kind === "lasers") {
+        var fl = 0.75 + Math.random() * 0.25;
+        ctx.shadowColor = col; ctx.shadowBlur = 14; ctx.strokeStyle = col; ctx.globalAlpha = 0.85 * fl;
+        ctx.lineWidth = 2 + loud * 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(w, y); ctx.stroke();
+        ctx.lineWidth = 1; ctx.globalAlpha = 0.5 * fl;
+        for (i = -2; i <= 2; i++) if (i) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(w, y + i * (6 + loud * 18) * (0.6 + Math.sin(now / 90 + i) * 0.4)); ctx.stroke(); }
+        ctx.shadowBlur = 0;
+        if (Math.random() < 0.6) FX2.p.push({ x: x, y: y, vx: 380 + Math.random() * 200, vy: 0, life: 0.6, max: 0.6, r: 2 + loud * 2, c: "#ffffff", k: "pulse" });
+      } else if (kind === "fire") {
+        for (i = 0; i < 3 + loud * 4; i++) FX2.p.push({ x: x - 4 + Math.random() * 8, y: y, vx: (Math.random() - 0.5) * 30, vy: -(50 + Math.random() * 90) * (0.6 + loud), life: 0.7, max: 0.7, r: 5 + loud * 6, c: col, k: "fire" });
+      } else {
+        for (i = 0; i < 1 + loud * 3; i++) { var a = Math.random() * 6.283, sp = 40 + Math.random() * 120; FX2.p.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.8, max: 0.8, r: 1.5 + Math.random() * 2, c: col, k: "spark" }); }
+      }
+    }
+    if (FX2.p.length > 400) FX2.p.splice(0, FX2.p.length - 400);
+    for (i = FX2.p.length - 1; i >= 0; i--) {
+      var p = FX2.p[i]; p.life -= dt; if (p.life <= 0 || p.x > w + 10 || p.y < -20 || p.y > h + 20) { FX2.p.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; if (p.k === "spark") p.vy += 160 * dt;
+      var f = p.life / p.max;
+      if (p.k === "fire") { ctx.globalAlpha = f * 0.55; ctx.fillStyle = f > 0.88 ? "#fff3c4" : f > 0.6 ? mix(p.c, "#ffb000", 0.45) : p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.4 + f * 0.6), 0, 6.283); ctx.fill(); }
+      else { ctx.globalAlpha = f; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
+  /* ---------- pitch clock: 12 notes around a circle, the hand points at your note ---------- */
+  function clockDraw(ref) {
+    var c = $("pclock"); if (!c || c.hidden) return;
+    var g = c.getContext("2d"), s = c.width, r = s / 2 - 16, cx = s / 2, cy = s / 2, i;
+    g.clearRect(0, 0, s, s); g.fillStyle = TH.chart; g.beginPath(); g.arc(cx, cy, s / 2 - 2, 0, 6.283); g.fill();
+    var pal = npal();
+    for (i = 0; i < 12; i++) {
+      var an = i / 12 * 6.283 - Math.PI / 2, x = cx + Math.cos(an) * r, y = cy + Math.sin(an) * r;
+      g.fillStyle = pal[i]; g.globalAlpha = 0.9; g.beginPath(); g.arc(x, y, 11, 0, 6.283); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = "#000"; g.font = "600 10px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(nm(i), x, y + 0.5);
+    }
+    if (ref != null) { var ra = ((ref + xp) % 12 + 12) % 12 / 12 * 6.283 - Math.PI / 2; g.strokeStyle = TH.text; g.lineWidth = 2; g.beginPath(); g.arc(cx + Math.cos(ra) * r, cy + Math.sin(ra) * r, 15, 0, 6.283); g.stroke(); }
+    var v = running && performance.now() - lastVoice < 200;
+    if (v) {
+      var m = curSm + xp, ha = ((m % 12) + 12) % 12 / 12 * 6.283 - Math.PI / 2, col = lineCol(curSm, curGood);
+      g.strokeStyle = col; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(ha) * (r - 14), cy + Math.sin(ha) * (r - 14)); g.stroke();
+      g.fillStyle = col; g.beginPath(); g.arc(cx, cy, 5, 0, 6.283); g.fill();
+      var ce = Math.round((curSm - Math.round(curSm)) * 100);
+      g.fillStyle = TH.text; g.font = "700 13px system-ui, sans-serif"; g.fillText(noteLabel(curSm), cx, cy + 22); g.font = "11px system-ui, sans-serif"; g.fillStyle = TH.muted; g.fillText((ce > 0 ? "+" : "") + ce + "¢", cx, cy - 18);
+    }
+  }
+
+  /* ---------- spectrogram: a scrolling picture of every frequency in the sound, with your pitch marked ---------- */
+  var SPEC = { data: null };
+  function specDraw() {
+    var c = $("spec"); if (!c || c.hidden || !analyser || !running) return;
+    var g = c.getContext("2d"), w = c.width, h = c.height;
+    if (!SPEC.data || SPEC.data.length !== analyser.frequencyBinCount) SPEC.data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(SPEC.data);
+    g.drawImage(c, -2, 0); g.fillStyle = TH.chart; g.fillRect(w - 2, 0, 2, h);
+    var nyq = ac.sampleRate / 2, n = SPEC.data.length, lo = Math.log(70), hi = Math.log(5000), base = prefs.lcm && prefs.lcm !== "pitch" ? noteCol(curSm) : GOOD;
+    for (var y = 0; y < h; y += 2) {
+      var f = Math.exp(hi - (y / h) * (hi - lo)), b = Math.min(n - 1, Math.round(f / nyq * n)), v = Math.max(SPEC.data[b], SPEC.data[Math.min(n - 1, b + 1)]) / 255;
+      if (v < 0.25) continue; g.fillStyle = rgba(base, Math.min(1, (v - 0.25) * 1.6)); g.fillRect(w - 2, y, 2, 2);
+    }
+    if (performance.now() - lastVoice < 120) { var fz = a4 * Math.pow(2, (curSm - 69) / 12), yy = (hi - Math.log(fz)) / (hi - lo) * h; g.fillStyle = "#ffffff"; g.fillRect(w - 3, yy - 1, 3, 3); }
+  }
+  function visLayout() {
+    var on1 = !!prefs.vClock, on2 = !!prefs.vSpec;
+    $("vis-row").hidden = !on1 && !on2; $("pclock").hidden = !on1; $("spec").hidden = !on2;
+    if (on2) { var c = $("spec"), wv = Math.max(120, Math.round(c.parentNode.clientWidth - (on1 ? 160 : 0))); if (c.width !== wv) { c.width = wv; c.style.width = wv + "px"; } }
+  }
+
+  /* ---------- harmony lane (Song tab): a second guide a 3rd/5th/etc. from the song; optionally graded ---------- */
+  function harmSemi() { return +prefs.harm || 0; }
+
+  /* ---------- ghost of my best run of this song ---------- */
+  var GH = { run: [], lastT: 0, best: null, key: "" };
+  function ghostKey() { return "pm.ghost:" + (song.gname || "song"); }
+  function ghostLoad() { GH.key = ghostKey(); GH.run = []; try { GH.best = JSON.parse(localStorage.getItem(GH.key) || "null"); } catch (e) { GH.best = null; } ghostMsg(); }
+  function ghostMsg() { var el = $("ghost-msg"); if (el) el.textContent = GH.best ? "Best run so far: " + Math.round(GH.best.s * 100) + "% on pitch over " + fmt(GH.best.len) + " (" + new Date(GH.best.d).toLocaleDateString() + "). Its line shows dashed while you sing." : "No best run yet. Sing at least 15 seconds with the song playing and it saves your best."; }
+  function ghostTick(now) {
+    if (mode !== "song" || !song.playing || !running || !song.track) return;
+    if (now - GH.lastT < 50) return; GH.lastT = now;
+    var t = songTime(), v = now - lastVoice < 120 ? Math.round(curSm * 100) / 100 : null;
+    GH.run.push([Math.round(t * 20) / 20, v, v != null && curGood ? 1 : 0]);
+    if (GH.run.length > 8000) GH.run.shift();
+  }
+  function ghostEnd() {
+    var R = GH.run; GH.run = []; if (R.length < 50) return;
+    var graded = 0, ok = 0; R.forEach(function (p) { if (p[1] != null && trackAt(p[0]) != null) { graded++; ok += p[2]; } });
+    if (graded * 0.05 < 15) return;
+    var s = ok / graded;
+    if (!GH.best || s > GH.best.s) {
+      GH.best = { s: s, d: Date.now(), len: graded * 0.05, p: R.filter(function (p) { return p[1] != null; }).map(function (p) { return [p[0], p[1]]; }) };
+      try { localStorage.setItem(GH.key || ghostKey(), JSON.stringify(GH.best)); } catch (e) { GH.best.p = GH.best.p.filter(function (p, i) { return i % 2 === 0; }); try { localStorage.setItem(GH.key || ghostKey(), JSON.stringify(GH.best)); } catch (e2) {} }
+      ghostMsg(); var gm = $("ghost-msg"); if (gm) gm.textContent = "New best run: " + Math.round(s * 100) + "% on pitch! " + gm.textContent.replace(/^Best run so far: [^.]*\. /, "");
+    }
+  }
+  function ghostDraw(ctx, xOf, yOf, now, sNow, from, to) {
+    if (!prefs.ghost || !GH.best || !GH.best.p) return;
+    var P = GH.best.p, t0 = sNow + (from - now) / 1000, t1 = sNow + (to - now) / 1000, lo = 0, hi = P.length;
+    while (lo < hi) { var md = (lo + hi) >> 1; if (P[md][0] < t0) lo = md + 1; else hi = md; }
+    ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = TH.text; ctx.globalAlpha = 0.5; ctx.lineWidth = 2; ctx.beginPath();
+    var pv = null;
+    for (var i = lo; i < P.length && P[i][0] <= t1; i++) {
+      var x = xOf(now + (P[i][0] - sNow) * 1000), y = yOf(P[i][1]);
+      if (pv && P[i][0] - pv[0] < 0.12 && Math.abs(P[i][1] - pv[1]) < 1.5) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      pv = P[i];
+    }
+    ctx.stroke(); ctx.restore();
+  }
+
+  /* ---------- heat map: how well I hit each note over time (Keyboard tab) ---------- */
+  var HM = (function () { try { return JSON.parse(localStorage.getItem("pm.heat") || "{}"); } catch (e) { return {}; } })(), hmDirty = 0;
+  function hmAdd(m, good, dt) { var k = Math.round(m); if (!HM[k]) HM[k] = [0, 0]; HM[k][0] += dt / 1000; if (good) HM[k][1] += dt / 1000; hmDirty += dt; if (hmDirty > 10000) { hmDirty = 0; try { localStorage.setItem("pm.heat", JSON.stringify(HM)); } catch (e) {} if (prefs.heat) hmPaint(); } }
+  function hmPaint() {
+    Object.keys(kbEls).forEach(function (k) {
+      var el = kbEls[k], d = HM[k], black = el.className.indexOf("kbk") >= 0;
+      if (!prefs.heat || !d || d[0] < 2) { el.style.boxShadow = ""; el.removeAttribute("data-heat"); return; }
+      var r = d[1] / d[0]; el.style.boxShadow = "inset 0 -" + (black ? 12 : 18) + "px 0 " + mix(WARN, GOOD, r);
+      el.title = Math.round(r * 100) + "% on pitch over " + Math.round(d[0]) + " s";
+    });
+  }
+
+  /* ---------- Visuals section wiring ---------- */
+  function visUI() {
+    $("vis-lcm").value = prefs.lcm || "pitch"; $("vis-pal").value = prefs.npal || "rainbow"; $("vis-fx").value = prefs.nfx || "";
+    $("vis-loud").checked = !!prefs.vLoud; $("vis-vib").checked = prefs.vVib !== false; $("vis-clock").checked = !!prefs.vClock; $("vis-spec").checked = !!prefs.vSpec;
+    var pal = npal(), box = $("vis-cols"); box.innerHTML = "";
+    pal.forEach(function (c, i) {
+      var l = document.createElement("label"); l.style.cssText = "display:flex;flex-direction:column;align-items:center;font-size:11px;gap:2px";
+      l.innerHTML = '<input type="color" style="width:30px;height:30px;padding:0;border:0;background:none">' + SHARP[i];
+      var inp = l.querySelector("input"); inp.value = c;
+      inp.addEventListener("input", function () { var cur = npal().slice(); cur[i] = this.value; prefs.ncols = cur; prefs.npal = "custom"; $("vis-pal").value = "custom"; savePrefs(); });
+      box.appendChild(l);
+    });
+    visLayout();
+  }
+  $("vis-lcm").addEventListener("change", function () { prefs.lcm = this.value; savePrefs(); });
+  $("vis-pal").addEventListener("change", function () { if (this.value === "custom" && !prefs.ncols) prefs.ncols = npal().slice(); prefs.npal = this.value; savePrefs(); visUI(); });
+  $("vis-fx").addEventListener("change", function () { prefs.nfx = this.value; savePrefs(); });
+  [["vis-loud", "vLoud"], ["vis-vib", "vVib"], ["vis-clock", "vClock"], ["vis-spec", "vSpec"]].forEach(function (p) { $(p[0]).addEventListener("change", function () { prefs[p[1]] = this.checked; savePrefs(); visLayout(); }); });
+  $("vis-try").addEventListener("click", function () { prefs.lcm = "note"; prefs.nfx = prefs.nfx || "sparkles"; prefs.vClock = true; savePrefs(); visUI(); $("vis-msg").textContent = "Note colors, sparkles and the pitch clock are on. Start listening and sing or play."; });
+  window.addEventListener("resize", function () { if (prefs.vSpec) visLayout(); });
+  $("harm-sel").addEventListener("change", function () { prefs.harm = +this.value; savePrefs(); });
+  $("harm-grade").addEventListener("change", function () { prefs.harmGrade = this.checked; savePrefs(); });
+  $("ghost-on").addEventListener("change", function () { prefs.ghost = this.checked; savePrefs(); });
+  $("ghost-clear").addEventListener("click", function () { try { localStorage.removeItem(GH.key || ghostKey()); } catch (e) {} GH.best = null; ghostMsg(); });
+  $("heat-on").addEventListener("change", function () { prefs.heat = this.checked; savePrefs(); hmPaint(); });
+  $("heat-reset").addEventListener("click", function () { HM = {}; try { localStorage.removeItem("pm.heat"); } catch (e) {} hmPaint(); });
+  $("harm-sel").value = String(prefs.harm || 0); $("harm-grade").checked = !!prefs.harmGrade; $("ghost-on").checked = prefs.ghost !== false; $("heat-on").checked = !!prefs.heat;
+  if (prefs.ghost == null) prefs.ghost = true; if (prefs.vVib == null) prefs.vVib = true;
+  visUI(); hmPaint();
+
+  /* ======================= Files kept on this device: last 10 files + saved comparisons (IndexedDB) ======================= */
+  var FDB = { db: null };
+  function fdb() {
+    if (FDB.db) return Promise.resolve(FDB.db);
+    return new Promise(function (res, rej) {
+      if (!window.indexedDB) return rej(new Error("no indexedDB"));
+      var rq = indexedDB.open("pitchy-files", 1);
+      rq.onupgradeneeded = function () { var d = rq.result; if (!d.objectStoreNames.contains("recent")) d.createObjectStore("recent", { keyPath: "id" }); if (!d.objectStoreNames.contains("cmp")) d.createObjectStore("cmp", { keyPath: "id" }); };
+      rq.onsuccess = function () { FDB.db = rq.result; res(FDB.db); }; rq.onerror = function () { rej(rq.error); };
+    });
+  }
+  function fdbAll(store) { return fdb().then(function (d) { return new Promise(function (res, rej) { var r = d.transaction(store).objectStore(store).getAll(); r.onsuccess = function () { res(r.result || []); }; r.onerror = function () { rej(r.error); }; }); }); }
+  function fdbPut(store, v) { return fdb().then(function (d) { return new Promise(function (res, rej) { var tx = d.transaction(store, "readwrite"); tx.objectStore(store).put(v); tx.oncomplete = function () { res(); }; tx.onerror = function () { rej(tx.error); }; }); }); }
+  function fdbDel(store, id) { return fdb().then(function (d) { return new Promise(function (res) { var tx = d.transaction(store, "readwrite"); tx.objectStore(store).delete(id); tx.oncomplete = function () { res(); }; tx.onerror = function () { res(); }; }); }); }
+  function fdbGet(store, id) { return fdb().then(function (d) { return new Promise(function (res) { var r = d.transaction(store).objectStore(store).get(id); r.onsuccess = function () { res(r.result); }; r.onerror = function () { res(null); }; }); }); }
+  function mb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
+  /* remember a picked file (keeps a copy of it on this device; the 10 most recent stay) */
+  function recentRemember(file) {
+    if (!file || !file.size) return;
+    var id = file.name + "|" + file.size;
+    if (navigator.storage && navigator.storage.persist && !FDB.asked) { FDB.asked = true; try { navigator.storage.persist(); } catch (e) {} }
+    fdbPut("recent", { id: id, name: file.name, size: file.size, type: file.type, at: Date.now(), blob: file }).then(function () {
+      return fdbAll("recent").then(function (all) { all.sort(function (a, b) { return b.at - a.at; }); return Promise.all(all.slice(10).map(function (r) { return fdbDel("recent", r.id); })); });
+    }).then(recentRender, function () {});
+  }
+  function recentFile(id) { return fdbGet("recent", id).then(function (r) { if (!r) throw new Error("gone"); fdbPut("recent", Object.assign({}, r, { at: Date.now() })).then(recentRender); return new File([r.blob], r.name, { type: r.type || r.blob.type }); }); }
+  var RECENT_SLOTS = [["rc-song", function (f) { songLoadFile(f); }], ["rc-bt", function (f) { btAdd([f]); }], ["rc-cp1", function (f) { cpStop(); cpLoad("a", f); }], ["rc-cp2", function (f) { cpStop(); cpLoad("b", f); }]];
+  function recentRender() {
+    fdbAll("recent").then(function (all) {
+      all.sort(function (a, b) { return b.at - a.at; });
+      RECENT_SLOTS.forEach(function (sl) {
+        var box = $(sl[0]); if (!box) return;
+        box.innerHTML = ""; box.hidden = !all.length;
+        if (!all.length) return;
+        var cap = document.createElement("span"); cap.className = "small"; cap.style.opacity = ".8"; cap.textContent = "Recent:"; box.appendChild(cap);
+        all.forEach(function (r) {
+          var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "padding:5px 9px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+          b.textContent = r.name.replace(/\.[^.]+$/, "").slice(0, 28); b.title = r.name + " · " + mb(r.size) + " · " + new Date(r.at).toLocaleString();
+          b.addEventListener("click", function () { recentFile(r.id).then(sl[1], function () { recentRender(); }); });
+          box.appendChild(b);
+        });
+        var cl = document.createElement("button"); cl.type = "button"; cl.className = "ghost"; cl.style.cssText = "padding:5px 9px;font-size:12px;opacity:.7"; cl.textContent = "Clear";
+        cl.addEventListener("click", function () { Promise.all(all.map(function (r) { return fdbDel("recent", r.id); })).then(recentRender); });
+        box.appendChild(cl);
+      });
+    }, function () { RECENT_SLOTS.forEach(function (sl) { var b = $(sl[0]); if (b) b.hidden = true; }); });
+  }
+
+  /* ---------- Compare: saved comparisons (both files + timing + settings) ---------- */
+  function cpSaveNow() {
+    if (!(CP.a && CP.b && CP.a.file && CP.b.file)) { $("cps-msg").textContent = "Load both files first."; return; }
+    var name = ($("cps-name").value || "").trim() || (CP.b.name + " vs " + CP.a.name), mt = CP.pairs && CP.pairs[0] ? CP.pairs[0][1] : "";
+    var rec = { id: "c" + Date.now(), name: name.slice(0, 80), at: Date.now(), match: mt, a: { name: CP.a.file.name, type: CP.a.file.type, blob: CP.a.file }, b: { name: CP.b.file.name, type: CP.b.file.type, blob: CP.b.file }, lag: CP.lag, key: CP.key, oct: $("cp-oct").checked, tol: $("cp-tol").value, tolc: $("cp-tolc").value, warp: $("cp-warp").checked };
+    $("cps-msg").textContent = "Saving…";
+    fdbPut("cmp", rec).then(function () { $("cps-msg").textContent = "Saved “" + rec.name + "” on this device."; $("cps-name").value = ""; cpSavedRender(); }, function () { $("cps-msg").textContent = "Couldn't save (this browser may be out of storage)."; });
+  }
+  function cpSavedRender() {
+    fdbAll("cmp").then(function (all) {
+      var box = $("cps-list"); box.innerHTML = "";
+      all.sort(function (a, b) { return b.at - a.at; });
+      if (!all.length) { box.innerHTML = '<p class="small" style="margin:0;opacity:.7">None saved yet.</p>'; return; }
+      all.forEach(function (r) {
+        var row = document.createElement("div"); row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center";
+        row.innerHTML = '<div class="small" style="overflow:hidden"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b><span style="opacity:.75"></span></div><button type="button" class="ghost" style="padding:6px 10px">Open</button><button type="button" class="ghost" style="padding:6px 10px" aria-label="Delete">✕</button>';
+        row.querySelector("b").textContent = r.name; row.querySelector("span").textContent = new Date(r.at).toLocaleDateString() + (r.match ? " · match " + r.match : "") + " · offset " + (r.lag >= 0 ? "+" : "") + (+r.lag).toFixed(2) + " s";
+        var bs = row.querySelectorAll("button");
+        bs[0].addEventListener("click", function () { cpOpenSaved(r); });
+        bs[1].addEventListener("click", function () { fdbDel("cmp", r.id).then(cpSavedRender); });
+        box.appendChild(row);
+      });
+    }, function () { $("cps-list").innerHTML = '<p class="small" style="margin:0">Saving isn’t available in this browser.</p>'; });
+  }
+  function cpOpenSaved(r) {
+    cpStop(); CP.tb = null; CP.b = null; CP.restore = r;
+    $("cps-msg").textContent = "Opening “" + r.name + "”…";
+    cpLoad("a", new File([r.a.blob], r.a.name, { type: r.a.type })).then(function () { return cpLoad("b", new File([r.b.blob], r.b.name, { type: r.b.type })); }).then(function () { $("cps-msg").textContent = "Opened “" + r.name + "”."; });
+  }
+  function cpApplyRestore() {
+    var r = CP.restore; CP.restore = null; if (!r) return false;
+    $("cp-oct").checked = !!r.oct; CP.key = r.key || 0; if (r.tol) $("cp-tol").value = r.tol; if (r.tolc) $("cp-tolc").value = r.tolc; $("cp-warp").checked = !!r.warp;
+    cpSetLag(+r.lag || 0);
+    $("cp-msg").textContent = "Saved comparison opened with its timing and settings.";
+    return true;
+  }
+  $("cps-save").addEventListener("click", cpSaveNow);
+  cpSavedRender(); recentRender();
+
+  /* ---------- Compare: bad sections as buttons, my line strength and colors ---------- */
+  function cpBadList() {
+    var box = $("cp-bad"); if (!box) return; box.innerHTML = "";
+    (CP.worst || []).forEach(function (wv, i) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "padding:5px 8px;font-size:12px" + (i === CP.wi ? ";outline:2px solid " + WARN : "");
+      b.textContent = fmt(wv.t) + " · " + Math.round(wv.r * 100) + "%";
+      b.addEventListener("click", function () { CP.wi = i - 1; cpJump(1); cpBadList(); });
+      box.appendChild(b);
+    });
+  }
+  function cpG() { return prefs.cpc && prefs.cpc.g || GOOD; }
+  function cpW() { return prefs.cpc && prefs.cpc.w || WARN; }
+  function cpO() { return prefs.cpc && prefs.cpc.o ? rgba(prefs.cpc.o, (prefs.gAlpha == null ? 85 : prefs.gAlpha) / 100) : guideColor(); }
+  function cpLookUI() {
+    var c = prefs.cpc || {};
+    $("cpl-o").value = toHex(c.o || mix(GOOD, TH.bg, 0.45)); $("cpl-g").value = toHex(c.g || GOOD); $("cpl-w").value = toHex(c.w || WARN);
+    $("cpl-a").value = prefs.cpA || 100; $("cpl-av").textContent = (prefs.cpA || 100) + "%";
+  }
+  function toHex(c) { if (/^#[0-9a-f]{6}$/i.test(c)) return c; var cv = document.createElement("canvas").getContext("2d"); cv.fillStyle = c; var v = cv.fillStyle; return /^#/.test(v) ? v : "#888888"; }
+  [["cpl-o", "o"], ["cpl-g", "g"], ["cpl-w", "w"]].forEach(function (p) { $(p[0]).addEventListener("input", function () { prefs.cpc = prefs.cpc || {}; prefs.cpc[p[1]] = this.value; savePrefs(); try { cpDraw(); } catch (e) {} }); });
+  $("cpl-a").addEventListener("input", function () { prefs.cpA = +this.value; $("cpl-av").textContent = this.value + "%"; savePrefs(); try { cpDraw(); } catch (e) {} });
+  $("cpl-reset").addEventListener("click", function () { prefs.cpc = null; prefs.cpA = 100; savePrefs(); cpLookUI(); try { cpDraw(); } catch (e) {} });
+  cpLookUI();
+
   /* ======================= VR mode (WebXR + three.js, loaded on first use) =======================
      Views: pitch wall (big chart), note highway (song notes fly toward you), compare wall (whole song on a long wall),
      tuner. Places: skin room, three studios, four stages with an audience. Controllers: trigger = click the menu,
@@ -11347,7 +11711,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       var hp = history[i], dt = (hp.t - now) / 1000;
       if (dt < -W / 2) { prev = null; continue; }
       if (hp.midi == null || hp.brk) { prev = hp.midi == null ? null : hp; continue; }
-      if (prev && prev.midi != null) { g.strokeStyle = hp.good ? GOOD : WARN; g.beginPath(); g.moveTo(X((prev.t - now) / 1000), Y(prev.midi)); g.lineTo(X(dt), Y(hp.midi)); g.stroke(); }
+      if (prev && prev.midi != null) { g.strokeStyle = lineCol(hp.midi, hp.good); g.beginPath(); g.moveTo(X((prev.t - now) / 1000), Y(prev.midi)); g.lineTo(X(dt), Y(hp.midi)); g.stroke(); }
       prev = hp;
     }
     g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(X(0) - 1, 0, 3, h);
@@ -11744,11 +12108,11 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
     for (var hi2 = history.length - 1; hi2 >= 0 && tn < 200; hi2--) {
       var hp = history[hi2], age = (nowMs - hp.t) / 1000; if (age > (VR.view === "stairs" ? Math.min(3, 1.8 / speed) : Math.min(3, 0.6 / speed))) break; if (hp.midi == null) continue;
-      o.position.set(0, VR.hwyY(hp.midi), zHit + age * speed); o.updateMatrix(); VR.trail.setMatrixAt(tn, o.matrix); col.set(hp.good ? GOOD : WARN); VR.trail.setColorAt(tn, col); tn++;
+      o.position.set(0, VR.hwyY(hp.midi), zHit + age * speed); o.updateMatrix(); VR.trail.setMatrixAt(tn, o.matrix); col.set(lineCol(hp.midi, hp.good)); VR.trail.setColorAt(tn, col); tn++;
     }
     VR.trail.count = tn; VR.trail.instanceMatrix.needsUpdate = true; if (VR.trail.instanceColor) VR.trail.instanceColor.needsUpdate = true;
     VR.orb.visible = VR.orbGlow.visible = vY != null;
-    if (vY != null) { var oc = curGood || hitNow ? GOOD : WARN; VR.orb.material.color.set(oc); VR.orbGlow.material.color.set(oc); VR.orb.position.set(0, vY, zHit); VR.orbGlow.position.copy(VR.orb.position); VR.orbGlow.scale.setScalar(hitNow ? 1.4 + Math.sin(performance.now() / 80) * 0.15 : 1); }
+    if (vY != null) { var oc = lineCol(curSm, curGood || hitNow); VR.orb.material.color.set(oc); VR.orbGlow.material.color.set(oc); VR.orb.position.set(0, vY, zHit); VR.orbGlow.position.copy(VR.orb.position); VR.orbGlow.scale.setScalar(hitNow ? 1.4 + Math.sin(performance.now() / 80) * 0.15 : 1); }
     if (hitNow && Math.random() < 0.5) { var sp = VR.spark.filter(function (s) { return s.life <= 0; })[0]; if (sp) { sp.m.position.set(0, vY, zHit); sp.v.set((Math.random() - 0.5) * 1.2, Math.random() * 1.2, (Math.random() - 0.2) * 0.8); sp.life = 0.6; sp.m.visible = true; sp.m.material.color.set(GOOD); } }
     VR.spark.forEach(function (s) { if (s.life <= 0) return; s.life -= dt; s.m.position.addScaledVector(s.v, dt); s.v.y -= dt * 2; s.m.material.opacity = Math.max(0, s.life / 0.6); if (s.life <= 0) s.m.visible = false; });
   }
@@ -11858,6 +12222,51 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     VR.cmpAt(Math.PI + VR.cmpL / 2 - f * VR.cmpL, VR.cmpR - 0.03, 1.55, VR.cmpHead);
     /* scroll mode: turn the whole song so the playhead stays in front of you */
     if (VR.spin) { var want = f * VR.cmpL - VR.cmpL / 2, cur = VR.cmpWall.rotation.y; VR.cmpWall.rotation.y = Math.abs(want - cur) > 0.5 ? want : cur + (want - cur) * 0.25; }
+  }
+
+  /* ---------- note effects in VR: beams / fire / sparkles come out of you, and the room light takes your note's color ---------- */
+  function vrFxBuild() {
+    var T = VR.T, G = new T.Group(); VR.fx = G; VR.rig.add(G);
+    var bg = new T.CylinderGeometry(0.006, 0.01, 1, 6, 1, true); bg.rotateX(Math.PI / 2); bg.translate(0, 0, -0.5);
+    VR.beamsFx = []; for (var i = 0; i < 6; i++) { var m = new T.Mesh(bg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); G.add(m); VR.beamsFx.push(m); }
+    var n = 500, pos = new Float32Array(n * 3); for (i = 0; i < n; i++) pos[i * 3 + 1] = -100;
+    var pg = new T.BufferGeometry(); pg.setAttribute("position", new T.BufferAttribute(pos, 3));
+    VR.fxPts = new T.Points(pg, new T.PointsMaterial({ color: 0xffffff, size: 0.05, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending })); VR.fxPts.frustumCulled = false; G.add(VR.fxPts);
+    VR.fxP = []; for (i = 0; i < n; i++) VR.fxP.push({ life: 0, v: new T.Vector3() }); VR.fxI = 0;
+    VR.noteLight = new T.PointLight(0xffffff, 0, 12); VR.noteLight.position.set(0, 2.3, -1.6); G.add(VR.noteLight);
+  }
+  function vrFx(dt) {
+    var T = VR.T; if (!VR.fx) vrFxBuild();
+    var kind = prefs.nfx || "", v = vrVoiced(), col = noteCol(curSm), loud = clamp((curDb + 52) / 40, 0.15, 1);
+    VR.noteLight.color.set(col); var li = v ? 0.5 + loud * 2.5 : 0; VR.noteLight.intensity += (li - VR.noteLight.intensity) * Math.min(1, dt * 6);
+    var cam = VR.cam, wp = new T.Vector3(), fw = new T.Vector3(); cam.getWorldPosition(wp); cam.getWorldDirection(fw);
+    var mouth = VR.rig.worldToLocal(wp.clone().addScaledVector(fw, 0.25).add(new T.Vector3(0, -0.12, 0))), dir = fw.clone().applyAxisAngle(new T.Vector3(0, 1, 0), -VR.rig.rotation.y).normalize();
+    var t = performance.now() / 1000;
+    VR.beamsFx.forEach(function (b, i) {
+      var on = kind === "lasers" && v;
+      b.material.color.set(i === 0 ? "#ffffff" : col); b.material.opacity += ((on ? (i === 0 ? 0.6 : 0.45) * loud : 0) - b.material.opacity) * Math.min(1, dt * 10);
+      b.visible = b.material.opacity > 0.01; if (!b.visible) return;
+      var d = new T.Vector3(-0.1, 0.03, -1).normalize(); if (i) { var a = t * (1.5 + i * 0.3) + i * 1.7, sp = 0.05 + loud * 0.12; d.x += Math.cos(a) * sp; d.y += Math.sin(a) * sp; d.normalize(); }
+      b.position.set(0.33, 1.36, -0.42); b.lookAt(b.position.clone().sub(d)); b.scale.set(1 + loud * 2, 1 + loud * 2, 18);
+    });
+    var P = VR.fxPts.geometry.attributes.position.array, i, k;
+    if (v && (kind === "fire" || kind === "sparkles")) {
+      var nEm = Math.round((kind === "fire" ? 6 : 3) * (0.5 + loud));
+      for (k = 0; k < nEm; k++) {
+        var q = VR.fxP[VR.fxI], j = VR.fxI; VR.fxI = (VR.fxI + 1) % VR.fxP.length;
+        q.life = kind === "fire" ? 0.9 : 1.2; P[j * 3] = mouth.x; P[j * 3 + 1] = mouth.y; P[j * 3 + 2] = mouth.z;
+        if (kind === "fire") q.v.copy(dir).multiplyScalar(1.2 + loud * 1.5).add(new T.Vector3((Math.random() - 0.5) * 0.4, 0.4 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4));
+        else q.v.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize().multiplyScalar(0.6 + Math.random() * 1.2).addScaledVector(dir, 0.8);
+      }
+    }
+    for (i = 0; i < VR.fxP.length; i++) {
+      var pp = VR.fxP[i]; if (pp.life <= 0) continue; pp.life -= dt;
+      if (pp.life <= 0) { P[i * 3 + 1] = -100; continue; }
+      if (kind === "fire") pp.v.y += dt * 1.2; else pp.v.y -= dt * 1.5;
+      P[i * 3] += pp.v.x * dt; P[i * 3 + 1] += pp.v.y * dt; P[i * 3 + 2] += pp.v.z * dt;
+    }
+    VR.fxPts.geometry.attributes.position.needsUpdate = true;
+    VR.fxPts.material.color.set(kind === "fire" ? mix(col, "#ffb000", 0.35) : col); VR.fxPts.material.size = kind === "fire" ? 0.09 : 0.045;
   }
 
   /* ---------- crowd energy + applause ---------- */
@@ -12024,7 +12433,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (VR.mouse) { VR.ray.setFromCamera(VR.mouse, VR.cam); var h = VR.ray.intersectObject(VR.menu, false); if (h.length) vrMenuHit(h[0].uv, VR.mouseClick); else { if (VR.hover) { VR.hover = null; VR.menuDirty = true; } if (VR.mouseClick && VR.view === "keys" && VR.kbKeys) { var kh2 = VR.ray.intersectObjects(VR.kbKeys, false); if (kh2.length) vrKeyHit(kh2[0].object.userData.m); } } }
       VR.mouseClick = false;
     } else { vrPads(dt); VR.ctrls.forEach(function (c) { vrPoint(c, false); }); vrGrab(); }
-    vrEnergy(dt); vrCrowdPose(now / 1000); vrStepParticles(dt);
+    vrEnergy(dt); vrCrowdPose(now / 1000); vrStepParticles(dt); vrFx(dt);
     (VR.beams || []).forEach(function (b, i) { var a = now / 1000 * 0.6 + b.ph; b.m.rotation.z = Math.sin(a) * 0.35; b.m.rotation.x = Math.cos(a * 0.8) * 0.25; b.m.material.opacity = 0.06 + VR.energy * 0.14; });
     if (VR.view === "wall" && VR.frameN % (VR.xr ? 2 : 1) === 0) { vrDrawWall(VR.wallC, now); VR.wallT.needsUpdate = true; }
     if (VR.view === "tuner" && VR.frameN % 2 === 0) { vrDrawTuner(VR.tunC); VR.tunT.needsUpdate = true; }
