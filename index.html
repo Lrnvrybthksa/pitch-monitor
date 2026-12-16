@@ -3148,7 +3148,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function cpB(i) { var j = cpJ(i); return j != null && j >= 0 && j < CP.tb.length && CP.tb[j] != null ? CP.tb[j] - CP.key : null; }
   /* time-warp: dynamic time warping on 50 ms frames, inside ±4 s of the straight line-up, cost = how far apart the note names are */
   function cpWarp() {
-    var A = CP.ta, B = CP.tb, S = 5, na = Math.ceil(A.length / S), nb = Math.ceil(B.length / S), lag = Math.round(CP.lag / CP.hop / S), W = 80, INF = 1e9, i, j;
+    var A = CP.ta, B = CP.tb, S = 5, na = Math.ceil(A.length / S), nb = Math.ceil(B.length / S), lag = Math.round(CP.lag / CP.hop / S), W = 120, INF = 1e9, i, j;
     function pick(T, k) { var v = [], z; for (z = k * S; z < Math.min(T.length, k * S + S); z++) if (T[z] != null) v.push(T[z]); return v.length >= 2 ? median(v) : null; }
     var a = [], b = []; for (i = 0; i < na; i++) a.push(pick(A, i)); for (j = 0; j < nb; j++) b.push(pick(B, j));
     var oct = $("cp-oct").checked, key = CP.key;
@@ -3166,10 +3166,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if ((q = at(i, j - 1)) >= 0 && D[q] + 0.3 < best) { best = D[q] + 0.3; from = 3; }
       var me = at(i, j); D[me] = best + c0; P[me] = from;
     }
-    var bi = na - 1, bj = -1, bv = INF;
-    for (j = bi + lag - W; j <= bi + lag + W; j++) { var m2 = at(bi, j); if (m2 >= 0 && j >= 0 && j < nb && D[m2] < bv) { bv = D[m2]; bj = j; } }
+    /* the end can be wherever one of the two recordings ends (they don't need the same length) */
+    var bi = -1, bj = -1, bv = INF, ii;
+    for (ii = 0; ii < na; ii++) for (j = ii + lag - W; j <= ii + lag + W; j++) {
+      if (j < 0 || j >= nb || (ii !== na - 1 && j !== nb - 1)) continue;
+      var m2 = at(ii, j); if (m2 >= 0 && D[m2] < INF) { var v2 = D[m2] / (ii + j + 2); if (v2 < bv) { bv = v2; bi = ii; bj = j; } }
+    }
     if (bj < 0) return null;
     var mapA = new Array(na); i = bi; j = bj;
+    for (ii = bi + 1; ii < na; ii++) mapA[ii] = bj + (ii - bi);
     while (i >= 0 && j >= 0) {
       if (mapA[i] == null) mapA[i] = j;
       var k2 = at(i, j), f = k2 >= 0 ? P[k2] : 0;
@@ -3266,12 +3271,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (!z || z >= D) return [0, Math.max(1, D)];
     var a = clamp(CP.pos, 0, D - z); return [a, a + z];
   }
-  function cpRender(c, w, h, t0, t1, k, F) {
+  function cpRender(c, w, h, t0, t1, k, F, fixed) {
     var A = CP.ta, n = A.length, lo = 200, hi = -200, i, tol = cpTol();
     var i0 = Math.max(0, Math.floor(t0 / CP.hop)), i1 = Math.min(n - 1, Math.ceil(t1 / CP.hop));
     var vals = [];
     for (i = i0; i <= i1; i++) { var a = A[i], b = cpB(i); if (a != null) vals.push(a); if (b != null) vals.push($("cp-oct").checked && a != null ? a + cpDiff(a, b) / 100 : b); }
-    if (vals.length > 10) { vals.sort(function (x, y) { return x - y; }); lo = vals[Math.floor(vals.length * 0.02)]; hi = vals[Math.floor(vals.length * 0.98)]; }
+    if (vals.length > 10) { vals.sort(function (x, y) { return x - y; }); lo = vals[Math.floor(vals.length * 0.03)]; hi = vals[Math.floor(vals.length * 0.97)]; }
+    if (fixed) { lo = fixed[0]; hi = fixed[1]; }
     if (hi < lo) { lo = 55; hi = 72; }
     lo = Math.floor(lo) - 2; hi = Math.ceil(hi) + 2; if (hi - lo < 12) { var mid = (hi + lo) / 2; lo = Math.floor(mid - 6); hi = Math.ceil(mid + 6); }
     var L = 46 * k, X = function (t) { return L + (t - t0) / (t1 - t0) * (w - L - 6 * k); }, Y = function (m) { return (hi - m) / (hi - lo) * h; };
@@ -3364,7 +3370,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("cp-pos").addEventListener("input", function () { CP.pos = +this.value; if (CP.playing) cpStop(); cpDraw(); });
   $("cp-zoom").addEventListener("change", function () { cpDraw(); });
   $("cp-tol").addEventListener("change", cpRefresh); $("cp-tolc").addEventListener("input", cpRefresh); $("cp-oct").addEventListener("change", function () { CP.warp = null; cpRefresh(); });
-  $("cp-warp").addEventListener("change", function () { CP.warp = null; if (CP.playing) cpStop(); cpRefresh(); if (this.checked && CP.warp) { var dr = cpDrift(); $("cp-msg").textContent = "Following your timing: you were up to " + dr[1].toFixed(2) + " s late and " + dr[0].toFixed(2) + " s early compared with the start."; } });
+  $("cp-warp").addEventListener("change", function () { CP.warp = null; if (CP.playing) cpStop(); cpRefresh(); if (this.checked && !CP.warp) $("cp-msg").textContent = "Couldn't follow the timing on these two; using the straight line-up."; if (this.checked && CP.warp) { var dr = cpDrift(); $("cp-msg").textContent = "Following your timing: you were up to " + dr[1].toFixed(2) + " s late and " + dr[0].toFixed(2) + " s early compared with the start."; } });
   $("cp-key-d").addEventListener("click", function () { CP.key = clamp(CP.key - 1, -12, 12); CP.warp = null; cpRefresh(); });
   $("cp-key-u").addEventListener("click", function () { CP.key = clamp(CP.key + 1, -12, 12); CP.warp = null; cpRefresh(); });
   $("cp-off").addEventListener("input", function () { CP.lag = +this.value / 100; CP.warp = null; if (CP.playing) cpStop(); cpRefresh(); });
@@ -3399,6 +3405,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     var D = cpDur(), per = 20, rows = Math.max(1, Math.ceil(D / per)), W = 1600, rowH = 300, gap = 50, F = "system-ui, -apple-system, 'Segoe UI', sans-serif";
     var stH = Math.ceil(CP.pairs.length / 5) * 74 + 10, top = 176 + stH, H = Math.min(30000, top + rows * (rowH + gap) + 30);
     rows = Math.floor((H - top - 30) / (rowH + gap)); per = Math.max(per, Math.ceil(D / rows));
+    /* one note range for every row (1st–99th percentile of the whole song), so rows line up and rare blips don't squash them */
+    var all = [], A2 = CP.ta; for (var q = 0; q < A2.length; q += 2) { if (A2[q] != null) all.push(A2[q]); var bq2 = cpB(q); if (bq2 != null) all.push($("cp-oct").checked && A2[q] != null ? A2[q] + cpDiff(A2[q], bq2) / 100 : bq2); }
+    all.sort(function (x, y) { return x - y; });
+    var fx = all.length ? [all[Math.floor(all.length * 0.01)], all[Math.floor(all.length * 0.99)]] : [55, 72];
     var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
     c.fillStyle = TH.text; c.font = "700 34px " + F; c.fillText("Cover vs original", 40, 56);
@@ -3412,7 +3422,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     for (var r = 0; r < rows; r++) {
       var a = r * per, b = Math.min(D, a + per), y0 = top + r * (rowH + gap);
       c.fillStyle = TH.text; c.font = "600 20px " + F; c.textAlign = "left"; c.fillText(fmt(a) + " – " + fmt(b), 40, y0 - 12);
-      c.save(); c.translate(40, y0); cpRender(c, (W - 80) * (b - a) / per, rowH, a, b, 1.6, F); c.restore();
+      c.save(); c.translate(40, y0); cpRender(c, (W - 80) * (b - a) / per, rowH, a, b, 1.6, F, fx); c.restore();
     }
     cv.toBlob(function (blob) {
       if (!blob) return; var url = URL.createObjectURL(blob);
