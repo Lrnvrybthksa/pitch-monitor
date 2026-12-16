@@ -489,6 +489,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <label class="fld">BPM<input type="number" id="sp-bpm" min="40" max="240" step="0.5" placeholder="auto"></label>
       <label class="fld">Hear the melody<select id="sp-hear"><option value="orig">As recorded</option><option value="both">Recording + instrument</option><option value="notes">Instrument only</option></select></label>
       <label class="fld">Instrument<select id="sp-inst"></select></label>
+      <label class="fld">Instrument follows<select id="sp-follow"><option value="voice">The singer (slides, vibrato)</option><option value="notes">The notes (clean, like MIDI)</option></select></label>
       <button type="button" class="ghost" id="sp-midi" style="align-self:end">Save melody as MIDI</button>
     </div>
     <p class="small" id="sp-msg" hidden style="margin:0"></p>
@@ -4232,8 +4233,67 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("nm-use").addEventListener("change", function (e) { NM.on = e.target.checked; });
   $("nm-play").addEventListener("change", function (e) { NM.play = e.target.value; if (song.playing) { songPause(); songPlay(); } });
   /* note playback: notes go through their own gain node so Pause can silence them at once */
+  /* the instrument follows the singer's real pitch line: one held sound per sung phrase, bent along every slide and vibrato */
+  function followRuns() {
+    var tr = song.track, hop = song.hop, runs = [], cur = null, gap = 0, i;
+    for (i = 0; i < tr.length; i++) {
+      var v = tr[i];
+      if (v == null) { if (cur) { gap++; if (gap > 6) { runs.push(cur); cur = null; gap = 0; } } continue; }
+      if (cur && cur.p.length && Math.abs(v - cur.p[cur.p.length - 1]) > 2.5 && gap === 0) { runs.push(cur); cur = null; }
+      if (!cur) cur = { i0: i, p: [] };
+      while (gap > 0) { cur.p.push(cur.p[cur.p.length - 1]); gap--; }
+      cur.p.push(v);
+    }
+    if (cur) runs.push(cur);
+    return runs.filter(function (r) { return r.p.length * hop >= 0.07; }).map(function (r) {
+      var sm = r.p.map(function (x, k) { var w = r.p.slice(Math.max(0, k - 2), k + 3).slice().sort(function (a, b) { return a - b; }); return w[w.length >> 1]; });
+      return { t0: r.i0 * hop, t1: (r.i0 + sm.length) * hop, p: sm, med: median(sm) };
+    });
+  }
+  function followStart(gnode, inst, base, off, rate) {
+    if (!NM.runs || NM.runsFor !== song.track) { NM.runs = followRuns(); NM.runsFor = song.track; }
+    var R = NM.runs, hop = song.hop, sh = song.shift || 0, loopOn = song.loopOn && song.loopB > song.loopA;
+    var cycOff = off, cycBase = base, end = loopOn ? song.loopB : 1e9, k = 0;
+    while (k < R.length && R[k].t1 <= off) k++;
+    function play(r) {
+      var a0 = Math.max(r.t0, cycOff), a1 = Math.min(r.t1, end); if (a1 - a0 < 0.05) return;
+      var pk = pickSample(inst, r.med + sh), st = cycBase + (a0 - cycOff) / rate, dur = (a1 - a0) / rate;
+      if (!pk || !pk.s) { synth(ac, gnode, inst, Math.round(r.med + sh), st, Math.max(0.08, dur)); return; }
+      var smp = pk.s, oct = pk.midi - (r.med + sh), cset = CORR[SAMPLED[inst]], fix = (cset && cset[smp.midi]) || 0;
+      var i0 = Math.max(0, Math.round((a0 - r.t0) / hop)), i1 = Math.min(r.p.length, Math.round((a1 - r.t0) / hop)); if (i1 - i0 < 2) return;
+      var curve = new Float32Array(i1 - i0);
+      for (var q = i0; q < i1; q++) curve[q - i0] = Math.pow(2, (r.p[q] + sh + oct - smp.midi - fix / 100) / 12) * (a4 / 440);
+      var ps = ac.createBufferSource(), g = ac.createGain(), G = 0.8 / (smp.peak || 1);
+      ps.buffer = smp.buf;
+      var slp = SLOOP[SAMPLED[inst]] && SLOOP[SAMPLED[inst]][smp.midi];
+      if (slp) { ps.loop = true; ps.loopStart = smp.start + 0.002 + slp[0]; ps.loopEnd = smp.start + 0.002 + slp[1]; }
+      var t = Math.max(st, ac.currentTime + 0.01), skip = Math.min(curve.length - 2, Math.max(0, Math.round((t - st) * rate / hop)));
+      if (skip > 0) curve = curve.subarray(skip);
+      ps.playbackRate.value = curve[0];
+      try { ps.playbackRate.setValueCurveAtTime(curve, t, Math.max(0.02, st + dur - t)); } catch (e) { ps.playbackRate.setValueAtTime(curve[0], t); }
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(G, t + 0.02); g.gain.setValueAtTime(G, Math.max(t + 0.02, st + dur - 0.05)); g.gain.linearRampToValueAtTime(0, st + dur + 0.03);
+      ps.connect(g); g.connect(gnode); ps.start(t, smp.start); ps.stop(st + dur + 0.08);
+    }
+    function tick() {
+      if (NM.gain !== gnode) return;
+      for (var guard = 0; guard < 4; guard++) {
+        var horizon = cycOff + (ac.currentTime - cycBase + 1.2) * rate;
+        while (k < R.length && R[k].t0 < Math.min(horizon, end)) play(R[k++]);
+        if (!loopOn || horizon < end) break;
+        /* next pass of the loop */
+        cycBase += (end - cycOff) / rate; cycOff = song.loopA; k = 0; while (k < R.length && R[k].t1 <= cycOff) k++;
+      }
+    }
+    tick(); NM.sched = setInterval(tick, 200);
+  }
   function nmStartNotes() {
     nmStopNotes();
+    if (NM.play !== "orig" && prefs.spFollow !== "notes" && song.track) {
+      var gf = ac.createGain(); gf.gain.value = 0.9; gf.connect(master()); NM.gain = gf;
+      var instF = $("nm-snd").value; loadSamples(instF).then(null, function () {});
+      followStart(gf, instF, song.startAt || ac.currentTime + 0.03, song.offset, song.speed || 1);
+      return;
+    }
     if (NM.play === "orig" || !NM.notes.length) return;
     var gnode = ac.createGain(); gnode.gain.value = 0.9; gnode.connect(master()); NM.gain = gnode;
     var inst = $("nm-snd").value, base = ac.currentTime + 0.05, off = song.offset, rate = song.speed || 1;
@@ -4673,6 +4733,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("sp-line").addEventListener("change", function () { prefs.songLine = this.value; savePrefs(); });
   $("sp-hear").addEventListener("change", function () { $("nm-play").value = this.value; $("nm-play").dispatchEvent(new Event("change")); if (this.value !== "orig" && (!NM.notes || !NM.notes.length)) spMsg("The note map isn't ready yet; open Note map once the song is charted."); else spMsg(this.value === "notes" ? "Hearing the melody on " + $("sp-inst").selectedOptions[0].textContent + " only." : this.value === "both" ? "Recording plus the melody on " + $("sp-inst").selectedOptions[0].textContent + "." : "As recorded."); });
   $("sp-inst").addEventListener("change", function () { prefs.spInst = this.value; savePrefs(); $("nm-snd").value = this.value; if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
+  $("sp-follow").value = prefs.spFollow || "voice";
+  $("sp-follow").addEventListener("change", function () { prefs.spFollow = this.value; savePrefs(); if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } spMsg(this.value === "voice" ? "The instrument now follows the singer: every slide, scoop and vibrato." : "The instrument plays clean notes from the note map (like the MIDI file)."); });
   $("sp-midi").addEventListener("click", function () {
     if (!NM.notes || !NM.notes.length) { spMsg("No notes yet. Wait until the song is charted (the note map builds then)."); return; }
     var ev = NM.notes.map(function (n) { return { t: n.t0, d: Math.max(0.05, n.t1 - n.t0), m: n.m + (song.shift || 0), v: 96 }; });
