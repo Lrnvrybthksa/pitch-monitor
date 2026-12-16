@@ -375,6 +375,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <div class="row">
         <label class="check" style="flex:1"><input type="checkbox" id="cp-oct"> Ignore octave (I sing it an octave lower or higher)</label>
       </div>
+      <div class="row">
+        <label class="check" style="flex:1"><input type="checkbox" id="cp-warp"> Follow my timing (if my cover speeds up or slows down)</label>
+      </div>
       <div class="tol-row"><span>Key shift of my cover</span><b id="cp-key">same key</b></div>
       <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-key-d" style="flex:1;min-width:0">− half step</button><button type="button" class="ghost" id="cp-key-u" style="flex:1;min-width:0">+ half step</button></div>
       <div class="tol-row"><span>My cover starts</span><b id="cp-offv">0.00 s</b></div>
@@ -382,8 +385,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-off-d" style="flex:1;min-width:0">− 0.05 s</button><button type="button" class="ghost" id="cp-auto" style="flex:1.4;min-width:0">Auto-align</button><button type="button" class="ghost" id="cp-off-u" style="flex:1;min-width:0">+ 0.05 s</button></div>
       <div id="cp-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px"></div>
       <div class="row" style="align-items:center;gap:10px;font-size:13px">
-        <span><i style="display:inline-block;width:18px;height:4px;background:var(--text,#fff);opacity:.45;vertical-align:middle"></i> Original</span>
-        <span><i style="display:inline-block;width:18px;height:4px;background:var(--good);vertical-align:middle"></i> Me, matching</span>
+        <span><i style="display:inline-block;width:18px;height:6px;background:var(--good);opacity:.55;vertical-align:middle;border-radius:3px"></i> Matching (lines merge)</span>
+        <span><i style="display:inline-block;width:18px;height:5px;background:var(--text,#fff);opacity:.45;vertical-align:middle"></i> Original</span>
         <span><i style="display:inline-block;width:18px;height:4px;background:var(--warn);vertical-align:middle"></i> Me, off</span>
       </div>
       <canvas id="cp-canvas" style="width:100%;height:300px;border-radius:12px;touch-action:pan-y" aria-label="Original and cover pitch lines"></canvas>
@@ -3141,7 +3144,42 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function cpTol() { var v = $("cp-tol").value; return v === "c" ? clamp(+$("cp-tolc").value || 35, 1, 300) : +v; }
   function cpDur() { return CP.ta ? CP.ta.length * CP.hop : 0; }
   /* cover pitch at original time t (seconds), already moved by the key shift */
-  function cpB(i) { var j = i + Math.round(CP.lag / CP.hop); return j >= 0 && j < CP.tb.length && CP.tb[j] != null ? CP.tb[j] - CP.key : null; }
+  function cpJ(i) { return CP.warp && $("cp-warp").checked ? CP.warp[i] : i + Math.round(CP.lag / CP.hop); }
+  function cpB(i) { var j = cpJ(i); return j != null && j >= 0 && j < CP.tb.length && CP.tb[j] != null ? CP.tb[j] - CP.key : null; }
+  /* time-warp: dynamic time warping on 50 ms frames, inside ±4 s of the straight line-up, cost = how far apart the note names are */
+  function cpWarp() {
+    var A = CP.ta, B = CP.tb, S = 5, na = Math.ceil(A.length / S), nb = Math.ceil(B.length / S), lag = Math.round(CP.lag / CP.hop / S), W = 80, INF = 1e9, i, j;
+    function pick(T, k) { var v = [], z; for (z = k * S; z < Math.min(T.length, k * S + S); z++) if (T[z] != null) v.push(T[z]); return v.length >= 2 ? median(v) : null; }
+    var a = [], b = []; for (i = 0; i < na; i++) a.push(pick(A, i)); for (j = 0; j < nb; j++) b.push(pick(B, j));
+    var oct = $("cp-oct").checked, key = CP.key;
+    function cost(x, y) {
+      if (x == null && y == null) return 0; if (x == null || y == null) return 1.2;
+      var d = y - key - x; if (oct) d = (((d + 6) % 12) + 12) % 12 - 6; return Math.min(3, Math.abs(d));
+    }
+    var Wd = 2 * W + 1, D = new Float32Array(na * Wd).fill(INF), P = new Int8Array(na * Wd);
+    function at(i2, j2) { var k = j2 - (i2 + lag) + W; return k < 0 || k >= Wd ? -1 : i2 * Wd + k; }
+    for (i = 0; i < na; i++) for (j = i + lag - W; j <= i + lag + W; j++) {
+      if (j < 0 || j >= nb) continue;
+      var c0 = cost(a[i], b[j]), best = i === 0 ? (j <= Math.max(0, lag) + W ? 0 : INF) : INF, from = 0, q;
+      if (i > 0 && (q = at(i - 1, j - 1)) >= 0 && D[q] < best) { best = D[q]; from = 1; }
+      if (i > 0 && (q = at(i - 1, j)) >= 0 && D[q] + 0.3 < best) { best = D[q] + 0.3; from = 2; }
+      if ((q = at(i, j - 1)) >= 0 && D[q] + 0.3 < best) { best = D[q] + 0.3; from = 3; }
+      var me = at(i, j); D[me] = best + c0; P[me] = from;
+    }
+    var bi = na - 1, bj = -1, bv = INF;
+    for (j = bi + lag - W; j <= bi + lag + W; j++) { var m2 = at(bi, j); if (m2 >= 0 && j >= 0 && j < nb && D[m2] < bv) { bv = D[m2]; bj = j; } }
+    if (bj < 0) return null;
+    var mapA = new Array(na); i = bi; j = bj;
+    while (i >= 0 && j >= 0) {
+      if (mapA[i] == null) mapA[i] = j;
+      var k2 = at(i, j), f = k2 >= 0 ? P[k2] : 0;
+      if (f === 1) { i--; j--; } else if (f === 2) i--; else if (f === 3) j--; else break;
+    }
+    for (i = 0; i < na; i++) if (mapA[i] == null) mapA[i] = i > 0 ? mapA[i - 1] + 1 : i + lag;
+    var out = new Array(A.length);
+    for (i = 0; i < A.length; i++) { var x0 = Math.floor(i / S), x1 = Math.min(na - 1, x0 + 1), fr = (i % S) / S; out[i] = Math.round((mapA[x0] * (1 - fr) + mapA[x1] * fr) * S + (i % S) * 0); }
+    return out;
+  }
   function cpDiff(a, b) { var d = b - a; if ($("cp-oct").checked) d = (((d + 6) % 12) + 12) % 12 - 6; return d * 100; }
   function cpLoad(which, file) {
     if (!file) return;
@@ -3153,6 +3191,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
           .then(function (r) { CP[which] = { buf: buf, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40) }; CP["t" + which] = r.track; CP.hop = r.hop; });
       })
       .then(function () {
+        CP.warp = null;
         if (!CP.ta || !CP.tb) { $("cp-msg").textContent = (CP.ta ? "Original" : "Cover") + " ready. Now load " + (CP.ta ? "your cover." : "the original."); return; }
         cpAlign(true);
         $("cp-main").hidden = false;
@@ -3172,7 +3211,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }
     for (L = -R; L <= R; L += step) { sc = score(L); if (sc > best) { best = sc; bl = L; } }
     for (L = bl - step; L <= bl + step; L++) { sc = score(L); if (sc > best) { best = sc; bl = L; } }
-    CP.lag = bl * CP.hop;
+    CP.lag = bl * CP.hop; CP.warp = null;
     if (guessKey) {
       var ds = [];
       for (i = 0; i < n; i += 2) { j = i + bl; if (j >= 0 && j < B.length && A[i] != null && B[j] != null) ds.push(B[j] - A[i]); }
@@ -3189,6 +3228,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     $("cp-key").textContent = CP.key === 0 ? "same key" : (CP.key > 0 ? "+" : "") + CP.key;
     $("cp-offv").textContent = (CP.lag >= 0 ? "+" : "") + CP.lag.toFixed(2) + " s";
     $("cp-tolc-w").hidden = $("cp-tol").value !== "c";
+    if ($("cp-warp").checked && !CP.warp) { $("cp-msg").textContent = "Following your timing…"; CP.warp = cpWarp(); }
     cpStats(); cpDraw();
   }
   function cpStats() {
@@ -3249,21 +3289,38 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillStyle = GOOD; c.globalAlpha = 0.12;
     for (i = i0; i <= i1; i++) { if (A[i] == null) continue; c.fillRect(X(i * CP.hop), Y(A[i] + tol / 100), Math.max(1, X((i + 1) * CP.hop) - X(i * CP.hop)), Math.max(1, Y(A[i] - tol / 100) - Y(A[i] + tol / 100))); }
     c.globalAlpha = 1;
-    c.lineCap = "round"; c.lineWidth = 4 * k; c.strokeStyle = TH.text; c.globalAlpha = 0.45; c.beginPath();
-    for (i = i0 + 1; i <= i1; i++) { if (A[i] == null || A[i - 1] == null || Math.abs(A[i] - A[i - 1]) > 0.75) continue; c.moveTo(X((i - 1) * CP.hop), Y(A[i - 1])); c.lineTo(X(i * CP.hop), Y(A[i])); }
-    c.stroke(); c.globalAlpha = 1; c.lineWidth = 2.4 * k;
+    /* original: grey where I'm off or silent; where I match, both lines turn the match color and blend (see-through) */
+    var mt = new Array(i1 + 1);
+    for (i = i0; i <= i1; i++) { var bq = cpB(i); mt[i] = A[i] != null && bq != null && Math.abs(cpDiff(A[i], bq)) <= tol; }
+    /* draw runs of the same style as one stroke each, so see-through lines stay even */
+    function runs(pts, styleOf) {
+      var cur = null;
+      function flush() { if (cur && cur.p.length > 1) { c.strokeStyle = cur.s[0]; c.globalAlpha = cur.s[1]; c.beginPath(); c.moveTo(cur.p[0][0], cur.p[0][1]); for (var z = 1; z < cur.p.length; z++) c.lineTo(cur.p[z][0], cur.p[z][1]); c.stroke(); } cur = null; }
+      pts.forEach(function (pt) {
+        if (!pt) { flush(); return; }
+        var st = styleOf(pt), key2 = st[0] + st[1];
+        if (cur && cur.k !== key2) { var last = cur.p[cur.p.length - 1]; flush(); cur = { k: key2, s: st, p: [last] }; }
+        if (!cur) cur = { k: key2, s: st, p: [] };
+        cur.p.push([pt.x, pt.y]);
+      });
+      flush(); c.globalAlpha = 1;
+    }
+    c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = 5 * k;
+    var op = [];
+    for (i = i0; i <= i1; i++) { if (A[i] == null || (i > i0 && A[i - 1] != null && Math.abs(A[i] - A[i - 1]) > 0.75)) op.push(null); if (A[i] != null) op.push({ x: X(i * CP.hop), y: Y(A[i]), m: mt[i] }); }
+    runs(op, function (pt) { return pt.m ? [GOOD, 0.35] : [TH.text, 0.45]; });
+    c.lineWidth = 2.4 * k;
     /* the cover is drawn in the original's octave when "ignore octave" is on; where the original is silent, the cover keeps the octave it was in a moment before */
-    var oct = $("cp-oct").checked, prevSh = null, prevOff = 0;
+    var oct = $("cp-oct").checked, prevSh = null, prevOff = 0, cp2 = [];
     for (i = i0; i <= i1; i++) {
-      var q = cpB(i); if (q == null) { prevSh = null; continue; }
+      var q = cpB(i); if (q == null) { prevSh = null; cp2.push(null); continue; }
       var a1 = A[i], d = a1 != null ? cpDiff(a1, q) : null, sh;
       if (oct && a1 != null) { sh = a1 + d / 100; prevOff = sh - q; } else sh = q + (oct ? prevOff : 0);
-      if (prevSh != null && Math.abs(sh - prevSh) <= 0.75) {
-        c.strokeStyle = d == null ? TH.muted : Math.abs(d) <= tol ? GOOD : WARN;
-        c.beginPath(); c.moveTo(X((i - 1) * CP.hop), Y(prevSh)); c.lineTo(X(i * CP.hop), Y(sh)); c.stroke();
-      }
+      if (prevSh != null && Math.abs(sh - prevSh) > 0.75) cp2.push(null);
+      cp2.push({ x: X(i * CP.hop), y: Y(sh), d: d });
       prevSh = sh;
     }
+    runs(cp2, function (pt) { return pt.d == null ? [TH.muted, 1] : Math.abs(pt.d) <= tol ? [GOOD, 0.6] : [WARN, 1]; });
     c.restore();
     return { X: X };
   }
@@ -3292,7 +3349,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       var t0 = ac.currentTime + 0.05, from = cpWin()[0], na = ac.createBufferSource(), nb = ac.createBufferSource();
       na.buffer = CP.a.buf; nb.buffer = CP.b.buf; na.connect(CP.ga); nb.connect(CP.gb);
       na.start(t0, from);
-      var pb = from + CP.lag; if (pb >= 0) nb.start(t0, pb); else nb.start(t0 - pb, 0);
+      var j0 = cpJ(Math.round(from / CP.hop)), pb = j0 != null ? j0 * CP.hop : from + CP.lag; if (pb >= 0) nb.start(t0, pb); else nb.start(t0 - pb, 0);
       na.onended = function () { if (CP.nodes[0] === na) cpStop(); };
       CP.nodes = [na, nb]; CP.from = from; CP.startAt = t0; CP.playing = true; $("cp-play").textContent = "Stop";
       (function tick() {
@@ -3306,13 +3363,20 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("cp-play").addEventListener("click", function () { if (CP.playing) cpStop(); else cpPlay(); });
   $("cp-pos").addEventListener("input", function () { CP.pos = +this.value; if (CP.playing) cpStop(); cpDraw(); });
   $("cp-zoom").addEventListener("change", function () { cpDraw(); });
-  $("cp-tol").addEventListener("change", cpRefresh); $("cp-tolc").addEventListener("input", cpRefresh); $("cp-oct").addEventListener("change", cpRefresh);
-  $("cp-key-d").addEventListener("click", function () { CP.key = clamp(CP.key - 1, -12, 12); cpRefresh(); });
-  $("cp-key-u").addEventListener("click", function () { CP.key = clamp(CP.key + 1, -12, 12); cpRefresh(); });
-  $("cp-off").addEventListener("input", function () { CP.lag = +this.value / 100; if (CP.playing) cpStop(); cpRefresh(); });
-  $("cp-off-d").addEventListener("click", function () { CP.lag = Math.round((CP.lag - 0.05) * 100) / 100; $("cp-off").value = Math.round(CP.lag * 100); cpRefresh(); });
-  $("cp-off-u").addEventListener("click", function () { CP.lag = Math.round((CP.lag + 0.05) * 100) / 100; $("cp-off").value = Math.round(CP.lag * 100); cpRefresh(); });
-  $("cp-auto").addEventListener("click", function () { cpStop(); cpAlign(true); });
+  $("cp-tol").addEventListener("change", cpRefresh); $("cp-tolc").addEventListener("input", cpRefresh); $("cp-oct").addEventListener("change", function () { CP.warp = null; cpRefresh(); });
+  $("cp-warp").addEventListener("change", function () { CP.warp = null; if (CP.playing) cpStop(); cpRefresh(); if (this.checked && CP.warp) { var dr = cpDrift(); $("cp-msg").textContent = "Following your timing: you were up to " + dr[1].toFixed(2) + " s late and " + dr[0].toFixed(2) + " s early compared with the start."; } });
+  $("cp-key-d").addEventListener("click", function () { CP.key = clamp(CP.key - 1, -12, 12); CP.warp = null; cpRefresh(); });
+  $("cp-key-u").addEventListener("click", function () { CP.key = clamp(CP.key + 1, -12, 12); CP.warp = null; cpRefresh(); });
+  $("cp-off").addEventListener("input", function () { CP.lag = +this.value / 100; CP.warp = null; if (CP.playing) cpStop(); cpRefresh(); });
+  $("cp-off-d").addEventListener("click", function () { CP.lag = Math.round((CP.lag - 0.05) * 100) / 100; CP.warp = null; $("cp-off").value = Math.round(CP.lag * 100); cpRefresh(); });
+  $("cp-off-u").addEventListener("click", function () { CP.lag = Math.round((CP.lag + 0.05) * 100) / 100; CP.warp = null; $("cp-off").value = Math.round(CP.lag * 100); cpRefresh(); });
+  $("cp-auto").addEventListener("click", function () { cpStop(); CP.warp = null; cpAlign(true); });
+  /* how far the cover drifted from the straight line-up, in seconds (early, late) */
+  function cpDrift() {
+    if (!CP.warp) return [0, 0]; var base = Math.round(CP.lag / CP.hop), e = 0, l = 0;
+    for (var i = 0; i < CP.warp.length; i += 5) if (CP.ta[i] != null) { var d = (CP.warp[i] - i - base) * CP.hop; if (d > l) l = d; if (-d > e) e = -d; }
+    return [e, l];
+  }
   ["cp-v1", "cp-v2"].forEach(function (id, k) { $(id).addEventListener("input", function () { $(id + "v").textContent = this.value + "%"; var g = k ? CP.gb : CP.ga; if (g) g.gain.value = +this.value / 100; }); });
   function cpJump(d) {
     if (!CP.worst.length) return;
@@ -3339,9 +3403,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
     c.fillStyle = TH.text; c.font = "700 34px " + F; c.fillText("Cover vs original", 40, 56);
     c.fillStyle = TH.muted; c.font = "20px " + F;
-    c.fillText(CP.b.name + "  vs  " + CP.a.name + "  ·  match within ±" + cpTol() + "¢" + ($("cp-oct").checked ? " (octave ignored)" : "") + (CP.key ? "  ·  key shift " + (CP.key > 0 ? "+" : "") + CP.key : ""), 40, 92);
+    c.fillText(CP.b.name + "  vs  " + CP.a.name + "  ·  match within ±" + cpTol() + "¢" + ($("cp-oct").checked ? " (octave ignored)" : "") + (CP.key ? "  ·  key shift " + (CP.key > 0 ? "+" : "") + CP.key : "") + ($("cp-warp").checked ? "  ·  following my timing" : ""), 40, 92);
     var lx = 40; c.font = "18px " + F;
-    [[TH.text, 0.45, "Original"], [GOOD, 1, "Me, matching"], [WARN, 1, "Me, off"], [GOOD, 0.2, "the ±" + cpTol() + "¢ zone"]].forEach(function (lg) {
+    [[GOOD, 0.55, "Matching (lines merge)"], [TH.text, 0.45, "Original"], [WARN, 1, "Me, off"], [GOOD, 0.2, "the ±" + cpTol() + "¢ zone"]].forEach(function (lg) {
       c.fillStyle = lg[0]; c.globalAlpha = lg[1]; c.fillRect(lx, 112, 26, 8); c.globalAlpha = 1; c.fillStyle = TH.muted; c.fillText(lg[2], lx + 34, 122); lx += 34 + c.measureText(lg[2]).width + 28;
     });
     drawStatTiles(c, 40, 142, W - 80, CP.pairs, 5, F);
