@@ -385,13 +385,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-off-d" style="flex:1;min-width:0">− 0.05 s</button><button type="button" class="ghost" id="cp-auto" style="flex:1.4;min-width:0">Auto-align</button><button type="button" class="ghost" id="cp-off-u" style="flex:1;min-width:0">+ 0.05 s</button></div>
       <div id="cp-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px"></div>
       <div class="row" style="align-items:center;gap:10px;font-size:13px">
-        <span><i style="display:inline-block;width:18px;height:6px;background:var(--good);opacity:.55;vertical-align:middle;border-radius:3px"></i> Matching (lines merge)</span>
-        <span><i style="display:inline-block;width:18px;height:5px;background:var(--text,#fff);opacity:.45;vertical-align:middle"></i> Original</span>
+        <span><i style="display:inline-block;width:18px;height:9px;background:var(--good);opacity:.4;vertical-align:middle;border-radius:4px"></i> Original</span>
+        <span><i style="display:inline-block;width:18px;height:4px;background:var(--good);vertical-align:middle"></i> Me, matching</span>
         <span><i style="display:inline-block;width:18px;height:4px;background:var(--warn);vertical-align:middle"></i> Me, off</span>
+        <span><i id="cp-lg-note" style="display:inline-block;width:18px;height:4px;vertical-align:middle"></i> Me, original silent</span>
       </div>
-      <canvas id="cp-canvas" style="width:100%;height:300px;border-radius:12px;touch-action:pan-y" aria-label="Original and cover pitch lines"></canvas>
+      <canvas id="cp-canvas" style="width:100%;height:340px;border-radius:12px;touch-action:pan-y" aria-label="Original and cover pitch lines"></canvas>
       <input type="range" id="cp-pos" min="0" max="100" step="0.01" value="0" aria-label="Scroll through the song">
       <div class="row" style="align-items:center">
+        <label class="fld" style="flex:1">Height<select id="cp-span"><option value="13">1 octave</option><option value="25" selected>2 octaves</option><option value="37">3 octaves</option></select></label>
         <label class="fld" style="flex:1">View<select id="cp-zoom"><option value="8">8 s</option><option value="15" selected>15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="0">Whole song</option></select></label>
         <span class="small" id="cp-time" style="flex:1;text-align:right"></span>
       </div>
@@ -3271,75 +3273,92 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (!z || z >= D) return [0, Math.max(1, D)];
     var a = clamp(CP.pos, 0, D - z); return [a, a + z];
   }
-  function cpRender(c, w, h, t0, t1, k, F, fixed) {
-    var A = CP.ta, n = A.length, lo = 200, hi = -200, i, tol = cpTol();
-    var i0 = Math.max(0, Math.floor(t0 / CP.hop)), i1 = Math.min(n - 1, Math.ceil(t1 / CP.hop));
-    var vals = [];
-    for (i = i0; i <= i1; i++) { var a = A[i], b = cpB(i); if (a != null) vals.push(a); if (b != null) vals.push($("cp-oct").checked && a != null ? a + cpDiff(a, b) / 100 : b); }
-    if (vals.length > 10) { vals.sort(function (x, y) { return x - y; }); lo = vals[Math.floor(vals.length * 0.03)]; hi = vals[Math.floor(vals.length * 0.97)]; }
-    if (fixed) { lo = fixed[0]; hi = fixed[1]; }
-    if (hi < lo) { lo = 55; hi = 72; }
-    lo = Math.floor(lo) - 2; hi = Math.ceil(hi) + 2; if (hi - lo < 12) { var mid = (hi + lo) / 2; lo = Math.floor(mid - 6); hi = Math.ceil(mid + 6); }
-    var L = 46 * k, X = function (t) { return L + (t - t0) / (t1 - t0) * (w - L - 6 * k); }, Y = function (m) { return (hi - m) / (hi - lo) * h; };
+  /* same look as the Free chart: note lanes, the original as a wide soft band (like singing along with a song),
+     my line thin on top in the on-pitch / off-pitch colors, and a triangle at the playhead */
+  function cpRender(c, w, h, t0, t1, k, F, opt) {
+    opt = opt || {};
+    var A = CP.ta, n = A.length, i, tol = cpTol(), lo, hi;
+    if (opt.lo != null) { lo = opt.lo; hi = opt.hi; }
+    else { var sp = +$("cp-span").value || 25, cc = CP.cen == null ? 60 : CP.cen; lo = cc - sp / 2; hi = cc + sp / 2; }
+    var L = 34 * k, rowH = h / (hi - lo), MONO = "px ui-monospace, Menlo, Consolas, monospace";
+    var X = function (t) { return L + (t - t0) / (t1 - t0) * (w - L); }, Y = function (m) { return h - (m - lo) / (hi - lo) * h; };
+    var i0 = Math.max(0, Math.floor(t0 / CP.hop) - 1), i1 = Math.min(n - 1, Math.ceil(t1 / CP.hop) + 1);
+    /* where I am right now (for the lit lane and the triangle) */
+    var nowI = opt.now != null ? Math.round(opt.now / CP.hop) : null, curB = null, curOk = false;
+    if (nowI != null) for (var z = 0; z < 15 && curB == null; z++) { var q0 = cpB(nowI - z); if (q0 != null) { curB = q0; var a0 = A[nowI - z]; if (a0 != null) { var d0 = cpDiff(a0, q0); curOk = Math.abs(d0) <= tol; if ($("cp-oct").checked) curB = a0 + d0 / 100; } } }
     c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();
-    c.fillStyle = TH.bg; c.fillRect(0, 0, w, h);
-    for (var m = lo; m <= hi; m++) {
-      var pcm = ((m % 12) + 12) % 12;
-      if ([1, 3, 6, 8, 10].indexOf(pcm) < 0) { c.fillStyle = TH.text; c.globalAlpha = 0.05; c.fillRect(L, Y(m + 0.5), w - L, h / (hi - lo)); c.globalAlpha = 1; }
-      if (pcm === 0 || (hi - lo) <= 20) { c.fillStyle = TH.muted; c.font = (pcm === 0 ? "700 " : "") + Math.round(11 * k) + "px " + F; c.textAlign = "right"; c.textBaseline = "middle"; c.fillText(noteLabel(m), L - 5 * k, Y(m)); }
+    c.fillStyle = TH.chart || TH.bg; c.fillRect(0, 0, w, h);
+    var act = curB != null ? Math.round(curB) : null;
+    for (var fm = Math.ceil(lo); fm <= Math.floor(hi); fm++) {
+      var fy = Y(fm), fpc = ((fm % 12) + 12) % 12, bright = [1, 3, 6, 8, 10].indexOf(fpc) < 0, isAct = fm === act;
+      c.fillStyle = bright ? TH.rowA : TH.rowB; c.fillRect(L, fy - rowH / 2, w - L, rowH - 1);
+      if (isAct) { c.fillStyle = curOk ? rgba(GOOD, 0.3) : rgba(WARN, 0.3); c.fillRect(0, fy - rowH / 2, w, rowH - 1); }
+      if (fpc === 0 && !isAct) { c.fillStyle = TH.grid; c.fillRect(L, fy + rowH / 2 - 1, w - L, 1); }
+      if ((bright || isAct) && rowH >= 7 * k) {
+        c.font = (isAct || fpc === 0 ? "600 " : "") + Math.round((isAct ? 10 : 9) * k) + MONO; c.textBaseline = "middle"; c.textAlign = "left";
+        c.fillStyle = isAct ? (curOk ? GOOD : WARN) : fpc === 0 ? TH.text : TH.muted;
+        c.fillText(SHARP[fpc] + (Math.floor(fm / 12) - 1), 4 * k, fy);
+      }
     }
-    c.textBaseline = "alphabetic"; c.textAlign = "left";
-    var stepT = [1, 2, 5, 10, 15, 30, 60].filter(function (s3) { return (w - L) / (t1 - t0) * s3 >= 55 * k; })[0] || 120;
-    for (var s2 = Math.ceil(t0 / stepT) * stepT; s2 <= t1; s2 += stepT) { c.fillStyle = TH.muted; c.globalAlpha = 0.3; c.fillRect(X(s2), 0, 1, h); c.globalAlpha = 0.8; c.font = Math.round(10 * k) + "px " + F; c.fillText(fmt(s2), X(s2) + 3 * k, h - 4 * k); c.globalAlpha = 1; }
-    /* the tolerance band around the original */
-    c.fillStyle = GOOD; c.globalAlpha = 0.12;
-    for (i = i0; i <= i1; i++) { if (A[i] == null) continue; c.fillRect(X(i * CP.hop), Y(A[i] + tol / 100), Math.max(1, X((i + 1) * CP.hop) - X(i * CP.hop)), Math.max(1, Y(A[i] - tol / 100) - Y(A[i] + tol / 100))); }
-    c.globalAlpha = 1;
-    /* original: grey where I'm off or silent; where I match, both lines turn the match color and blend (see-through) */
-    var mt = new Array(i1 + 1);
-    for (i = i0; i <= i1; i++) { var bq = cpB(i); mt[i] = A[i] != null && bq != null && Math.abs(cpDiff(A[i], bq)) <= tol; }
-    /* draw runs of the same style as one stroke each, so see-through lines stay even */
-    function runs(pts, styleOf) {
-      var cur = null;
-      function flush() { if (cur && cur.p.length > 1) { c.strokeStyle = cur.s[0]; c.globalAlpha = cur.s[1]; c.beginPath(); c.moveTo(cur.p[0][0], cur.p[0][1]); for (var z = 1; z < cur.p.length; z++) c.lineTo(cur.p[z][0], cur.p[z][1]); c.stroke(); } cur = null; }
-      pts.forEach(function (pt) {
-        if (!pt) { flush(); return; }
-        var st = styleOf(pt), key2 = st[0] + st[1];
-        if (cur && cur.k !== key2) { var last = cur.p[cur.p.length - 1]; flush(); cur = { k: key2, s: st, p: [last] }; }
-        if (!cur) cur = { k: key2, s: st, p: [] };
-        cur.p.push([pt.x, pt.y]);
-      });
-      flush(); c.globalAlpha = 1;
-    }
-    c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = 5 * k;
-    var op = [];
-    for (i = i0; i <= i1; i++) { if (A[i] == null || (i > i0 && A[i - 1] != null && Math.abs(A[i] - A[i - 1]) > 0.75)) op.push(null); if (A[i] != null) op.push({ x: X(i * CP.hop), y: Y(A[i]), m: mt[i] }); }
-    runs(op, function (pt) { return pt.m ? [GOOD, 0.35] : [TH.text, 0.45]; });
-    c.lineWidth = 2.4 * k;
-    /* the cover is drawn in the original's octave when "ignore octave" is on; where the original is silent, the cover keeps the octave it was in a moment before */
-    var oct = $("cp-oct").checked, prevSh = null, prevOff = 0, cp2 = [];
+    c.textBaseline = "alphabetic";
+    var stepT = [1, 2, 5, 10, 15, 30, 60].filter(function (s3) { return (w - L) / (t1 - t0) * s3 >= 60 * k; })[0] || 120;
+    c.font = Math.round(9 * k) + MONO;
+    for (var s2 = Math.ceil(t0 / stepT) * stepT; s2 <= t1; s2 += stepT) { c.fillStyle = TH.grid; c.fillRect(X(s2), 0, 1, h); c.fillStyle = TH.muted; c.fillText(fmt(s2), X(s2) + 3 * k, h - 4 * k); }
+    /* original: wide soft band */
+    c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = Math.max(6 * k, rowH * 0.9); c.strokeStyle = rgba(mix(GOOD, TH.bg, 0.45), 0.85);
+    c.beginPath(); var on = false;
     for (i = i0; i <= i1; i++) {
-      var q = cpB(i); if (q == null) { prevSh = null; cp2.push(null); continue; }
-      var a1 = A[i], d = a1 != null ? cpDiff(a1, q) : null, sh;
-      if (oct && a1 != null) { sh = a1 + d / 100; prevOff = sh - q; } else sh = q + (oct ? prevOff : 0);
-      if (prevSh != null && Math.abs(sh - prevSh) > 0.75) cp2.push(null);
-      cp2.push({ x: X(i * CP.hop), y: Y(sh), d: d });
-      prevSh = sh;
+      var a = A[i]; if (a == null || (i > i0 && A[i - 1] != null && Math.abs(a - A[i - 1]) > 1.5)) { on = false; if (a == null) continue; }
+      if (!on) { c.moveTo(X(i * CP.hop), Y(a)); c.lineTo(X(i * CP.hop) + 0.1, Y(a)); on = true; } else c.lineTo(X(i * CP.hop), Y(a));
     }
-    runs(cp2, function (pt) { return pt.d == null ? [TH.muted, 1] : Math.abs(pt.d) <= tol ? [GOOD, 0.6] : [WARN, 1]; });
+    c.stroke();
+    /* me: thin line on top, colored by match */
+    c.lineWidth = 4 * k * (opt.thin || 1);
+    var oct = $("cp-oct").checked, prevSh = null, prevOff = 0, prevX = 0;
+    for (i = i0; i <= i1; i++) {
+      var qv = cpB(i); if (qv == null) { prevSh = null; continue; }
+      var a1 = A[i], d = a1 != null ? cpDiff(a1, qv) : null, sh;
+      if (oct && a1 != null) { sh = a1 + d / 100; prevOff = sh - qv; } else sh = qv + (oct ? prevOff : 0);
+      var xx = X(i * CP.hop);
+      if (prevSh != null && Math.abs(sh - prevSh) <= 0.75) {
+        c.strokeStyle = d == null ? TH.note : Math.abs(d) <= tol ? GOOD : WARN;
+        c.beginPath(); c.moveTo(prevX, Y(prevSh)); c.lineTo(xx, Y(sh)); c.stroke();
+      }
+      prevSh = sh; prevX = xx;
+    }
+    if (opt.now != null) {
+      var px = X(opt.now);
+      c.strokeStyle = "rgba(238,241,246,.5)"; c.lineWidth = 1; c.beginPath(); c.moveTo(px, 0); c.lineTo(px, h); c.stroke();
+      if (curB != null) {
+        var ay = Y(curB), ax = px + 4 * k;
+        c.fillStyle = curOk ? GOOD : WARN; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax - 16 * k, ay - 9 * k); c.lineTo(ax - 11 * k, ay); c.lineTo(ax - 16 * k, ay + 9 * k); c.closePath();
+        c.strokeStyle = TH.chart || TH.bg; c.lineWidth = 2.5 * k; c.stroke(); c.fill();
+      }
+    }
     c.restore();
     return { X: X };
   }
+  /* follow the melody up and down like the Free chart: aim at the original's note near time t, else my note */
+  function cpAim(t) {
+    var i = Math.round(t / CP.hop), z, v;
+    for (z = 0; z < 150; z++) { v = CP.ta[i + z]; if (v != null) return v; v = CP.ta[i - z]; if (v != null) return v; }
+    for (z = 0; z < 150; z++) { v = cpB(i + z); if (v != null) return v; }
+    return null;
+  }
   function cpDraw() {
     if (!CP.ta || !CP.tb) return;
-    var cv = $("cp-canvas"), w = cv.clientWidth || 340, h = 300, dpr = window.devicePixelRatio || 1;
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    $("cp-lg-note").style.background = TH.note;
+    var cv = $("cp-canvas"), w = cv.clientWidth || 340, h = cv.clientHeight || 340, dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var win = cpWin(), r = cpRender(c, w, h, win[0], win[1], 1, "system-ui, sans-serif");
-    var now = cpNow();
-    if (now != null && now >= win[0] && now <= win[1]) { c.fillStyle = TH.text; c.fillRect(r.X(now), 0, 2, h); }
-    var D = cpDur(); $("cp-pos").max = Math.max(0, D - (+$("cp-zoom").value || D)).toFixed(2); $("cp-pos").value = CP.pos;
-    $("cp-time").textContent = fmt(win[0]) + " – " + fmt(win[1]) + " of " + fmt(D);
+    var D = cpDur(), z = +$("cp-zoom").value || D, now = cpNow(), win;
+    if (now != null) { win = [now - z / 2, now + z / 2]; CP.pos = clamp(now - z / 2, 0, Math.max(0, D - z)); }
+    else win = cpWin();
+    var aim = cpAim(now != null ? now : (win[0] + win[1]) / 2);
+    if (aim != null) CP.cen = CP.cen == null || now == null ? aim : CP.cen + (aim - CP.cen) * 0.08;
+    cpRender(c, w, h, win[0], win[1], 1, "system-ui, sans-serif", { now: now });
+    $("cp-pos").max = Math.max(0, D - z).toFixed(2); $("cp-pos").value = CP.pos;
+    $("cp-time").textContent = fmt(Math.max(0, win[0])) + " – " + fmt(Math.min(D, win[1])) + " of " + fmt(D);
   }
   function cpNow() { return CP.playing ? CP.from + (ac.currentTime - CP.startAt) : null; }
   function cpStop() {
@@ -3352,7 +3371,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       cpStop();
       if (!CP.ga || CP.ga.context !== ac) { CP.ga = ac.createGain(); CP.gb = ac.createGain(); CP.ga.connect(master()); CP.gb.connect(master()); }
       CP.ga.gain.value = +$("cp-v1").value / 100; CP.gb.gain.value = +$("cp-v2").value / 100;
-      var t0 = ac.currentTime + 0.05, from = cpWin()[0], na = ac.createBufferSource(), nb = ac.createBufferSource();
+      var z0 = +$("cp-zoom").value, t0 = ac.currentTime + 0.05, from = z0 ? clamp(CP.pos + z0 / 2, 0, cpDur()) : cpWin()[0], na = ac.createBufferSource(), nb = ac.createBufferSource();
       na.buffer = CP.a.buf; nb.buffer = CP.b.buf; na.connect(CP.ga); nb.connect(CP.gb);
       na.start(t0, from);
       var j0 = cpJ(Math.round(from / CP.hop)), pb = j0 != null ? j0 * CP.hop : from + CP.lag; if (pb >= 0) nb.start(t0, pb); else nb.start(t0 - pb, 0);
@@ -3360,8 +3379,6 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       CP.nodes = [na, nb]; CP.from = from; CP.startAt = t0; CP.playing = true; $("cp-play").textContent = "Stop";
       (function tick() {
         if (!CP.playing) { cpDraw(); return; }
-        var now = cpNow(), z = +$("cp-zoom").value, win = cpWin();
-        if (z && now > win[1] - z * 0.15) CP.pos = Math.min(cpDur() - z, now - z * 0.15);
         cpDraw(); requestAnimationFrame(tick);
       })();
     });
@@ -3369,6 +3386,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("cp-play").addEventListener("click", function () { if (CP.playing) cpStop(); else cpPlay(); });
   $("cp-pos").addEventListener("input", function () { CP.pos = +this.value; if (CP.playing) cpStop(); cpDraw(); });
   $("cp-zoom").addEventListener("change", function () { cpDraw(); });
+  $("cp-span").addEventListener("change", function () { cpDraw(); });
   $("cp-tol").addEventListener("change", cpRefresh); $("cp-tolc").addEventListener("input", cpRefresh); $("cp-oct").addEventListener("change", function () { CP.warp = null; cpRefresh(); });
   $("cp-warp").addEventListener("change", function () { CP.warp = null; if (CP.playing) cpStop(); cpRefresh(); if (this.checked && !CP.warp) $("cp-msg").textContent = "Couldn't follow the timing on these two; using the straight line-up."; if (this.checked && CP.warp) { var dr = cpDrift(); $("cp-msg").textContent = "Following your timing: you were up to " + dr[1].toFixed(2) + " s late and " + dr[0].toFixed(2) + " s early compared with the start."; } });
   $("cp-key-d").addEventListener("click", function () { CP.key = clamp(CP.key - 1, -12, 12); CP.warp = null; cpRefresh(); });
@@ -3415,14 +3433,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     c.fillStyle = TH.muted; c.font = "20px " + F;
     c.fillText(CP.b.name + "  vs  " + CP.a.name + "  ·  match within ±" + cpTol() + "¢" + ($("cp-oct").checked ? " (octave ignored)" : "") + (CP.key ? "  ·  key shift " + (CP.key > 0 ? "+" : "") + CP.key : "") + ($("cp-warp").checked ? "  ·  following my timing" : ""), 40, 92);
     var lx = 40; c.font = "18px " + F;
-    [[GOOD, 0.55, "Matching (lines merge)"], [TH.text, 0.45, "Original"], [WARN, 1, "Me, off"], [GOOD, 0.2, "the ±" + cpTol() + "¢ zone"]].forEach(function (lg) {
+    [[mix(GOOD, TH.bg, 0.45), 0.85, "Original"], [GOOD, 1, "Me, matching (±" + cpTol() + "¢)"], [WARN, 1, "Me, off"], [TH.note, 1, "Me, where the original is silent"]].forEach(function (lg) {
       c.fillStyle = lg[0]; c.globalAlpha = lg[1]; c.fillRect(lx, 112, 26, 8); c.globalAlpha = 1; c.fillStyle = TH.muted; c.fillText(lg[2], lx + 34, 122); lx += 34 + c.measureText(lg[2]).width + 28;
     });
     drawStatTiles(c, 40, 142, W - 80, CP.pairs, 5, F);
     for (var r = 0; r < rows; r++) {
       var a = r * per, b = Math.min(D, a + per), y0 = top + r * (rowH + gap);
       c.fillStyle = TH.text; c.font = "600 20px " + F; c.textAlign = "left"; c.fillText(fmt(a) + " – " + fmt(b), 40, y0 - 12);
-      c.save(); c.translate(40, y0); cpRender(c, (W - 80) * (b - a) / per, rowH, a, b, 1.6, F, fx); c.restore();
+      c.save(); c.translate(40, y0); cpRender(c, (W - 80) * (b - a) / per, rowH, a, b, 1.6, F, { lo: fx[0] - 1.5, hi: fx[1] + 1.5, thin: 0.75 }); c.restore();
     }
     cv.toBlob(function (blob) {
       if (!blob) return; var url = URL.createObjectURL(blob);
