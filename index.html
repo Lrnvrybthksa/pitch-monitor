@@ -412,7 +412,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <input type="range" id="cp-v1" min="0" max="150" step="5" value="100" aria-label="Original volume">
       <div class="tol-row"><span>My cover volume</span><b id="cp-v2v">100%</b></div>
       <input type="range" id="cp-v2" min="0" max="150" step="5" value="100" aria-label="Cover volume">
-      <div class="row"><button type="button" class="ghost" id="cp-shot">Save the comparison as a picture</button></div>
+      <div class="row"><button type="button" class="ghost" id="cp-shot">Save the comparison as a picture</button><button type="button" class="ghost" id="vr-cmp">🥽 See it around you in VR</button></div>
       <div id="cp-out" hidden style="display:flex;flex-direction:column;gap:6px"><img id="cp-img" alt="Comparison picture" style="width:100%;border-radius:10px"><p class="small" id="cp-omsg" style="margin:0"></p></div>
     </div>
   </section>
@@ -595,6 +595,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <label class="fld" style="flex:1">Strength <b id="sg-gav">85%</b><input type="range" id="sg-ga" min="15" max="100" step="5" value="85" aria-label="Guide line strength"></label>
       </div>
       <p class="small" style="margin:4px 0 0">How the song's pitch shows on the chart. Thin is a harder target; pair it with a tighter "On pitch when within" in Settings.</p>
+      <button type="button" class="ghost" id="vr-song" style="width:100%;margin-top:8px">🥽 Sing this in VR (studio or stage)</button>
     </div>
   </section>
 
@@ -1305,6 +1306,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <label class="pick">Notes on the charts and sheet music<input type="color" id="c-note"></label>
         <label class="pick">Buttons<input type="color" id="c-accent"></label>
         <button type="button" class="ghost" id="c-reset">Reset colors</button></details>
+      </div></details>
+      <p class="dgrp">VR</p>
+      <details class="dsec" id="ds-vr"><summary>VR headset</summary><div class="dsec-body">
+        <p class="small" style="margin:0">Sing inside a studio or on a stage with the pitch chart in front of you. On a Meta Quest, open this page in the Quest browser and tap Enter VR. Load your song (Song tab) or both files (Compare tab) first. Wear headphones so the music doesn't leak into the mic.</p>
+        <label class="fld">Place<select id="vr-place"></select></label>
+        <label class="fld">View<select id="vr-view"></select></label>
+        <div class="row"><button type="button" id="vr-go">Enter VR</button><button type="button" class="ghost" id="vr-prev">3D preview</button></div>
+        <p class="small" id="vr-msg" style="margin:0"></p>
+        <p class="small" style="margin:0;opacity:.8">In VR: trigger clicks the menu on your left · grip grabs the chart to scrub (both grips zoom) · left stick walks · right stick turns · A/X plays or pauses · B/Y hides the menu.</p>
       </div></details>
       <p class="dgrp">Practice</p>
       <div id="drawer-slot" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -11053,7 +11063,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       }
       if (daysDirty && now - lastSave > 5000) saveDays();
     }
-    requestAnimationFrame(tick);
+    schedTick(tick);
   }
 
   /* ---------- audio setup ---------- */
@@ -11071,7 +11081,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     running = true; recent = []; stab = []; raw = []; history = []; lastVoice = 0; lastRun = performance.now();
     log = []; logStart = lastRun; hideReview();
     toggle.textContent = "Stop"; toggle.classList.add("stop");
-    showIdle(); requestAnimationFrame(tick);
+    showIdle(); schedTick(tick);
   }
   function stopAll() {
     recStop();
@@ -11246,6 +11256,692 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   exIdleUI(); renderKeyChips(true); rfRender(); renderProgress();
   applyScale(); showIdle(); renderStats();
   requestAnimationFrame(frameDraw);
+  /* ======================= VR mode (WebXR + three.js, loaded on first use) =======================
+     Views: pitch wall (big chart), note highway (song notes fly toward you), compare wall (whole song on a long wall),
+     tuner. Places: skin room, three studios, four stages with an audience. Controllers: trigger = click the menu,
+     grip = grab the chart to scrub (both grips = zoom), left stick = walk, right stick = turn, A/X = play/pause, B/Y = menu. */
+  var VR = { on: false, xr: false, T: null, loading: null, tickFn: null, place: prefs.vrPlace || "studio1", view: prefs.vrView || "wall", page: "main", zoom: prefs.vrZoom || 8, wallSize: prefs.vrWall || "auto", energy: 0, sang: 0, okT: 0, lastSing: 0, claps: 0 };
+  var VR_PLACES = [["skin", "Skin room"], ["studio1", "Studio: wood and foam"], ["studio2", "Studio: neon"], ["studio3", "Studio: home bedroom"], ["church", "Stage: church"], ["coffee", "Stage: coffee lounge"], ["park", "Stage: park bandstand"], ["hall", "Stage: concert hall"], ["void", "Just the chart"]];
+  var VR_VIEWS = [["wall", "Pitch wall"], ["hwy", "Note highway"], ["cmp", "Compare wall"], ["tuner", "Tuner"]];
+  function schedTick(f) { if (VR.on) VR.tickFn = f; else requestAnimationFrame(f); }
+  function vrLoad() {
+    if (VR.T) return Promise.resolve(VR.T);
+    if (VR.loading) return VR.loading;
+    var urls = ["https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js"];
+    VR.loading = (function tryAt(i) {
+      return import(urls[i]).then(function (m) { VR.T = m; return m; }, function (e) { if (i + 1 < urls.length) return tryAt(i + 1); VR.loading = null; throw e; });
+    })(0);
+    return VR.loading;
+  }
+  function vrSupported() { return navigator.xr && navigator.xr.isSessionSupported ? navigator.xr.isSessionSupported("immersive-vr").then(null, function () { return false; }) : Promise.resolve(false); }
+
+  /* ---------- small helpers ---------- */
+  function vrCanvas(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  function vrSongNotes() {
+    if (!song.track) return [];
+    if (NM.notes && NM.notes.length) return NM.notes;
+    if (VR.segFor !== song.track) { VR.segFor = song.track; VR.seg = nmSegment(song.track, song.hop); }
+    return VR.seg;
+  }
+  function vrVoiced() { return running && performance.now() - lastVoice < 160; }
+  function vrSongRange() {
+    var ns = vrSongNotes(); if (!ns.length) return null;
+    var ms = ns.map(function (n) { return n.m + (song.shift || 0); }).sort(function (a, b) { return a - b; });
+    return [ms[Math.floor(ms.length * 0.02)], ms[Math.floor(ms.length * 0.98)]];
+  }
+
+  /* ---------- 2D drawings used as textures ---------- */
+  function vrDrawWall(c, now) {
+    var g = c.getContext("2d"), w = c.width, h = c.height, L = 90, sNow = song.track ? songTime() : 0, W = VR.zoom;
+    var center = VR.camM == null ? 60 : VR.camM, want = vrVoiced() ? curSm : (song.track ? trackAt(sNow) : null);
+    if (want == null && song.track) { for (var la = 0; la < 3 && want == null; la += 0.25) want = trackAt(sNow + la); }
+    if (want != null) center += (want - center) * 0.06; VR.camM = center;
+    var span = 17, lo = Math.round(center) - (span >> 1), hi = lo + span, rowH = h / span;
+    function Y(m) { return h - (m - lo + 0.5) * rowH; }
+    function X(dt) { return L + (w - L) * (0.5 + dt / W); }
+    g.fillStyle = TH.chart; g.fillRect(0, 0, w, h);
+    for (var m = lo; m <= hi; m++) {
+      var pc = ((Math.round(m) % 12) + 12) % 12, black = [1, 3, 6, 8, 10].indexOf(pc) >= 0, y = Y(m);
+      g.fillStyle = black ? TH.rowB : TH.rowA; g.fillRect(L, y - rowH / 2, w - L, rowH - 2);
+      if (pc === 0) { g.fillStyle = TH.grid; g.fillRect(L, y + rowH / 2 - 3, w - L, 3); }
+      g.font = (pc === 0 ? "700 " : "600 ") + Math.round(rowH * 0.55) + "px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "left";
+      g.fillStyle = pc === 0 ? TH.text : TH.muted; g.fillText(noteLabel(m), 8, y);
+    }
+    if (song.track) {
+      g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = guideW(rowH, 10); g.strokeStyle = guideColor(); g.beginPath();
+      var on = false, pv = null;
+      for (var t = -W / 2; t <= W / 2; t += W / 260) {
+        var v = trackAt(sNow + t);
+        if (v == null || (pv != null && Math.abs(v - pv) > 1.5)) { on = false; pv = v; if (v == null) continue; }
+        pv = v;
+        if (!on) { g.moveTo(X(t), Y(v)); g.lineTo(X(t) + 0.1, Y(v)); on = true; } else g.lineTo(X(t), Y(v));
+      }
+      g.stroke();
+    }
+    /* my line: the last half-window of history */
+    g.lineWidth = 7; g.lineCap = "round";
+    var prev = null;
+    for (var i = Math.max(0, history.length - 600); i < history.length; i++) {
+      var hp = history[i], dt = (hp.t - now) / 1000;
+      if (dt < -W / 2) { prev = null; continue; }
+      if (hp.midi == null || hp.brk) { prev = hp.midi == null ? null : hp; continue; }
+      if (prev && prev.midi != null) { g.strokeStyle = hp.good ? GOOD : WARN; g.beginPath(); g.moveTo(X((prev.t - now) / 1000), Y(prev.midi)); g.lineTo(X(dt), Y(hp.midi)); g.stroke(); }
+      prev = hp;
+    }
+    g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(X(0) - 1, 0, 3, h);
+    if (vrVoiced()) {
+      var ty = Y(curSm); g.fillStyle = curGood ? GOOD : WARN;
+      g.beginPath(); g.moveTo(X(0) + 4, ty); g.lineTo(X(0) - 30, ty - 20); g.lineTo(X(0) - 30, ty + 20); g.closePath(); g.fill();
+      g.font = "700 46px system-ui, sans-serif"; g.textAlign = "right"; g.textBaseline = "top"; g.fillText(noteLabel(curSm), w - 16, 10);
+    } else if (!running) { g.font = "600 34px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = TH.text; g.fillText("Mic is off · Menu › Start listening", (w + L) / 2, 14); }
+    if (song.track) { g.font = "600 26px system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "bottom"; g.fillStyle = TH.muted; g.fillText(fmt(sNow) + " / " + fmt(song.dur) + (song.playing ? "" : "  · paused"), L + 10, h - 8); }
+  }
+  function vrDrawTuner(c) {
+    var g = c.getContext("2d"), w = c.width, h = c.height, v = vrVoiced();
+    g.fillStyle = TH.chart; g.fillRect(0, 0, w, h);
+    var r = Math.round(curSm), cents = (curSm - r) * 100, ok = Math.abs(cents) <= 5, cx = w / 2, cy = h * 0.9, R = h * 0.75;
+    g.lineWidth = 6; g.strokeStyle = TH.grid; g.beginPath(); g.arc(cx, cy, R, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+    for (var k = -50; k <= 50; k += 10) { var a = -Math.PI / 2 + k / 50 * Math.PI * 0.35; g.lineWidth = k === 0 ? 8 : 3; g.strokeStyle = k === 0 ? GOOD : TH.muted; g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - 30), cy + Math.sin(a) * (R - 30)); g.lineTo(cx + Math.cos(a) * (R + 10), cy + Math.sin(a) * (R + 10)); g.stroke(); }
+    g.fillStyle = GOOD; g.globalAlpha = 0.18; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, -Math.PI / 2 - 0.035, -Math.PI / 2 + 0.035); g.closePath(); g.fill(); g.globalAlpha = 1;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (v) {
+      VR.needle = VR.needle == null ? cents : VR.needle + (cents - VR.needle) * 0.3;
+      var an = -Math.PI / 2 + clamp(VR.needle, -50, 50) / 50 * Math.PI * 0.35;
+      g.lineWidth = 9; g.strokeStyle = ok ? GOOD : WARN; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(an) * R, cy + Math.sin(an) * R); g.stroke();
+      g.fillStyle = ok ? GOOD : TH.text; g.font = "800 150px system-ui, sans-serif"; g.fillText(noteLabel(curSm), cx, h * 0.42);
+      g.font = "600 44px system-ui, sans-serif"; g.fillStyle = ok ? GOOD : WARN; g.fillText(ok ? "In tune" : (cents > 0 ? "+" : "") + Math.round(cents) + "¢ " + (cents > 0 ? "sharp" : "flat"), cx, h * 0.66);
+    } else { g.fillStyle = TH.muted; g.font = "600 52px system-ui, sans-serif"; g.fillText(running ? "Play or sing a note" : "Mic is off · Menu › Start listening", cx, h * 0.45); }
+    g.fillStyle = TH.muted; g.font = "500 28px system-ui, sans-serif"; g.fillText("A4 = " + a4 + " Hz", cx, h * 0.8);
+  }
+  var VR_BTNS = [];
+  function vrDrawMenu(c) {
+    var g = c.getContext("2d"), w = c.width, h = c.height; VR_BTNS = [];
+    g.fillStyle = rgba(TH.bg, 0.94); g.fillRect(0, 0, w, h);
+    g.strokeStyle = rgba(TH.text, 0.25); g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+    function btn(id, x, y, bw, bh, label, on, sub) {
+      VR_BTNS.push({ id: id, x: x, y: y, w: bw, h: bh });
+      var hov = VR.hover === id;
+      g.fillStyle = on ? GOOD : hov ? rgba(TH.text, 0.22) : rgba(TH.text, 0.1); g.fillRect(x, y, bw, bh);
+      g.fillStyle = on ? inkFor(GOOD) : TH.text; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = "600 " + (sub ? 24 : 28) + "px system-ui, sans-serif"; g.fillText(label, x + bw / 2, y + bh / 2 - (sub ? 12 : 0));
+      if (sub) { g.font = "500 20px system-ui, sans-serif"; g.globalAlpha = 0.75; g.fillText(sub, x + bw / 2, y + bh / 2 + 16); g.globalAlpha = 1; }
+    }
+    g.fillStyle = TH.text; g.font = "700 30px system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "top";
+    if (VR.page === "mix") {
+      g.fillText("Mixer · tap top +10%, bottom −10%, middle mutes", 20, 16);
+      var items = [{ id: "v", name: "Vocals", vol: mxP().vol, mute: mxP().vol === 0 }].concat(BKT.tracks.map(function (t, i) { return { id: "t" + i, name: t.name, vol: t.vol, mute: t.mute }; }));
+      items.forEach(function (it, i) {
+        var col = i % 5, row = Math.floor(i / 5), x = 20 + col * 150, y = 70 + row * 210, cx = x + 65, cy = y + 70;
+        VR_BTNS.push({ id: "knob:" + it.id, x: x, y: y, w: 130, h: 140 });
+        g.lineWidth = 14; g.strokeStyle = rgba(TH.text, 0.15); g.beginPath(); g.arc(cx, cy, 52, Math.PI * 0.75, Math.PI * 2.25); g.stroke();
+        g.strokeStyle = it.mute ? WARN : GOOD; g.beginPath(); g.arc(cx, cy, 52, Math.PI * 0.75, Math.PI * 0.75 + Math.PI * 1.5 * Math.min(1, it.vol / 150)); g.stroke();
+        g.fillStyle = TH.text; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 28px system-ui, sans-serif"; g.fillText(it.mute ? "off" : it.vol + "%", cx, cy);
+        g.font = "500 20px system-ui, sans-serif"; g.fillText(it.name.slice(0, 12), cx, y + 155);
+      });
+      if (!BKT.tracks.length) { g.font = "500 22px system-ui, sans-serif"; g.textAlign = "left"; g.fillStyle = TH.muted; g.fillText("Add backing tracks in the Song tab to mix them here.", 20, 300); }
+      btn("back", 20, h - 90, 230, 70, "‹ Back");
+      btn("play", 270, h - 90, 230, 70, song.playing ? "Pause" : "Play", song.playing);
+      btn("exit", w - 250, h - 90, 230, 70, "Exit VR");
+      return;
+    }
+    g.fillText("Pitchy VR", 20, 14);
+    var pl = VR_PLACES.filter(function (p) { return p[0] === VR.place; })[0];
+    btn("pprev", 20, 60, 70, 70, "◀"); btn("pnext", 470, 60, 70, 70, "▶");
+    g.fillStyle = rgba(TH.text, 0.08); g.fillRect(100, 60, 360, 70); g.fillStyle = TH.text; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 28px system-ui, sans-serif"; g.fillText(pl ? pl[1] : "", 280, 95);
+    btn("bow", 560, 60, 200, 70, "Bow 👏");
+    VR_VIEWS.forEach(function (v, i) { btn("view:" + v[0], 20 + i * 187, 145, 177, 70, v[1], VR.view === v[0]); });
+    var hasSong = !!song.track, cmpOk = !!(CP.ta && CP.tb);
+    if (VR.view === "cmp") btn("cplay", 20, 230, 240, 80, CP.playing ? "Stop" : "Play both", CP.playing, cmpOk ? null : "load both in Compare");
+    else btn("play", 20, 230, 240, 80, song.playing ? "Pause" : "Play song", song.playing, hasSong ? null : "load one in Song tab");
+    btn("restart", 270, 230, 160, 80, "From start");
+    btn("mutev", 440, 230, 320, 80, mxP().vol === 0 ? "Vocals muted" : "Mute vocals", mxP().vol === 0, "pitch map stays");
+    btn("zout", 20, 325, 120, 70, "Wider"); btn("zin", 150, 325, 120, 70, "Closer");
+    g.fillStyle = TH.muted; g.font = "500 22px system-ui, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(VR.zoom + " s", 280, 360);
+    btn("wall", 350, 325, 200, 70, VR.wallSize === "big" ? "Big wall" : VR.wallSize === "tele" ? "Teleprompter" : "Wall: auto", false, "tap to switch");
+    btn("mix", 560, 325, 200, 70, "Mixer ›");
+    btn("mic", 20, 410, 360, 80, running ? "Stop listening" : "Start listening", running);
+    btn("exit", 400, 410, 360, 80, "Exit VR");
+  }
+
+  /* ---------- scene building ---------- */
+  function vrMat(col, opt) {
+    var T = VR.T, key = col + JSON.stringify(opt || {});
+    VR.mats = VR.mats || {};
+    if (!VR.mats[key]) {
+      var o = { color: new T.Color(col) };
+      if (opt && opt.e) o.emissive = new T.Color(opt.e), o.emissiveIntensity = opt.ei || 1;
+      if (opt && opt.op != null) { o.transparent = true; o.opacity = opt.op; o.depthWrite = false; }
+      if (opt && opt.side) o.side = T.DoubleSide;
+      VR.mats[key] = opt && opt.basic ? new T.MeshBasicMaterial(o) : new T.MeshLambertMaterial(o);
+    }
+    return VR.mats[key];
+  }
+  function vrBox(par, w, h, d, col, x, y, z, opt, ry) {
+    var T = VR.T, m = new T.Mesh(new T.BoxGeometry(w, h, d), vrMat(col, opt)); m.position.set(x, y, z); if (ry) m.rotation.y = ry; par.add(m); return m;
+  }
+  function vrCyl(par, rt, rb, h, col, x, y, z, seg, opt) {
+    var T = VR.T, m = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg || 12), vrMat(col, opt)); m.position.set(x, y, z); par.add(m); return m;
+  }
+  function vrSph(par, r, col, x, y, z, opt) { var T = VR.T, m = new T.Mesh(new T.SphereGeometry(r, 14, 10), vrMat(col, opt)); m.position.set(x, y, z); par.add(m); return m; }
+  function vrInst(par, geo, mat, list, colors) {
+    var T = VR.T, im = new T.InstancedMesh(geo, mat, Math.max(1, list.length)), o = new T.Object3D();
+    list.forEach(function (p, i) { o.position.set(p[0], p[1], p[2]); o.rotation.set(0, p[3] || 0, 0); o.scale.set(p[4] || 1, p[5] || p[4] || 1, p[4] || 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (colors) im.setColorAt(i, new T.Color(colors[i % colors.length])); });
+    im.count = list.length; par.add(im); return im;
+  }
+  function vrSign(par, text, w, h, bg, fg, x, y, z, ry, glow) {
+    var T = VR.T, c = vrCanvas(512, Math.round(512 * h / w)), g = c.getContext("2d");
+    g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "800 " + Math.round(c.height * 0.55) + "px system-ui, sans-serif"; g.fillText(text, c.width / 2, c.height / 2);
+    var tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace;
+    var m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tx, transparent: bg === "rgba(0,0,0,0)" }));
+    m.position.set(x, y, z); m.rotation.y = ry || 0; par.add(m); return m;
+  }
+  function vrSky(par, top, bottom, r) {
+    var T = VR.T, c = vrCanvas(16, 256), g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, top); gr.addColorStop(0.55, bottom); gr.addColorStop(1, bottom); g.fillStyle = gr; g.fillRect(0, 0, 16, 256);
+    var tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace;
+    var m = new T.Mesh(new T.SphereGeometry(r || 60, 32, 16), new T.MeshBasicMaterial({ map: tx, side: T.BackSide, depthWrite: false })); par.add(m); return m;
+  }
+  function vrTexMat(draw, w, h, rx, ry) {
+    var T = VR.T, c = vrCanvas(w, h); draw(c.getContext("2d"), w, h);
+    var tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(rx || 1, ry || 1);
+    return new T.MeshLambertMaterial({ map: tx });
+  }
+  /* audience: bodies + heads as instanced meshes, each with a phase; animated by energy */
+  function vrCrowd(par, spots, seated) {
+    var T = VR.T, cols = ["#c0392b", "#2e86de", "#27ae60", "#8e44ad", "#f39c12", "#16a085", "#d35400", "#7f8c8d", "#e84393", "#34495e", "#f1c40f", "#ecf0f1"];
+    var skins = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac", "#a0522d"];
+    var bh = seated ? 0.62 : 0.95, body = new T.InstancedMesh(new T.CylinderGeometry(0.16, 0.2, bh, 8), new T.MeshLambertMaterial(), spots.length), head = new T.InstancedMesh(new T.SphereGeometry(0.12, 10, 8), new T.MeshLambertMaterial(), spots.length);
+    spots.forEach(function (p, i) { body.setColorAt(i, new T.Color(cols[(i * 7) % cols.length])); head.setColorAt(i, new T.Color(skins[(i * 5) % skins.length])); });
+    par.add(body); par.add(head);
+    VR.crowd = { body: body, head: head, spots: spots, bh: bh, seated: !!seated, o: new T.Object3D(), ph: spots.map(function (p, i) { return (i * 2.399) % 6.283; }) };
+    vrCrowdPose(0);
+  }
+  function vrCrowdPose(t) {
+    var C = VR.crowd; if (!C) return;
+    var e = VR.energy, o = C.o;
+    C.spots.forEach(function (p, i) {
+      var ph = C.ph[i], bob = Math.max(0, Math.sin(t * (2 + e * 3) + ph)) * (0.01 + e * (C.seated ? 0.05 : 0.14)) + (VR.claps > 0 ? Math.abs(Math.sin(t * 9 + ph)) * 0.05 : 0);
+      var sway = Math.sin(t * 1.3 + ph) * (0.03 + e * 0.1);
+      o.position.set(p[0], (p[1] || 0) + C.bh / 2 + bob, p[2]); o.rotation.set(0, Math.atan2(-p[0], -p[2] + 0.001) + Math.PI, sway); o.scale.set(1, 1, 1); o.updateMatrix(); C.body.setMatrixAt(i, o.matrix);
+      o.position.set(p[0] + Math.sin(sway) * -C.bh * 0.5, (p[1] || 0) + C.bh + 0.13 + bob, p[2]); o.rotation.set(0, 0, 0); o.updateMatrix(); C.head.setMatrixAt(i, o.matrix);
+    });
+    C.body.instanceMatrix.needsUpdate = true; C.head.instanceMatrix.needsUpdate = true;
+  }
+  function vrParticles(par, kind, col) {
+    var T = VR.T, n = kind === "rain" ? 500 : 350, pos = new Float32Array(n * 3), i;
+    for (i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 30; pos[i * 3 + 1] = Math.random() * 12; pos[i * 3 + 2] = (Math.random() - 0.5) * 30; }
+    var geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+    var pts = new T.Points(geo, new T.PointsMaterial({ color: col, size: kind === "stars" ? 0.08 : kind === "rain" ? 0.06 : 0.07, transparent: true, opacity: 0.85, depthWrite: false }));
+    par.add(pts); VR.parts = { pts: pts, kind: kind, n: n };
+  }
+  function vrStepParticles(dt) {
+    var P = VR.parts; if (!P) return;
+    var a = P.pts.geometry.attributes.position.array, sp = P.kind === "rise" ? 1.2 : P.kind === "rain" ? -4 : P.kind === "bubble" ? 0.5 : P.kind === "stars" ? 0 : 0.08;
+    if (P.kind === "stars") { P.pts.rotation.y += dt * 0.01; return; }
+    for (var i = 0; i < P.n; i++) {
+      a[i * 3 + 1] += sp * dt * (0.6 + (i % 7) / 7);
+      if (P.kind === "rise" || P.kind === "bubble") a[i * 3] += Math.sin(a[i * 3 + 1] * 2 + i) * dt * 0.2;
+      if (a[i * 3 + 1] > 12) a[i * 3 + 1] = 0; if (a[i * 3 + 1] < 0) a[i * 3 + 1] = 12;
+    }
+    P.pts.geometry.attributes.position.needsUpdate = true;
+  }
+  function vrSpotBeam(par, x, z, col) {
+    var T = VR.T, m = new T.Mesh(new T.ConeGeometry(1.2, 9, 20, 1, true), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+    m.position.set(x, 4.5, z); par.add(m); (VR.beams = VR.beams || []).push({ m: m, x: x, z: z, ph: Math.random() * 6 }); return m;
+  }
+
+  function vrBuildPlace(id) {
+    var T = VR.T, S = VR.scene;
+    if (VR.env) { S.remove(VR.env); VR.env.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
+    VR.crowd = null; VR.parts = null; VR.beams = []; VR.mats = {};
+    var E = new T.Group(); VR.env = E; S.add(E);
+    var th = curTheme(), bg = th.bg, acc = th.accent, note = th.note;
+    var amb = new T.HemisphereLight(0xffffff, 0x444444, 0.9); E.add(amb);
+    var sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(2, 6, 3); E.add(sun);
+    S.fog = null; VR.stage = false;
+    function floor(col, size, opt) { var f = new T.Mesh(new T.PlaneGeometry(size, size), opt || vrMat(col)); f.rotation.x = -Math.PI / 2; E.add(f); return f; }
+    function room(w, h, d, wallCol, floorCol, ceilCol, wallMat) {
+      floor(floorCol, Math.max(w, d) * 1.02);
+      var wm = wallMat || vrMat(wallCol, { side: true });
+      [[0, h / 2, -d / 2, 0, w], [0, h / 2, d / 2, Math.PI, w], [-w / 2, h / 2, 0, Math.PI / 2, d], [w / 2, h / 2, 0, -Math.PI / 2, d]].forEach(function (p) { var m = new T.Mesh(new T.PlaneGeometry(p[4], h), wm); m.position.set(p[0], p[1], p[2]); m.rotation.y = p[3]; E.add(m); });
+      var c = new T.Mesh(new T.PlaneGeometry(w, d), vrMat(ceilCol)); c.rotation.x = Math.PI / 2; c.position.y = h; E.add(c);
+    }
+    /* mic stand off to the right so it never blocks the chart */
+    function mic(x, z) { x = 0.42; z = -0.45; vrCyl(E, 0.015, 0.015, 1.3, "#222", x, 0.65, z); vrCyl(E, 0.18, 0.2, 0.03, "#222", x, 0.015, z); var hd = vrCyl(E, 0.035, 0.028, 0.17, "#666", x - 0.06, 1.33, z + 0.05, 12); hd.rotation.z = 0.9; hd.rotation.x = 0.4; }
+    if (id === "skin") {
+      vrSky(E, mix(acc, bg, 0.55), bg, 50);
+      var fc = vrCanvas(512, 512), fg = fc.getContext("2d"); fg.fillStyle = mix(bg, "#000000", 0.2); fg.fillRect(0, 0, 512, 512); fg.strokeStyle = rgba(note, 0.45); fg.lineWidth = 2;
+      for (var gi = 0; gi <= 512; gi += 32) { fg.beginPath(); fg.moveTo(gi, 0); fg.lineTo(gi, 512); fg.stroke(); fg.beginPath(); fg.moveTo(0, gi); fg.lineTo(512, gi); fg.stroke(); }
+      var ftx = new T.CanvasTexture(fc); ftx.colorSpace = T.SRGBColorSpace; ftx.wrapS = ftx.wrapT = T.RepeatWrapping; ftx.repeat.set(12, 12);
+      floor(null, 60, new T.MeshBasicMaterial({ map: ftx }));
+      var tid = th.id || "", kind = th.fx === "flame" || th.fx === "lava" || /fire|lava|copper|mango/.test(tid) ? "rise" : /galaxy|neon|synth|midnight|vapor|cyber|aurora|purple|deepblue|navy/.test(tid) ? "stars" : /ocean|teal|turquoise|arctic/.test(tid) ? "bubble" : tid === "matrix" ? "rain" : "dust";
+      vrParticles(E, kind, kind === "rise" ? "#ffb300" : kind === "rain" ? "#00ff66" : note);
+      for (var ri = 0; ri < 10; ri++) { var a = ri / 10 * Math.PI * 2; vrBox(E, 0.15, 4, 0.15, acc, Math.cos(a) * 9, 2, Math.sin(a) * 9, { e: acc, ei: 0.6 }); }
+    } else if (id === "void") {
+      vrSky(E, "#000000", mix(bg, "#000000", 0.5), 50); vrParticles(E, "stars", "#ffffff");
+    } else if (id === "studio1") {
+      var wood = vrTexMat(function (g, w, h) { g.fillStyle = "#8a5a35"; g.fillRect(0, 0, w, h); for (var i = 0; i < w; i += 32) { g.fillStyle = i % 64 ? "#7b4f2e" : "#94633c"; g.fillRect(i, 0, 30, h); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(i + 30, 0, 2, h); } }, 256, 256, 6, 1);
+      room(7, 3.2, 7, "#5b3a22", "#3b2a20", "#2a2522", wood);
+      var foam = [], z0;
+      for (var fx2 = -2.7; fx2 <= 2.75; fx2 += 0.55) for (var fy = 1.0; fy <= 2.8; fy += 0.55) { foam.push([fx2, fy, -3.45]); foam.push([-3.45, fy, fx2, Math.PI / 2]); foam.push([3.45, fy, fx2, -Math.PI / 2]); }
+      vrInst(E, new T.BoxGeometry(0.5, 0.5, 0.09), new T.MeshLambertMaterial(), foam.map(function (p) { return [p[0], p[1], p[2], p[3] || 0]; }), ["#2b2f36", "#3a3f48", "#23262c"]);
+      vrBox(E, 2.6, 0.9, 0.9, "#2d2d2d", 0, 0.45, 2.3); vrBox(E, 2.4, 0.05, 0.7, "#151515", 0, 0.92, 2.25);
+      for (var kn = 0; kn < 24; kn++) vrCyl(E, 0.025, 0.025, 0.03, ["#e74c3c", "#f1c40f", "#3498db", "#ecf0f1"][kn % 4], -1.05 + (kn % 12) * 0.19, 0.95, 2.05 + Math.floor(kn / 12) * 0.25, 8);
+      vrBox(E, 0.35, 0.5, 0.3, "#111", -1.1, 1.2, 2.4); vrBox(E, 0.35, 0.5, 0.3, "#111", 1.1, 1.2, 2.4);
+      vrSign(E, "ON AIR", 1.0, 0.3, "#300", "#ff3b30", 0, 2.75, -3.4, 0);
+      mic(0, -0.55); vrBox(E, 3, 0.02, 2, "#6d2b2b", 0, 0.01, -0.3);
+      var lamp = new T.PointLight(0xffc98a, 1.2, 9); lamp.position.set(0, 2.8, 0); E.add(lamp);
+    } else if (id === "studio2") {
+      room(8, 3.4, 8, "#0b0b14", "#0e0e18", "#07070c");
+      var neon = [GOOD, note, acc, "#ff2bd6", "#00f0ff"];
+      for (var ni = 0; ni < 5; ni++) { vrBox(E, 7.8, 0.05, 0.05, neon[ni], 0, 0.6 + ni * 0.6, -3.95, { basic: true }); vrBox(E, 0.05, 0.05, 7.8, neon[(ni + 2) % 5], -3.95, 0.6 + ni * 0.6, 0, { basic: true }); vrBox(E, 0.05, 0.05, 7.8, neon[(ni + 3) % 5], 3.95, 0.6 + ni * 0.6, 0, { basic: true }); }
+      var leds = []; for (var lx = -3; lx <= 3; lx += 0.3) for (var ly = 0.3; ly <= 3; ly += 0.3) leds.push([lx, ly, 3.95]);
+      vrInst(E, new T.SphereGeometry(0.05, 6, 4), new T.MeshBasicMaterial(), leds, neon);
+      mic(0, -0.55); vrCyl(E, 1.6, 1.6, 0.06, "#15152a", 0, 0.03, 0, 32, { e: note, ei: 0.25 });
+      VR.neonPulse = true;
+    } else if (id === "studio3") {
+      room(5, 2.7, 5, "#c9b8a6", "#7a5c43", "#e8e2da");
+      vrBox(E, 1.6, 0.45, 2.1, "#3f5c8a", -1.6, 0.25, 1.3); vrBox(E, 1.6, 0.15, 0.5, "#eeeeee", -1.6, 0.55, 2.1);
+      vrBox(E, 1.4, 0.05, 0.7, "#6b4a2e", 1.7, 0.75, -1.9); vrBox(E, 0.05, 0.75, 0.05, "#333", 1.05, 0.37, -1.6); vrBox(E, 0.05, 0.75, 0.05, "#333", 2.35, 0.37, -1.6);
+      vrBox(E, 0.5, 0.33, 0.02, "#111", 1.7, 1.0, -2.15); vrBox(E, 0.5, 0.31, 0.01, "#3b82f6", 1.7, 1.0, -2.135, { basic: true });
+      vrBox(E, 1.2, 0.9, 0.02, "#0a1a40", -0.6, 1.6, -2.48, { basic: true }); vrSign(E, "★ ✦ ☾", 1.1, 0.8, "rgba(0,0,0,0)", "#fff6c2", -0.6, 1.6, -2.46, 0);
+      [["#e84393", -2.48, 1.6, -0.6], ["#00b894", -2.48, 1.6, 0.6]].forEach(function (p) { vrBox(E, 0.02, 0.8, 0.6, p[0], p[1], p[2], p[3]); });
+      var fl = []; for (var fi = 0; fi < 40; fi++) fl.push([-2.4 + fi * 0.12, 2.5 - Math.abs(Math.sin(fi * 0.4)) * 0.15, -2.45]);
+      vrInst(E, new T.SphereGeometry(0.025, 6, 4), new T.MeshBasicMaterial(), fl, ["#ffe08a", "#ffb3c7", "#a3e4ff"]);
+      vrBox(E, 2.2, 0.01, 1.6, "#a85d5d", 0, 0.005, -0.2); mic(0, -0.55);
+      var lamp2 = new T.PointLight(0xffd9a0, 0.9, 7); lamp2.position.set(0, 2.4, 0); E.add(lamp2);
+    } else if (id === "church") {
+      VR.stage = true;
+      room(14, 6, 26, "#efe6d8", "#7a5a3c", "#d9cdbb");
+      vrBox(E, 8, 0.4, 4, "#8b5e3c", 0, 0.2, 0.6); vrBox(E, 8, 0.02, 4, "#7a1f2b", 0, 0.41, 0.6);
+      vrBox(E, 0.6, 1.1, 0.4, "#6b4226", 1.8, 0.95, -0.6);
+      vrBox(E, 0.12, 2.2, 0.12, "#5a3a22", 0, 3.6, 12.9); vrBox(E, 1.2, 0.12, 0.12, "#5a3a22", 0, 4.2, 12.9);
+      var pews = [], ppl = [];
+      for (var row = 0; row < 9; row++) for (var side = -1; side <= 1; side += 2) {
+        pews.push([side * 3.4, 0.45, -3.5 - row * 1.25]);
+        for (var s2 = 0; s2 < 5; s2++) if ((row * 11 + s2 * 3 + side) % 4) ppl.push([side * 3.4 + (s2 - 2) * 0.85, 0.42, -3.75 - row * 1.25]);
+      }
+      vrInst(E, new T.BoxGeometry(4.6, 0.9, 0.5), vrMat("#6b4226"), pews);
+      vrCrowd(E, ppl, true);
+      var glass = ["#e74c3c", "#3498db", "#f1c40f", "#2ecc71", "#9b59b6"];
+      for (var wi = 0; wi < 5; wi++) for (var sd = -1; sd <= 1; sd += 2) {
+        var wz = -3 - wi * 4.2;
+        for (var px = 0; px < 3; px++) for (var py2 = 0; py2 < 4; py2++) vrBox(E, 0.02, 0.6, 0.4, glass[(wi + px + py2) % 5], sd * 6.98, 2.4 + py2 * 0.62, wz + (px - 1) * 0.42, { basic: true, op: 0.9 });
+      }
+      for (var ci = 0; ci < 3; ci++) { var ch = new T.PointLight(0xffe2b0, 0.8, 14); ch.position.set(0, 5, -4 - ci * 7); E.add(ch); vrSph(E, 0.25, "#fff2c8", 0, 5, -4 - ci * 7, { basic: true }); }
+      mic(0, -0.15); VR.floorY = 0.41;
+    } else if (id === "coffee") {
+      VR.stage = true;
+      var brick = vrTexMat(function (g, w, h) { g.fillStyle = "#5a3328"; g.fillRect(0, 0, w, h); for (var y = 0; y < h; y += 32) for (var x = (y / 32) % 2 ? -32 : 0; x < w; x += 64) { g.fillStyle = ["#8b4a3a", "#9a5544", "#7d4033"][(x + y) % 3 === 0 ? 0 : (x * 7 + y) % 2 + 1]; g.fillRect(x + 2, y + 2, 60, 28); } }, 256, 256, 8, 2);
+      room(12, 3.4, 20, "#5a3328", "#4b3426", "#2b201a", brick);
+      vrBox(E, 4, 0.3, 2.6, "#3a2a20", 0, 0.15, 1.2); vrCyl(E, 1.2, 1.2, 0.01, "#7a2e2e", 0, 0.31, 0.4, 24);
+      var tables = [], chairs = [], seat = [];
+      [[-3.5, -3], [0, -3.5], [3.5, -3], [-2, -6], [2, -6], [-4, -8.5], [0, -9], [4, -8.5]].forEach(function (t) {
+        tables.push([t[0], 0.72, t[1]]);
+        [[0.7, 0], [-0.7, 0], [0, 0.7]].forEach(function (o, k) { chairs.push([t[0] + o[0], 0.24, t[1] + o[1]]); if ((t[0] * 3 + t[1] + k) % 3) seat.push([t[0] + o[0], 0.45, t[1] + o[1]]); });
+      });
+      vrInst(E, new T.CylinderGeometry(0.45, 0.45, 0.05, 16), vrMat("#c8a27a"), tables);
+      vrInst(E, new T.CylinderGeometry(0.05, 0.05, 0.7, 6), vrMat("#222"), tables.map(function (t) { return [t[0], 0.35, t[2]]; }));
+      vrInst(E, new T.BoxGeometry(0.4, 0.48, 0.4), vrMat("#2f2f2f"), chairs);
+      vrCrowd(E, seat, true);
+      vrBox(E, 5, 1.1, 0.7, "#3a2a20", 0, 0.55, -9.4); vrBox(E, 0.6, 0.5, 0.45, "#b0b0b0", -1.4, 1.35, -9.4); vrBox(E, 0.4, 0.6, 0.4, "#c0392b", 1.2, 1.4, -9.4);
+      vrSign(E, "OPEN MIC", 2.2, 0.55, "rgba(0,0,0,0)", "#ffcf7a", 0, 2.6, 9.9, Math.PI);
+      vrSign(E, "COFFEE", 1.6, 0.4, "rgba(0,0,0,0)", "#ffcf7a", 0, 2.3, -9.95, 0);
+      var bulbs = []; for (var bi = 0; bi < 60; bi++) { var bx = -5.5 + (bi % 20) * 0.58, bz = 4 - Math.floor(bi / 20) * 5; bulbs.push([bx, 3.1 - Math.abs(Math.sin(bi * 0.5)) * 0.25, bz]); }
+      vrInst(E, new T.SphereGeometry(0.05, 6, 4), new T.MeshBasicMaterial({ color: 0xffd28a }), bulbs);
+      var warm = new T.PointLight(0xffb870, 1.4, 16); warm.position.set(0, 3, -4); E.add(warm);
+      mic(0, -0.25); VR.floorY = 0.31;
+    } else if (id === "park") {
+      VR.stage = true;
+      vrSky(E, "#5fa8e8", "#d8ecff", 70);
+      floor("#4f8a3a", 140);
+      vrCyl(E, 3.4, 3.4, 0.5, "#d8cfc0", 0, 0.25, 0.4, 8);
+      for (var pi = 0; pi < 8; pi++) { var pa = pi / 8 * Math.PI * 2 + Math.PI / 8; vrCyl(E, 0.07, 0.07, 3, "#f5f5f5", Math.cos(pa) * 3.1, 2, 0.4 + Math.sin(pa) * 3.1, 8); }
+      var roof = new T.Mesh(new T.ConeGeometry(3.9, 1.5, 8), vrMat("#9e2b25")); roof.position.set(0, 4.2, 0.4); roof.rotation.y = Math.PI / 8; E.add(roof);
+      var trees = [], tops = [];
+      for (var ti = 0; ti < 46; ti++) { var ta = ti * 2.4, tr2 = 14 + (ti * 7 % 20); var tx2 = Math.cos(ta) * tr2, tz2 = Math.sin(ta) * tr2; if (tz2 > -6 && Math.abs(tx2) < 8) tz2 += 14; trees.push([tx2, 1.2, tz2, 0, 1, 1]); tops.push([tx2, 3.4 + (ti % 3) * 0.3, tz2, 0, 1 + (ti % 4) * 0.2]); }
+      vrInst(E, new T.CylinderGeometry(0.2, 0.3, 2.4, 8), vrMat("#6b4a2e"), trees);
+      vrInst(E, new T.SphereGeometry(1.6, 10, 8), vrMat("#2f6b2a"), tops, ["#2f6b2a", "#3c7d34", "#4a8f3d"]);
+      var blank = [], sitters = [], standers = [];
+      for (var gi2 = 0; gi2 < 14; gi2++) { var bxp = (gi2 % 5 - 2) * 2.6 + (gi2 % 2) * 0.6, bzp = -5 - Math.floor(gi2 / 5) * 2.8; blank.push([bxp, 0.01, bzp, gi2 * 0.4]); sitters.push([bxp - 0.35, 0.02, bzp]); if (gi2 % 3) sitters.push([bxp + 0.4, 0.02, bzp + 0.2]); }
+      vrInst(E, new T.BoxGeometry(1.6, 0.02, 1.3), new T.MeshLambertMaterial(), blank, ["#e74c3c", "#3498db", "#f1c40f", "#ecf0f1", "#9b59b6"]);
+      for (var st2 = 0; st2 < 18; st2++) standers.push([(st2 - 9) * 1.1 + (st2 % 2) * 0.3, 0, -13.5 - (st2 % 3) * 0.8]);
+      vrCrowd(E, sitters.concat(standers), true);
+      sun.intensity = 1.2; VR.floorY = 0.5;
+    } else if (id === "hall") {
+      VR.stage = true;
+      room(30, 12, 40, "#0b0b10", "#121218", "#06060a");
+      vrBox(E, 14, 1.2, 8, "#1a1a22", 0, 0.6, 1.5); vrBox(E, 14, 0.02, 8, "#222230", 0, 1.21, 1.5);
+      vrBox(E, 12, 5, 0.1, "#05050a", 0, 4, 5.4, { e: note, ei: 0.08 });
+      var crowd = [];
+      for (var cr = 0; cr < 340; cr++) { var cx2 = ((cr * 37) % 260) / 10 - 13, cz2 = -3.5 - Math.floor(cr / 26) * 1.0 - ((cr * 13) % 5) / 10; crowd.push([cx2, 0, cz2]); }
+      vrCrowd(E, crowd, false);
+      [-5, -2, 2, 5].forEach(function (x, i) { vrSpotBeam(E, x, 0.5, i % 2 ? GOOD : note); });
+      vrBox(E, 0.6, 0.5, 0.6, "#111", -6, 1.45, 4.5); vrBox(E, 0.6, 0.5, 0.6, "#111", 6, 1.45, 4.5);
+      var sl = new T.SpotLight(0xffffff, 3, 20, 0.5, 0.5); sl.position.set(0, 9, -4); sl.target.position.set(0, 1.2, 0); E.add(sl); E.add(sl.target);
+      amb.intensity = 0.35; mic(0, -0.4); VR.floorY = 1.21;
+    }
+    VR.floorY = VR.stage ? VR.floorY || 0 : 0;
+    VR.rig.position.y = VR.floorY;
+    vrPlaceWall();
+  }
+
+  /* where the wall/highway/compare wall go (relative to the rig, so they move with you) */
+  function vrPlaceWall() {
+    var W = VR.wall, tele = VR.wallSize === "tele" || (VR.wallSize === "auto" && VR.stage);
+    if (tele) { W.position.set(0, 0.85, -1.25); W.scale.setScalar(0.42); W.rotation.set(-0.45, 0, 0); }
+    else { W.position.set(0, 1.55, -2.7); W.scale.setScalar(1); W.rotation.set(0, 0, 0); }
+    VR.tuner.position.set(0, 1.6, -1.9);
+    VR.menu.position.set(-0.95, 1.12, -0.5); VR.menu.rotation.set(-0.3, 1.0, 0);
+  }
+
+  /* ---------- note highway ---------- */
+  function vrHighwayBuild() {
+    var T = VR.T, H = new T.Group(); VR.hwy = H; VR.rig.add(H);
+    var lanes = new T.Group(); H.add(lanes); VR.hwyLanes = lanes;
+    VR.hwyNotes = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), 400);
+    VR.hwyNotes.count = 0; H.add(VR.hwyNotes);
+    VR.orb = new T.Mesh(new T.SphereGeometry(0.055, 16, 12), new T.MeshBasicMaterial({ color: GOOD })); H.add(VR.orb);
+    VR.orbGlow = new T.Mesh(new T.SphereGeometry(0.11, 16, 12), new T.MeshBasicMaterial({ color: GOOD, transparent: true, opacity: 0.25, depthWrite: false })); H.add(VR.orbGlow);
+    VR.hitRing = new T.Mesh(new T.PlaneGeometry(1.7, 1.6), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, depthWrite: false, side: T.DoubleSide })); H.add(VR.hitRing);
+    VR.hwyLabel = { c: vrCanvas(128, 1024) }; VR.hwyLabel.tx = new T.CanvasTexture(VR.hwyLabel.c); VR.hwyLabel.tx.colorSpace = T.SRGBColorSpace;
+    VR.hwyLabel.m = new T.Mesh(new T.PlaneGeometry(0.16, 1.28), new T.MeshBasicMaterial({ map: VR.hwyLabel.tx, transparent: true })); H.add(VR.hwyLabel.m);
+    VR.spark = []; for (var i = 0; i < 24; i++) { var s = new T.Mesh(new T.SphereGeometry(0.018, 6, 4), new T.MeshBasicMaterial({ color: GOOD, transparent: true })); s.visible = false; H.add(s); VR.spark.push({ m: s, v: new T.Vector3(), life: 0 }); }
+  }
+  function vrHighwayLayout(lo, hi) {
+    var T = VR.T; VR.hwyLo = lo; VR.hwyHi = hi;
+    var lanes = VR.hwyLanes; while (lanes.children.length) lanes.remove(lanes.children[0]);
+    var y0 = 0.85, sp = 1.25 / (hi - lo), list = [], cols = [];
+    /* two thin rails per note at the sides; C gets a faint floor-like sheet */
+    var cs = [];
+    for (var m = lo; m <= hi; m++) { var pc = ((m % 12) + 12) % 12, yy0 = y0 + (m - lo) * sp; list.push([-0.8, yy0, -5.5]); list.push([0.8, yy0, -5.5]); cols.push(pc === 0 ? TH.text : TH.grid, pc === 0 ? TH.text : TH.grid); if (pc === 0) cs.push([0, yy0 - sp / 2, -5.5]); }
+    vrInst(lanes, new T.BoxGeometry(0.012, 0.006, 9), new T.MeshBasicMaterial({ transparent: true, opacity: 0.7 }), list, cols);
+    if (cs.length) vrInst(lanes, new T.BoxGeometry(1.6, 0.002, 9), new T.MeshBasicMaterial({ color: TH.text, transparent: true, opacity: 0.06, depthWrite: false }), cs);
+    VR.hitRing.position.set(0, y0 + 0.62, -1.0);
+    var g = VR.hwyLabel.c.getContext("2d"); g.clearRect(0, 0, 128, 1024); g.textAlign = "right"; g.textBaseline = "middle";
+    for (m = lo; m <= hi; m++) { var pc2 = ((m % 12) + 12) % 12, yy = 1024 - (((m - lo) / (hi - lo)) * 1.25 + 0.015) / 1.28 * 1024; g.font = (pc2 === 0 ? "800 " : "600 ") + "40px system-ui, sans-serif"; g.fillStyle = pc2 === 0 ? TH.text : TH.muted; g.fillText(noteLabel(m), 120, yy); }
+    VR.hwyLabel.tx.needsUpdate = true; VR.hwyLabel.m.position.set(-0.92, y0 + 0.625, -1.0);
+    VR.hwyY = function (mm) { return y0 + (mm - lo) * sp; };
+  }
+  function vrHighwayStep(dt) {
+    var T = VR.T, rng = vrSongRange(), lo, hi;
+    if (rng) { lo = Math.floor(rng[0]) - 2; hi = Math.ceil(rng[1]) + 2; } else { var c = Math.round(VR.camM || curSm || 60); lo = c - 8; hi = c + 8; }
+    if (hi - lo < 12) { var mid = (hi + lo) >> 1; lo = mid - 6; hi = mid + 6; }
+    if (lo !== VR.hwyLo || hi !== VR.hwyHi) vrHighwayLayout(lo, hi);
+    var speed = 16 / VR.zoom, zHit = -1.0, sNow = song.track ? songTime() : 0, ns = vrSongNotes(), o = VR.o3 || (VR.o3 = new T.Object3D()), n = 0, col = new T.Color(), sh = song.shift || 0;
+    var vY = vrVoiced() ? VR.hwyY(curSm) : null, hitNow = false;
+    for (var i = 0; i < ns.length && n < 400; i++) {
+      var nt = ns[i]; if (nt.t1 < sNow - 1.5) continue; if (nt.t0 > sNow + 9 * VR.zoom / 8) break;
+      var m = nt.m + sh, z0 = zHit - (nt.t0 - sNow) * speed, z1 = zHit - (nt.t1 - sNow) * speed, y = VR.hwyY(m);
+      if (m < lo - 1 || m > hi + 1) continue;
+      var live = nt.t0 <= sNow && nt.t1 >= sNow, hit = live && vY != null && Math.abs(curSm - m) * 100 <= Math.max(25, guideCents());
+      if (hit) hitNow = true;
+      o.position.set(0, y, (z0 + z1) / 2); o.scale.set(live ? 1.25 : 1.1, Math.max(0.025, 1.25 / (hi - lo) * (guideCents() / 50) * 0.8), Math.max(0.03, z0 - z1)); o.updateMatrix();
+      VR.hwyNotes.setMatrixAt(n, o.matrix);
+      col.set(hit ? GOOD : z0 > zHit + 0.02 ? TH.muted : mix(GOOD, TH.bg, 0.35)); VR.hwyNotes.setColorAt(n, col); n++;
+    }
+    VR.hwyNotes.count = n; VR.hwyNotes.instanceMatrix.needsUpdate = true; if (VR.hwyNotes.instanceColor) VR.hwyNotes.instanceColor.needsUpdate = true;
+    VR.orb.visible = VR.orbGlow.visible = vY != null;
+    if (vY != null) { var oc = curGood || hitNow ? GOOD : WARN; VR.orb.material.color.set(oc); VR.orbGlow.material.color.set(oc); VR.orb.position.set(0, vY, zHit); VR.orbGlow.position.copy(VR.orb.position); VR.orbGlow.scale.setScalar(hitNow ? 1.4 + Math.sin(performance.now() / 80) * 0.15 : 1); }
+    if (hitNow && Math.random() < 0.5) { var sp = VR.spark.filter(function (s) { return s.life <= 0; })[0]; if (sp) { sp.m.position.set(0, vY, zHit); sp.v.set((Math.random() - 0.5) * 1.2, Math.random() * 1.2, (Math.random() - 0.2) * 0.8); sp.life = 0.6; sp.m.visible = true; sp.m.material.color.set(GOOD); } }
+    VR.spark.forEach(function (s) { if (s.life <= 0) return; s.life -= dt; s.m.position.addScaledVector(s.v, dt); s.v.y -= dt * 2; s.m.material.opacity = Math.max(0, s.life / 0.6); if (s.life <= 0) s.m.visible = false; });
+  }
+
+  /* ---------- compare wall: the whole song on a long wall, playhead walks along it ---------- */
+  function vrCompareBuild() {
+    var T = VR.T;
+    if (VR.cmpWall) { VR.rig.remove(VR.cmpWall); VR.cmpWall.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); VR.cmpWall = null; }
+    var G = new T.Group(); VR.cmpWall = G; VR.rig.add(G);
+    if (!(CP.ta && CP.tb)) {
+      var c0 = vrCanvas(1024, 256), g0 = c0.getContext("2d"); g0.fillStyle = TH.chart; g0.fillRect(0, 0, 1024, 256); g0.fillStyle = TH.text; g0.font = "600 34px system-ui, sans-serif"; g0.textAlign = "center"; g0.textBaseline = "middle"; g0.fillText("Load the original and your cover", 512, 100); g0.fillText("in the Compare tab first", 512, 150);
+      var t0 = new T.CanvasTexture(c0); t0.colorSpace = T.SRGBColorSpace; var p0 = new T.Mesh(new T.PlaneGeometry(4, 1), new T.MeshBasicMaterial({ map: t0 })); p0.position.set(0, 1.6, -2.6); G.add(p0); return;
+    }
+    var dur = cpDur(), len = clamp(dur * 0.12, 6, 30), cw = 4096, ch = 640;
+    var all = [], A2 = CP.ta; for (var q = 0; q < A2.length; q += 3) { if (A2[q] != null) all.push(A2[q]); var bq2 = cpB(q); if (bq2 != null) all.push($("cp-oct").checked && A2[q] != null ? A2[q] + cpDiff(A2[q], bq2) / 100 : bq2); }
+    all.sort(function (x, y) { return x - y; });
+    var fx = all.length ? [all[Math.floor(all.length * 0.01)], all[Math.floor(all.length * 0.99)]] : [55, 72];
+    var c = vrCanvas(cw, ch), cg = c.getContext("2d"); cg.fillStyle = TH.chart; cg.fillRect(0, 0, cw, ch);
+    cpRender(cg, cw, ch, 0, dur, 2.2, "system-ui, sans-serif", { lo: fx[0] - 2, hi: fx[1] + 2 });
+    /* curved around you: start on your left, end on your right; turn your head to follow the song */
+    var tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4; tx.wrapS = T.RepeatWrapping; tx.repeat.x = -1; tx.offset.x = 1;
+    var R = 2.2, Lr = clamp(dur * 1.6, 140, 300) * Math.PI / 180, Hh = clamp(R * Lr * ch / cw, 0.9, 2.0);
+    var wall = new T.Mesh(new T.CylinderGeometry(R, R, Hh, 160, 1, true, Math.PI - Lr / 2, Lr), new T.MeshBasicMaterial({ map: tx, side: T.BackSide }));
+    wall.position.set(0, 1.55, 0); G.add(wall);
+    VR.cmpR = R; VR.cmpL = Lr; VR.cmpDur = dur; VR.cmpLen = R * Lr;
+    VR.cmpHead = new T.Mesh(new T.BoxGeometry(0.025, Hh + 0.12, 0.025), new T.MeshBasicMaterial({ color: 0xffffff })); G.add(VR.cmpHead);
+    function at(th, rr, y, o) { o.position.set(rr * Math.sin(th), y, rr * Math.cos(th)); o.rotation.y = th + Math.PI; }
+    at(Math.PI + Lr / 2, R - 0.03, 1.55, VR.cmpHead);
+    at(Math.PI + Lr / 2 - 0.12, R - 0.05, 1.55 + Hh / 2 + 0.18, vrSign(G, "Start", 0.7, 0.2, "rgba(0,0,0,0)", TH.text, 0, 0, 0, 0));
+    at(Math.PI - Lr / 2 + 0.15, R - 0.05, 1.55 + Hh / 2 + 0.18, vrSign(G, "End " + fmt(dur), 1.0, 0.2, "rgba(0,0,0,0)", TH.text, 0, 0, 0, 0));
+    VR.cmpAt = at;
+    VR.cmpFor = vrCmpSig();
+  }
+  function vrCmpSig() { return CP.ta ? [CP.ta.length, CP.tb && CP.tb.length, CP.lag, CP.key, !!CP.warp, cpTol(), $("cp-oct").checked, guideCents(), prefs.gAlpha, TH.bg].join("|") : ""; }
+  function vrCompareStep() {
+    if (!VR.cmpWall || (VR.frameN % 30 === 0 && VR.cmpFor !== vrCmpSig())) vrCompareBuild();
+    if (!VR.cmpHead) return;
+    var t = cpNow(); if (t == null) t = (CP.pos || 0) / 100 * VR.cmpDur;
+    VR.cmpAt(Math.PI + VR.cmpL / 2 - clamp(t / VR.cmpDur, 0, 1) * VR.cmpL, VR.cmpR - 0.03, 1.55, VR.cmpHead);
+  }
+
+  /* ---------- crowd energy + applause ---------- */
+  function vrApplause(strength) {
+    if (!ac) return; VR.claps = 2.5;
+    var n = Math.round(ac.sampleRate * 2.6), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0), claps = Math.round(60 + strength * 160);
+    for (var k = 0; k < claps; k++) { var at2 = Math.floor(Math.random() * (n - 3000) * (0.4 + 0.6 * Math.random())), amp = 0.15 + Math.random() * 0.25; for (var j = 0; j < 900; j++) d[at2 + j] += (Math.random() * 2 - 1) * amp * Math.exp(-j / 160); }
+    for (k = 0; k < n; k++) d[k] *= Math.min(1, k / (ac.sampleRate * 0.15)) * Math.min(1, (n - k) / (ac.sampleRate * 0.9));
+    var s = ac.createBufferSource(), bp = ac.createBiquadFilter(), gn = ac.createGain(); bp.type = "bandpass"; bp.frequency.value = 2200; bp.Q.value = 0.6; gn.gain.value = 0.25 + strength * 0.35;
+    s.buffer = b; s.connect(bp); bp.connect(gn); gn.connect(master()); s.start();
+  }
+  function vrEnergy(dt) {
+    var v = vrVoiced();
+    if (v) { VR.sang += dt; if (curGood) VR.okT += dt; VR.lastSing = performance.now(); }
+    var target = v ? (curGood ? 1 : 0.35) : 0.12;
+    VR.energy += (target - VR.energy) * Math.min(1, dt * 1.5);
+    if (!v && VR.sang > 15 && performance.now() - VR.lastSing > 2000) { if (VR.stage) vrApplause(clamp(VR.okT / VR.sang, 0, 1)); VR.sang = 0; VR.okT = 0; }
+    if (VR.claps > 0) VR.claps -= dt;
+  }
+
+  /* ---------- menu actions ---------- */
+  function vrAct(id, v) {
+    var i;
+    if (id === "pprev" || id === "pnext") { i = VR_PLACES.map(function (p) { return p[0]; }).indexOf(VR.place); i = (i + (id === "pnext" ? 1 : VR_PLACES.length - 1)) % VR_PLACES.length; VR.place = VR_PLACES[i][0]; prefs.vrPlace = VR.place; savePrefs(); vrBuildPlace(VR.place); }
+    else if (id.indexOf("view:") === 0) { VR.view = id.slice(5); prefs.vrView = VR.view; savePrefs(); vrShowView(); }
+    else if (id === "play") { if (!song.buf) return; if (song.playing) songPause(); else songPlay(); }
+    else if (id === "cplay") { if (!(CP.ta && CP.tb)) return; if (CP.playing) cpStop(); else cpPlay(); }
+    else if (id === "restart") { if (VR.view === "cmp") { if (CP.playing) cpStop(); CP.pos = 0; } else if (song.buf) { var was = song.playing; songPause(); song.offset = 0; if (was) songPlay(); } VR.sang = 0; VR.okT = 0; }
+    else if (id === "mutev") { bkSet(mxP().vol === 0 ? (VR.lastVv || 100) : (VR.lastVv = mxP().vol, 0), null); }
+    else if (id === "zin" || id === "zout") { var Z = [2, 4, 8, 15, 30]; i = Z.indexOf(VR.zoom); if (i < 0) i = 2; i = clamp(i + (id === "zout" ? 1 : -1), 0, Z.length - 1); VR.zoom = Z[i]; prefs.vrZoom = VR.zoom; savePrefs(); }
+    else if (id === "wall") { VR.wallSize = { auto: "big", big: "tele", tele: "auto" }[VR.wallSize] || "auto"; prefs.vrWall = VR.wallSize; savePrefs(); vrPlaceWall(); }
+    else if (id === "mix") VR.page = "mix";
+    else if (id === "back") VR.page = "main";
+    else if (id === "bow") vrApplause(VR.stage ? 0.8 : 0.5);
+    else if (id === "mic") { if (running) stopAll(); else startMic(); }
+    else if (id === "exit") vrExit();
+    else if (id.indexOf("knob:") === 0) {
+      var k = id.slice(5), part = v == null ? 0.5 : v; /* v = 0 top .. 1 bottom of the knob box */
+      if (k === "v") { var vv = mxP().vol; if (part > 0.33 && part < 0.66) bkSet(vv === 0 ? (VR.lastVv || 100) : (VR.lastVv = vv, 0), null); else bkSet(clamp(vv + (part <= 0.33 ? 10 : -10), 0, 150), null); }
+      else { var t = BKT.tracks[+k.slice(1)]; if (!t) return; if (part > 0.33 && part < 0.66) t.mute = !t.mute; else { t.vol = clamp(t.vol + (part <= 0.33 ? 10 : -10), 0, 150); t.mute = false; } if (t.gain) t.gain.gain.setTargetAtTime(t.mute ? 0 : t.vol / 100, ac.currentTime, 0.03); bkList(); }
+    }
+    VR.menuDirty = true;
+  }
+  function vrShowView() {
+    VR.wall.visible = VR.view === "wall"; VR.tuner.visible = VR.view === "tuner"; if (VR.hwy) VR.hwy.visible = VR.view === "hwy"; if (VR.cmpWall) VR.cmpWall.visible = VR.view === "cmp";
+    if (VR.view === "hwy" && !VR.hwy) vrHighwayBuild();
+    if (VR.view === "cmp") vrCompareBuild();
+    if (VR.cmpWall) VR.cmpWall.visible = VR.view === "cmp";
+    VR.menuDirty = true;
+  }
+  function vrMenuHit(uv, click, frac) {
+    var x = uv.x * 768, y = (1 - uv.y) * 512, hit = null;
+    VR_BTNS.forEach(function (b) { if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) hit = b; });
+    var id = hit ? hit.id : null;
+    if (id !== VR.hover) { VR.hover = id; VR.menuDirty = true; }
+    if (click && hit) vrAct(hit.id, (y - hit.y) / hit.h);
+  }
+
+  /* ---------- start / loop / exit ---------- */
+  function vrInit() {
+    var T = VR.T;
+    if (!VR.renderer) {
+      var r = new T.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.xr.enabled = true; r.outputColorSpace = T.SRGBColorSpace;
+      VR.renderer = r;
+      var host = document.createElement("div"); host.id = "vr-host"; host.style.cssText = "position:fixed;inset:0;z-index:9999;background:#000;display:none;touch-action:none";
+      host.appendChild(r.domElement); r.domElement.style.cssText = "width:100%;height:100%;display:block";
+      var bar = document.createElement("div"); bar.style.cssText = "position:absolute;top:8px;left:8px;right:8px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none";
+      bar.innerHTML = '<button type="button" id="vr-x" style="pointer-events:auto;padding:10px 14px;border-radius:10px;border:0;background:#fff;color:#000;font-weight:700">Exit 3D</button><span style="color:#fff;background:rgba(0,0,0,.5);padding:8px 10px;border-radius:10px;font:13px system-ui">3D preview: drag to look, WASD / arrows to move, click the menu panel on your left</span>';
+      host.appendChild(bar); document.body.appendChild(host); VR.host = host;
+      $("vr-x").addEventListener("click", vrExit);
+      VR.scene = new T.Scene(); VR.cam = new T.PerspectiveCamera(70, 1, 0.05, 200);
+      VR.rig = new T.Group(); VR.rig.add(VR.cam); VR.scene.add(VR.rig);
+      VR.wallC = vrCanvas(1280, 720); VR.wallT = new T.CanvasTexture(VR.wallC); VR.wallT.colorSpace = T.SRGBColorSpace;
+      VR.wall = new T.Mesh(new T.PlaneGeometry(3.2, 1.8), new T.MeshBasicMaterial({ map: VR.wallT })); VR.rig.add(VR.wall);
+      var frame = new T.Mesh(new T.BoxGeometry(3.3, 1.9, 0.04), new T.MeshLambertMaterial({ color: 0x111111 })); frame.position.z = -0.03; VR.wall.add(frame);
+      VR.tunC = vrCanvas(1024, 512); VR.tunT = new T.CanvasTexture(VR.tunC); VR.tunT.colorSpace = T.SRGBColorSpace;
+      VR.tuner = new T.Mesh(new T.PlaneGeometry(1.6, 0.8), new T.MeshBasicMaterial({ map: VR.tunT })); VR.rig.add(VR.tuner);
+      VR.menuC = vrCanvas(768, 512); VR.menuT = new T.CanvasTexture(VR.menuC); VR.menuT.colorSpace = T.SRGBColorSpace;
+      VR.menu = new T.Mesh(new T.PlaneGeometry(0.9, 0.6), new T.MeshBasicMaterial({ map: VR.menuT, transparent: true })); VR.rig.add(VR.menu);
+      VR.ray = new T.Raycaster();
+      VR.ctrls = [0, 1].map(function (i) {
+        var c = r.xr.getController(i), line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(0, 0, -1)]), new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }));
+        line.scale.z = 3; c.add(line); c.add(new T.Mesh(new T.BoxGeometry(0.03, 0.03, 0.1), new T.MeshLambertMaterial({ color: 0x333333 })));
+        c.userData = { i: i, line: line, grip: false, sel: false };
+        c.addEventListener("selectstart", function () { c.userData.sel = true; vrPoint(c, true); });
+        c.addEventListener("selectend", function () { c.userData.sel = false; });
+        c.addEventListener("squeezestart", function () { c.userData.grip = true; c.userData.g0 = c.position.clone(); c.userData.s0 = song.track ? songTime() : 0; c.userData.z0 = VR.zoom; });
+        c.addEventListener("squeezeend", function () { c.userData.grip = false; });
+        c.addEventListener("connected", function (e) { c.userData.src = e.data; });
+        VR.rig.add(c); return c;
+      });
+      /* desktop preview controls */
+      var el = r.domElement, drag = null; VR.yaw = 0; VR.pitch = 0; VR.keys = {};
+      el.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, moved: false }; });
+      el.addEventListener("pointermove", function (e) { VR.mouse = { x: e.clientX / el.clientWidth * 2 - 1, y: -(e.clientY / el.clientHeight) * 2 + 1 }; if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; VR.yaw -= dx * 0.005; VR.pitch = clamp(VR.pitch - dy * 0.005, -1.2, 1.2); drag.x = e.clientX; drag.y = e.clientY; });
+      el.addEventListener("pointerup", function () { if (drag && !drag.moved) VR.mouseClick = true; drag = null; });
+      el.addEventListener("wheel", function (e) { e.preventDefault(); vrAct(e.deltaY > 0 ? "zout" : "zin"); }, { passive: false });
+      window.addEventListener("keydown", function (e) { if (VR.on && !VR.xr) VR.keys[e.key.toLowerCase()] = true; });
+      window.addEventListener("keyup", function (e) { VR.keys[e.key.toLowerCase()] = false; });
+      window.addEventListener("resize", vrResize);
+    }
+    VR.rig.position.set(0, 0, 0); VR.rig.rotation.set(0, 0, 0); VR.camM = null;
+    vrBuildPlace(VR.place); vrShowView(); VR.menuDirty = true;
+  }
+  function vrResize() { if (!VR.renderer || VR.xr) return; var w = window.innerWidth, h = window.innerHeight; VR.renderer.setSize(w, h, false); VR.cam.aspect = w / h; VR.cam.updateProjectionMatrix(); }
+  function vrPoint(c, click) {
+    var T = VR.T, m = new T.Matrix4().extractRotation(c.matrixWorld);
+    VR.ray.ray.origin.setFromMatrixPosition(c.matrixWorld); VR.ray.ray.direction.set(0, 0, -1).applyMatrix4(m);
+    var hits = VR.ray.intersectObject(VR.menu, false);
+    c.userData.line.scale.z = hits.length ? hits[0].distance : 3;
+    if (hits.length) { vrMenuHit(hits[0].uv, click); return true; }
+    return false;
+  }
+  function vrPads(dt) {
+    var s = VR.renderer.xr.getSession(); if (!s) return;
+    s.inputSources.forEach(function (src) {
+      var gp = src.gamepad; if (!gp) return;
+      var ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
+      if (src.handedness === "left") {
+        if (Math.abs(ax[0]) > 0.15 || Math.abs(ax[1]) > 0.15) { var sp = 1.6 * dt, f = VR.cam.getWorldDirection(new VR.T.Vector3()); f.y = 0; if (f.lengthSq() < 1e-6) return; f.normalize(); VR.rig.position.x += (f.x * -ax[1] + -f.z * ax[0]) * sp; VR.rig.position.z += (f.z * -ax[1] + f.x * ax[0]) * sp; }
+      } else if (src.handedness === "right") {
+        if (Math.abs(ax[0]) > 0.7) { if (!VR.snapped) { VR.rig.rotation.y -= Math.sign(ax[0]) * Math.PI / 6; VR.snapped = true; } } else VR.snapped = false;
+      }
+      var bA = gp.buttons[4], bB = gp.buttons[5], key = src.handedness + "ab";
+      var aDown = !!(bA && bA.pressed), bDown = !!(bB && bB.pressed), prev = VR[key] || {};
+      if (aDown && !prev.a) vrAct(VR.view === "cmp" ? "cplay" : "play");
+      if (bDown && !prev.b) VR.menu.visible = !VR.menu.visible;
+      VR[key] = { a: aDown, b: bDown };
+    });
+  }
+  function vrGrab() {
+    var g = VR.ctrls.filter(function (c) { return c.userData.grip; });
+    if (g.length === 2) {
+      var d0 = g[0].userData.g0.distanceTo(g[1].userData.g0), d1 = g[0].position.distanceTo(g[1].position);
+      if (d0 > 0.05) { var Z = clamp(g[0].userData.z0 * d0 / d1, 2, 30); VR.zoom = Math.round(Z * 2) / 2; }
+    } else if (g.length === 1 && song.buf && (VR.view === "wall" || VR.view === "hwy")) {
+      var c = g[0], dx = c.position.x - c.userData.g0.x, dz = c.position.z - c.userData.g0.z;
+      var dt = VR.view === "wall" ? -dx / 3.2 * VR.zoom * 2.5 : dz * VR.zoom / 2;
+      var t = clamp(c.userData.s0 + dt, 0, song.dur);
+      if (Math.abs(t - songTime()) > 0.04) { var was = song.playing; songPause(); song.offset = t; if (was) songPlay(); }
+    } else if (g.length === 1 && VR.view === "cmp" && VR.cmpLen) {
+      var c2 = g[0], hit = VR.cmpHead; if (CP.playing) cpStop();
+      var ang = Math.atan2(c2.position.x, c2.position.z), pa = c2.userData.lx == null ? ang : c2.userData.lx, da = ang - pa; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+      CP.pos = clamp((CP.pos || 0) - da / VR.cmpL * 100 * 3, 0, 100); c2.userData.lx = ang;
+    }
+    VR.ctrls.forEach(function (c) { if (!c.userData.grip) c.userData.lx = null; });
+  }
+  function vrFrame(time, xrFrame) {
+    var now = performance.now(), dt = Math.min(0.1, (now - (VR.last || now)) / 1000); VR.last = now; VR.frameN = (VR.frameN || 0) + 1;
+    if (VR.tickFn) { var f = VR.tickFn; VR.tickFn = null; f(); }
+    var T = VR.T;
+    if (!VR.xr) {
+      VR.cam.position.set(0, 1.6, 0); VR.cam.rotation.set(VR.pitch, VR.yaw, 0, "YXZ");
+      var k = VR.keys, sp = 2 * dt, mv = new T.Vector3((k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), 0, (k.s || k.arrowdown ? 1 : 0) - (k.w || k.arrowup ? 1 : 0));
+      if (mv.lengthSq()) { mv.normalize().multiplyScalar(sp).applyAxisAngle(new T.Vector3(0, 1, 0), VR.yaw); VR.rig.position.add(mv); }
+      if (VR.mouse) { VR.ray.setFromCamera(VR.mouse, VR.cam); var h = VR.ray.intersectObject(VR.menu, false); if (h.length) vrMenuHit(h[0].uv, VR.mouseClick); else if (VR.hover) { VR.hover = null; VR.menuDirty = true; } }
+      VR.mouseClick = false;
+    } else { vrPads(dt); VR.ctrls.forEach(function (c) { vrPoint(c, false); }); vrGrab(); }
+    vrEnergy(dt); vrCrowdPose(now / 1000); vrStepParticles(dt);
+    (VR.beams || []).forEach(function (b, i) { var a = now / 1000 * 0.6 + b.ph; b.m.rotation.z = Math.sin(a) * 0.35; b.m.rotation.x = Math.cos(a * 0.8) * 0.25; b.m.material.opacity = 0.06 + VR.energy * 0.14; });
+    if (VR.view === "wall" && VR.frameN % (VR.xr ? 2 : 1) === 0) { vrDrawWall(VR.wallC, now); VR.wallT.needsUpdate = true; }
+    if (VR.view === "tuner" && VR.frameN % 2 === 0) { vrDrawTuner(VR.tunC); VR.tunT.needsUpdate = true; }
+    if (VR.view === "hwy" && VR.hwy) vrHighwayStep(dt);
+    if (VR.view === "cmp") vrCompareStep();
+    if (VR.menuDirty || VR.frameN % 15 === 0) { vrDrawMenu(VR.menuC); VR.menuT.needsUpdate = true; VR.menuDirty = false; }
+    VR.renderer.render(VR.scene, VR.cam);
+  }
+  function vrBegin(xr) {
+    VR.on = true; VR.xr = !!xr; VR.last = 0;
+    VR.host.style.display = xr ? "none" : "block";
+    if (!xr) vrResize();
+    VR.renderer.setAnimationLoop(vrFrame);
+  }
+  function vrExit() {
+    var s = VR.renderer && VR.renderer.xr.getSession();
+    if (s) { s.end(); return; }
+    vrEnd();
+  }
+  function vrEnd() {
+    if (!VR.on) return;
+    VR.on = false; VR.xr = false;
+    if (VR.renderer) VR.renderer.setAnimationLoop(null);
+    if (VR.host) VR.host.style.display = "none";
+    if (VR.tickFn) { var f = VR.tickFn; VR.tickFn = null; requestAnimationFrame(f); }
+    $("vr-msg").textContent = "Back from VR.";
+  }
+  function vrEnter(preview) {
+    var m = $("vr-msg");
+    if (VR.on) return;
+    if (preview) {
+      m.textContent = "Loading 3D…";
+      vrLoad().then(function () { vrInit(); vrBegin(false); m.textContent = ""; }, function () { m.textContent = "Couldn't load the 3D engine. Check your internet connection."; });
+      return;
+    }
+    if (!navigator.xr) { m.textContent = "This browser has no VR support. Open the page in your headset's browser (Meta Quest Browser), or use 3D preview."; return; }
+    if (!VR.T) { m.textContent = "Getting VR ready… tap Enter VR again in a moment."; vrLoad().then(function () { m.textContent = "Ready. Tap Enter VR."; }, function () { m.textContent = "Couldn't load the 3D engine. Check your internet connection."; }); return; }
+    if (!running) startMic();
+    navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor", "bounded-floor"] }).then(function (s) {
+      vrInit(); VR.renderer.xr.setReferenceSpaceType("local-floor");
+      VR.renderer.xr.setSession(s).then(function () { vrBegin(true); m.textContent = "In VR. Take the headset off or pick Exit VR to come back."; });
+      s.addEventListener("end", vrEnd);
+    }, function (e) { m.textContent = "Couldn't start VR (" + (e && e.name || "error") + "). Try again, or use 3D preview."; });
+  }
+  function vrPanelSetup() {
+    var ps = $("vr-place"), vs = $("vr-view");
+    VR_PLACES.forEach(function (p) { var o = document.createElement("option"); o.value = p[0]; o.textContent = p[1]; ps.appendChild(o); });
+    VR_VIEWS.forEach(function (p) { var o = document.createElement("option"); o.value = p[0]; o.textContent = p[1]; vs.appendChild(o); });
+    ps.value = VR.place; vs.value = VR.view;
+    ps.addEventListener("change", function () { VR.place = this.value; prefs.vrPlace = VR.place; savePrefs(); if (VR.on) vrBuildPlace(VR.place); });
+    vs.addEventListener("change", function () { VR.view = this.value; prefs.vrView = VR.view; savePrefs(); if (VR.on) vrShowView(); });
+    $("vr-go").addEventListener("click", function () { vrEnter(false); });
+    $("vr-prev").addEventListener("click", function () { vrEnter(true); });
+    ["vr-song", "vr-cmp"].forEach(function (id) { var b = $(id); if (b) b.addEventListener("click", function () { VR.view = id === "vr-cmp" ? "cmp" : (VR.view === "cmp" ? "wall" : VR.view); prefs.vrView = VR.view; savePrefs(); vs.value = VR.view; navigator.xr ? vrEnter(false) : vrEnter(true); }); });
+    vrSupported().then(function (ok) {
+      $("vr-msg").textContent = ok ? "Headset found. Tap Enter VR (wear headphones so the music doesn't leak into the mic)." : "No headset on this device: use 3D preview to look around, or open this page in your Meta Quest browser.";
+      if (ok) vrLoad().then(null, function () {});
+    });
+  }
+  vrPanelSetup();
 })();
 </script>
 </body>
