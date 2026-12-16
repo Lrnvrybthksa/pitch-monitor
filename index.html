@@ -490,7 +490,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <label class="fld">Hear the melody<select id="sp-hear"><option value="orig">As recorded</option><option value="both">Recording + instrument</option><option value="notes">Instrument only</option></select></label>
       <label class="fld">Instrument<select id="sp-inst"></select></label>
       <label class="check" style="margin:0;align-self:end"><input type="checkbox" id="sp-dyn" checked> Louder and softer with the singer</label>
-      <label class="fld">Instrument follows<select id="sp-follow"><option value="voice">The singer (slides, vibrato)</option><option value="notes">The notes (clean, like MIDI)</option></select></label>
+      <label class="fld">Instrument follows<select id="sp-follow"><option value="voice">The singer (slides, vibrato)</option><option value="syll">The singer, word by word (each syllable)</option><option value="notes">The notes (clean, like MIDI)</option></select></label>
       <button type="button" class="ghost" id="sp-midi" style="align-self:end">Save melody as MIDI</button>
     </div>
     <p class="small" id="sp-msg" hidden style="margin:0"></p>
@@ -4263,8 +4263,33 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     for (i = 0; i < n; i++) { var lv = clamp((db[i] - (top - 30)) / 30, 0.08, 1); lv = Math.pow(lv, 1.3); prev = i ? prev + (lv - prev) * 0.5 : lv; env[i] = prev; }
     NM.env = env; NM.envFor = song.buf; return env;
   }
+  /* syllables: split each sung phrase where the voice dips in loudness (between words/syllables) or jumps to a new note, so the instrument re-attacks there */
+  function followSyll(runs) {
+    var env = followEnv(), hop = song.hop, out = [], minLen = Math.round(0.1 / hop);
+    var ons = {}; if (NM.notes) NM.notes.forEach(function (n) { ons[Math.round(n.t0 / hop)] = 1; });
+    runs.forEach(function (r) {
+      var i0 = Math.round(r.t0 / hop), n = r.p.length, cuts = [0], k;
+      for (k = 2; k < n - 2; k++) {
+        var gi = i0 + k, e = env[gi], last = cuts[cuts.length - 1];
+        if (k - last < minLen) continue;
+        var dip = e < env[gi - 1] && e <= env[gi + 1];
+        if (dip) {
+          var pl = 0, pr = 0; for (var j = 1; j <= 15; j++) { pl = Math.max(pl, env[gi - j] || 0); pr = Math.max(pr, env[gi + j] || 0); }
+          if (pl > e * 1.4 && pr > e * 1.4 && n - k >= minLen) { cuts.push(k); continue; }
+        }
+        if ((ons[gi] || ons[gi - 1] || ons[gi + 1]) && n - k >= minLen && Math.abs(r.p[k] - r.p[Math.max(0, k - 3)]) > 0.6) cuts.push(k);
+      }
+      cuts.push(n);
+      for (k = 0; k < cuts.length - 1; k++) {
+        var a = cuts[k], b = cuts[k + 1], p = r.p.slice(a, b);
+        out.push({ t0: r.t0 + a * hop, t1: r.t0 + b * hop - (k < cuts.length - 2 ? 0.015 : 0), p: p, med: median(p), syl: true });
+      }
+    });
+    return out;
+  }
   function followStart(gnode, inst, base, off, rate) {
-    if (!NM.runs || NM.runsFor !== song.track) { NM.runs = followRuns(); NM.runsFor = song.track; }
+    var fm = prefs.spFollow === "syll" ? "syll" : "voice";
+    if (!NM.runs || NM.runsFor !== song.track || NM.runsMode !== fm) { NM.runs = followRuns(); if (fm === "syll") NM.runs = followSyll(NM.runs); NM.runsFor = song.track; NM.runsMode = fm; }
     var R = NM.runs, hop = song.hop, sh = song.shift || 0, loopOn = song.loopOn && song.loopB > song.loopA, ENV = prefs.spDyn === false ? null : followEnv();
     var cycOff = off, cycBase = base, end = loopOn ? song.loopB : 1e9, k = 0;
     while (k < R.length && R[k].t1 <= off) k++;
@@ -4755,7 +4780,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("sp-follow").value = prefs.spFollow || "voice";
   $("sp-dyn").checked = prefs.spDyn !== false;
   $("sp-dyn").addEventListener("change", function () { prefs.spDyn = this.checked; savePrefs(); if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
-  $("sp-follow").addEventListener("change", function () { prefs.spFollow = this.value; savePrefs(); if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } spMsg(this.value === "voice" ? "The instrument now follows the singer: every slide, scoop and vibrato." : "The instrument plays clean notes from the note map (like the MIDI file)."); });
+  $("sp-follow").addEventListener("change", function () { prefs.spFollow = this.value; savePrefs(); if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } spMsg(this.value === "voice" ? "The instrument now follows the singer: every slide, scoop and vibrato." : this.value === "syll" ? "The instrument re-attacks on each syllable and word, and still bends with the voice in between." : "The instrument plays clean notes from the note map (like the MIDI file)."); });
   $("sp-midi").addEventListener("click", function () {
     if (!NM.notes || !NM.notes.length) { spMsg("No notes yet. Wait until the song is charted (the note map builds then)."); return; }
     var ev = NM.notes.map(function (n) { return { t: n.t0, d: Math.max(0.05, n.t1 - n.t0), m: n.m + (song.shift || 0), v: 96 }; });
