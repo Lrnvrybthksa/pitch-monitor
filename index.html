@@ -382,7 +382,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-key-d" style="flex:1;min-width:0">− half step</button><button type="button" class="ghost" id="cp-key-u" style="flex:1;min-width:0">+ half step</button></div>
       <div class="tol-row"><span>My cover starts</span><b id="cp-offv">0.00 s</b></div>
       <input type="range" id="cp-off" min="-1000" max="1000" step="1" value="0" aria-label="Cover timing offset">
-      <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-off-d" style="flex:1;min-width:0">− 0.05 s</button><button type="button" class="ghost" id="cp-auto" style="flex:1.4;min-width:0">Auto-align</button><button type="button" class="ghost" id="cp-off-u" style="flex:1;min-width:0">+ 0.05 s</button></div>
+      <div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="ghost cp-nud" data-d="-5" style="flex:1;min-width:0;padding:8px 0">−5 s</button><button type="button" class="ghost cp-nud" data-d="-1" style="flex:1;min-width:0;padding:8px 0">−1 s</button><button type="button" class="ghost cp-nud" data-d="-0.05" id="cp-off-d" style="flex:1;min-width:0;padding:8px 0">−0.05</button><button type="button" class="ghost cp-nud" data-d="0.05" id="cp-off-u" style="flex:1;min-width:0;padding:8px 0">+0.05</button><button type="button" class="ghost cp-nud" data-d="1" style="flex:1;min-width:0;padding:8px 0">+1 s</button><button type="button" class="ghost cp-nud" data-d="5" style="flex:1;min-width:0;padding:8px 0">+5 s</button></div>
+      <div class="row" style="flex-wrap:nowrap;align-items:center;gap:6px"><label class="small" style="display:flex;align-items:center;gap:6px;flex:1;min-width:0">Type it (s) <input type="number" id="cp-offn" step="0.05" value="0" style="width:90px"></label><button type="button" class="ghost" id="cp-auto" style="flex:1;min-width:0">Auto-align (whole song)</button></div>
+      <label class="small" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cp-dragc"> Drag on the map moves my cover (instead of scrolling)</label>
+      <p class="small" style="margin:0;opacity:.8">Positive = your singing comes later in your recording than in the original; negative = sooner. The slider reaches as far as the longer file.</p>
       <div id="cp-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px"></div>
       <div class="row" style="align-items:center;gap:10px;font-size:13px">
         <span><i style="display:inline-block;width:18px;height:9px;background:var(--good);opacity:.4;vertical-align:middle;border-radius:4px"></i> Original</span>
@@ -3239,7 +3242,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       .then(function () {
         CP.warp = null;
         if (!CP.ta || !CP.tb) { $("cp-msg").textContent = (CP.ta ? "Original" : "Cover") + " ready. Now load " + (CP.ta ? "your cover." : "the original."); return; }
-        cpAlign(true);
+        cpLagRange(); cpAlign(true);
         $("cp-main").hidden = false;
       })
       .catch(function () { $("cp-msg").textContent = "Couldn't read that file. Try an mp3, m4a or wav."; });
@@ -3248,14 +3251,24 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("cp-f2").addEventListener("change", function (e) { cpStop(); cpLoad("b", e.target.files[0]); e.target.value = ""; });
   /* line up the two recordings: try every lag up to ±10 s, score how often both sing the same note name */
   function cpAlign(guessKey) {
-    var A = CP.ta, B = CP.tb, n = A.length, R = Math.min(1000, Math.max(n, B.length)), best = -1, bl = 0, L, i, sc, j;
+    var A = CP.ta, B = CP.tb, n = A.length, R, best = -1, bl = 0, L, i, sc, j;
     var step = 3, sub = 2;
+    /* coarse pass over every possible offset (whole song) at 0.1 s, then the fine pass near the best one */
+    var D = 10;
+    function coarse(X) { var o = [], k, q, v; for (k = 0; k < X.length; k += D) { v = []; for (q = k; q < Math.min(X.length, k + D); q++) if (X[q] != null) v.push(X[q]); o.push(v.length >= D / 2 ? median(v) : null); } return o; }
+    var cA = coarse(A), cB = coarse(B), cbest = -1, cl = 0, Lc, s3, ii, jj, dd;
+    for (Lc = -cA.length; Lc <= cB.length; Lc++) {
+      s3 = 0;
+      for (ii = 0; ii < cA.length; ii++) { jj = ii + Lc; if (jj < 0 || jj >= cB.length || cA[ii] == null || cB[jj] == null) continue; dd = Math.abs((((cB[jj] - cA[ii]) % 12) + 18) % 12 - 6); s3 += dd < 0.6 ? 1 : dd < 1.5 ? 0.3 : 0; }
+      if (s3 > cbest) { cbest = s3; cl = Lc; }
+    }
+    var C0 = cl * D; R = 30;
     function score(L) {
       var s2 = 0;
       for (i = 0; i < n; i += sub) { j = i + L; if (j < 0 || j >= B.length || A[i] == null || B[j] == null) continue; var d = Math.abs((((B[j] - A[i]) % 12) + 18) % 12 - 6); s2 += d < 0.6 ? 1 : d < 1.5 ? 0.3 : 0; }
       return s2;
     }
-    for (L = -R; L <= R; L += step) { sc = score(L); if (sc > best) { best = sc; bl = L; } }
+    for (L = C0 - R; L <= C0 + R; L += step) { sc = score(L); if (sc > best) { best = sc; bl = L; } }
     for (L = bl - step; L <= bl + step; L++) { sc = score(L); if (sc > best) { best = sc; bl = L; } }
     CP.lag = bl * CP.hop; CP.warp = null;
     if (guessKey) {
@@ -3266,7 +3279,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       CP.key = clamp(md - oct, -6, 6);
       if (Math.abs(CP.key) === 1 && ds.length) { var ex = ds.filter(function (x) { return Math.abs(x - oct) < 0.5; }).length; if (ex > ds.length * 0.3) CP.key = 0; }
     }
-    $("cp-off").value = Math.round(CP.lag * 100);
+    $("cp-off").value = Math.round(CP.lag * 100); $("cp-offn").value = CP.lag.toFixed(2);
     cpRefresh();
     $("cp-msg").textContent = "Lined up: your cover " + (Math.abs(CP.lag) < 0.02 ? "starts at the same time" : (CP.lag > 0 ? "starts " + CP.lag.toFixed(2) + " s later" : "starts " + (-CP.lag).toFixed(2) + " s earlier")) + (CP.key ? ", sung " + Math.abs(CP.key) + " half step" + (Math.abs(CP.key) > 1 ? "s " : " ") + (CP.key > 0 ? "higher" : "lower") : "") + ($("cp-oct").checked ? ", in a different octave" : "") + ". Adjust below if it looks off.";
   }
@@ -3444,9 +3457,17 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("cp-warp").addEventListener("change", function () { CP.warp = null; if (CP.playing) cpStop(); cpRefresh(); if (this.checked && !CP.warp) $("cp-msg").textContent = "Couldn't follow the timing on these two; using the straight line-up."; if (this.checked && CP.warp) { var dr = cpDrift(); $("cp-msg").textContent = "Following your timing: you were up to " + dr[1].toFixed(2) + " s late and " + dr[0].toFixed(2) + " s early compared with the start."; } });
   $("cp-key-d").addEventListener("click", function () { CP.key = clamp(CP.key - 1, -12, 12); CP.warp = null; cpRefresh(); });
   $("cp-key-u").addEventListener("click", function () { CP.key = clamp(CP.key + 1, -12, 12); CP.warp = null; cpRefresh(); });
-  $("cp-off").addEventListener("input", function () { CP.lag = +this.value / 100; CP.warp = null; if (CP.playing) cpStop(); cpRefresh(); });
-  $("cp-off-d").addEventListener("click", function () { CP.lag = Math.round((CP.lag - 0.05) * 100) / 100; CP.warp = null; $("cp-off").value = Math.round(CP.lag * 100); cpRefresh(); });
-  $("cp-off-u").addEventListener("click", function () { CP.lag = Math.round((CP.lag + 0.05) * 100) / 100; CP.warp = null; $("cp-off").value = Math.round(CP.lag * 100); cpRefresh(); });
+  $("cp-off").addEventListener("input", function () { cpSetLag(+this.value / 100, true); });
+  $("cp-off").addEventListener("change", function () { cpSetLag(+this.value / 100); });
+  function cpSetLag(v, light) {
+    var lim = cpLagMax(); CP.lag = clamp(Math.round(v * 100) / 100, -lim, lim); CP.warp = null;
+    $("cp-off").value = Math.round(CP.lag * 100); if (document.activeElement !== $("cp-offn")) $("cp-offn").value = CP.lag.toFixed(2);
+    if (light) { $("cp-offv").textContent = (CP.lag >= 0 ? "+" : "") + CP.lag.toFixed(2) + " s"; cpDraw(); } else { if (CP.playing) cpStop(); cpRefresh(); }
+  }
+  function cpLagMax() { return Math.ceil(Math.max(10, CP.ta ? CP.ta.length * CP.hop : 0, CP.tb ? CP.tb.length * CP.hop : 0)); }
+  function cpLagRange() { var m = cpLagMax() * 100; $("cp-off").min = -m; $("cp-off").max = m; $("cp-offn").min = -m / 100; $("cp-offn").max = m / 100; }
+  Array.prototype.forEach.call(document.querySelectorAll(".cp-nud"), function (b) { b.addEventListener("click", function () { cpSetLag(CP.lag + +b.getAttribute("data-d")); }); });
+  $("cp-offn").addEventListener("change", function () { var v = parseFloat(this.value); if (isFinite(v)) cpSetLag(v); });
   $("cp-auto").addEventListener("click", function () { cpStop(); CP.warp = null; cpAlign(true); });
   /* how far the cover drifted from the straight line-up, in seconds (early, late) */
   function cpDrift() {
@@ -3465,9 +3486,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("cp-next").addEventListener("click", function () { cpJump(1); });
   $("cp-prev").addEventListener("click", function () { cpJump(-1); });
   var cpCv = $("cp-canvas"), cpDrag = null;
-  cpCv.addEventListener("pointerdown", function (e) { cpDrag = { x: e.clientX, p: CP.pos }; });
-  window.addEventListener("pointerup", function () { cpDrag = null; });
+  cpCv.addEventListener("pointerdown", function (e) { cpDrag = { x: e.clientX, p: CP.pos, lag: CP.lag, mv: $("cp-dragc").checked }; if (cpDrag.mv) { if (CP.playing) cpStop(); try { cpCv.setPointerCapture(e.pointerId); } catch (er) {} } });
+  window.addEventListener("pointerup", function () { if (cpDrag && cpDrag.mv && cpDrag.lag !== CP.lag) cpSetLag(CP.lag); cpDrag = null; });
   cpCv.addEventListener("pointermove", function (e) {
+    if (cpDrag && cpDrag.mv) { var zz = +$("cp-zoom").value || cpDur(); zz = Math.min(zz, cpDur()); cpSetLag(cpDrag.lag - (e.clientX - cpDrag.x) / cpCv.clientWidth * zz, true); return; }
     if (!cpDrag || !+$("cp-zoom").value) return;
     var z = +$("cp-zoom").value, dx = e.clientX - cpDrag.x; CP.pos = clamp(cpDrag.p - dx / cpCv.clientWidth * z, 0, Math.max(0, cpDur() - z)); if (CP.playing) cpStop(); cpDraw();
   });
