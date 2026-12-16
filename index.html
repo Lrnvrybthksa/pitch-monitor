@@ -489,6 +489,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <label class="fld">BPM<input type="number" id="sp-bpm" min="40" max="240" step="0.5" placeholder="auto"></label>
       <label class="fld">Hear the melody<select id="sp-hear"><option value="orig">As recorded</option><option value="both">Recording + instrument</option><option value="notes">Instrument only</option></select></label>
       <label class="fld">Instrument<select id="sp-inst"></select></label>
+      <label class="check" style="margin:0;align-self:end"><input type="checkbox" id="sp-dyn" checked> Louder and softer with the singer</label>
       <label class="fld">Instrument follows<select id="sp-follow"><option value="voice">The singer (slides, vibrato)</option><option value="notes">The notes (clean, like MIDI)</option></select></label>
       <button type="button" class="ghost" id="sp-midi" style="align-self:end">Save melody as MIDI</button>
     </div>
@@ -4250,9 +4251,21 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       return { t0: r.i0 * hop, t1: (r.i0 + sm.length) * hop, p: sm, med: median(sm) };
     });
   }
+  /* the singer's loudness every 10 ms (0..1, 1 = the loud parts of this song) so the instrument swells and fades with the voice */
+  function followEnv() {
+    if (NM.env && NM.envFor === song.buf) return NM.env;
+    var b = song.buf, sr = b.sampleRate, hopN = Math.round(sr * song.hop), win = hopN * 2, c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : null;
+    var n = song.track.length, db = new Float32Array(n), i, k;
+    for (i = 0; i < n; i++) { var o = Math.max(0, Math.round(i * song.hop * sr) - hopN), s2 = 0, cnt = 0; for (k = 0; k < win && o + k < b.length; k += 2) { var v = c1 ? (c0[o + k] + c1[o + k]) * 0.5 : c0[o + k]; s2 += v * v; cnt++; } db[i] = 10 * Math.log10(1e-10 + s2 / Math.max(1, cnt)); }
+    var voiced = []; for (i = 0; i < n; i++) if (song.track[i] != null) voiced.push(db[i]);
+    voiced.sort(function (a, c) { return a - c; });
+    var top = voiced.length ? voiced[Math.floor(voiced.length * 0.95)] : -20, env = new Float32Array(n), prev = 0;
+    for (i = 0; i < n; i++) { var lv = clamp((db[i] - (top - 30)) / 30, 0.08, 1); lv = Math.pow(lv, 1.3); prev = i ? prev + (lv - prev) * 0.5 : lv; env[i] = prev; }
+    NM.env = env; NM.envFor = song.buf; return env;
+  }
   function followStart(gnode, inst, base, off, rate) {
     if (!NM.runs || NM.runsFor !== song.track) { NM.runs = followRuns(); NM.runsFor = song.track; }
-    var R = NM.runs, hop = song.hop, sh = song.shift || 0, loopOn = song.loopOn && song.loopB > song.loopA;
+    var R = NM.runs, hop = song.hop, sh = song.shift || 0, loopOn = song.loopOn && song.loopB > song.loopA, ENV = prefs.spDyn === false ? null : followEnv();
     var cycOff = off, cycBase = base, end = loopOn ? song.loopB : 1e9, k = 0;
     while (k < R.length && R[k].t1 <= off) k++;
     function play(r) {
@@ -4271,7 +4284,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (skip > 0) curve = curve.subarray(skip);
       ps.playbackRate.value = curve[0];
       try { ps.playbackRate.setValueCurveAtTime(curve, t, Math.max(0.02, st + dur - t)); } catch (e) { ps.playbackRate.setValueAtTime(curve[0], t); }
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(G, t + 0.02); g.gain.setValueAtTime(G, Math.max(t + 0.02, st + dur - 0.05)); g.gain.linearRampToValueAtTime(0, st + dur + 0.03);
+      if (ENV) {
+        /* loudness curve: the singer's level for each 10 ms of this phrase, with a quick fade in and out */
+        var gi0 = Math.round(r.t0 / hop) + i0 + skip, nG = curve.length + 4, gc = new Float32Array(nG);
+        for (var u = 0; u < nG; u++) { var ev = ENV[Math.min(ENV.length - 1, gi0 + Math.min(u, curve.length - 1))] || 0; gc[u] = G * ev * Math.min(1, (u + 1) / 3) * (u >= curve.length ? Math.max(0, 1 - (u - curve.length + 1) / 4) : u >= curve.length - 3 ? (curve.length - u) / 4 + 0.25 : 1); }
+        gc[nG - 1] = 0; g.gain.value = 0;
+        try { g.gain.setValueCurveAtTime(gc, t, Math.max(0.03, st + dur - t + 0.04)); } catch (e2) { g.gain.setValueAtTime(G * 0.6, t); }
+      } else { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(G, t + 0.02); g.gain.setValueAtTime(G, Math.max(t + 0.02, st + dur - 0.05)); g.gain.linearRampToValueAtTime(0, st + dur + 0.03); }
       ps.connect(g); g.connect(gnode); ps.start(t, smp.start); ps.stop(st + dur + 0.08);
     }
     function tick() {
@@ -4734,6 +4753,8 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("sp-hear").addEventListener("change", function () { $("nm-play").value = this.value; $("nm-play").dispatchEvent(new Event("change")); if (this.value !== "orig" && (!NM.notes || !NM.notes.length)) spMsg("The note map isn't ready yet; open Note map once the song is charted."); else spMsg(this.value === "notes" ? "Hearing the melody on " + $("sp-inst").selectedOptions[0].textContent + " only." : this.value === "both" ? "Recording plus the melody on " + $("sp-inst").selectedOptions[0].textContent + "." : "As recorded."); });
   $("sp-inst").addEventListener("change", function () { prefs.spInst = this.value; savePrefs(); $("nm-snd").value = this.value; if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
   $("sp-follow").value = prefs.spFollow || "voice";
+  $("sp-dyn").checked = prefs.spDyn !== false;
+  $("sp-dyn").addEventListener("change", function () { prefs.spDyn = this.checked; savePrefs(); if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
   $("sp-follow").addEventListener("change", function () { prefs.spFollow = this.value; savePrefs(); if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } spMsg(this.value === "voice" ? "The instrument now follows the singer: every slide, scoop and vibrato." : "The instrument plays clean notes from the note map (like the MIDI file)."); });
   $("sp-midi").addEventListener("click", function () {
     if (!NM.notes || !NM.notes.length) { spMsg("No notes yet. Wait until the song is charted (the note map builds then)."); return; }
