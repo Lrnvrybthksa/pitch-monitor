@@ -263,6 +263,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     <button type="button" data-mode="chords" aria-pressed="false">Chords</button>
     <button type="button" data-mode="charts" aria-pressed="false">Diagrams</button>
     <button type="button" data-mode="learn" aria-pressed="false">Compose</button>
+    <button type="button" data-mode="songw" aria-pressed="false">Songwriter</button>
     <button type="button" data-mode="rhythm" aria-pressed="false">Rhythm</button>
     <button type="button" data-mode="tune" aria-pressed="false">Tuner</button>
     <button type="button" data-mode="guitar" aria-pressed="false">Guitar</button>
@@ -1171,6 +1172,55 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
       <img id="pl-img" alt="Chord sheet" hidden style="width:100%;border-radius:10px">
       <div class="row" id="pl-row" hidden><a class="ghost" id="pl-dl" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px">Save the picture</a><button type="button" class="ghost" id="pl-print">Print it</button></div>
     </div>
+  </section>
+
+  <section class="panel" id="panel-songw" hidden>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;align-items:end">
+      <label class="fld">Key<select id="swr-key"></select></label>
+      <label class="fld">Mode<select id="swr-min"><option value="0">Major</option><option value="1">Minor</option></select></label>
+      <label class="fld">BPM<input type="number" id="swr-bpm" min="40" max="200"></label>
+      <label class="fld">Groove<select id="swr-sty"></select></label>
+    </div>
+    <p class="small" style="margin:8px 0 2px"><b>Your song map</b> · tap a block to edit it. Taller = more energy.</p>
+    <canvas id="swr-map" style="width:100%;height:120px;display:block;border-radius:12px;background:var(--chart, rgba(0,0,0,.2));cursor:pointer"></canvas>
+    <p class="small" id="swr-now" style="margin:2px 0;min-height:1.2em"></p>
+    <div class="row"><button type="button" id="swr-play">Play the song</button><button type="button" class="ghost" id="swr-psec">Loop this section</button></div>
+    <div id="swr-ed" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;align-items:end;margin-top:6px">
+      <label class="fld">Section<select id="swr-et"><option>Intro</option><option>Verse</option><option>Pre-chorus</option><option>Chorus</option><option>Bridge</option><option>Solo</option><option>Vamp</option><option>Outro</option><option>Loop A</option><option>Loop B</option></select></label>
+      <label class="fld">Bars<select id="swr-eb"><option>2</option><option>4</option><option>8</option><option>12</option><option>16</option></select></label>
+      <label class="fld">Energy<input type="range" id="swr-ee" min="1" max="5" step="1"></label>
+      <label class="fld" style="grid-column:1 / -1">Chords (numbers, e.g. I V vi IV · i VI III VII · bVII · V7 · Imaj7)<input type="text" id="swr-ec" autocomplete="off" spellcheck="false"></label>
+      <p class="small" id="swr-ecn" style="grid-column:1 / -1;margin:0"></p>
+      <div class="row" style="grid-column:1 / -1"><button type="button" class="ghost" id="swr-left">◀</button><button type="button" class="ghost" id="swr-right">▶</button><button type="button" class="ghost" id="swr-dup">Copy</button><button type="button" class="ghost" id="swr-del">Delete</button><select id="swr-addt"><option>Verse</option><option>Pre-chorus</option><option>Chorus</option><option>Bridge</option><option>Intro</option><option>Outro</option><option>Solo</option></select><button type="button" class="ghost" id="swr-add">+ Add after</button></div>
+    </div>
+    <p class="small" id="swr-msg" style="margin:6px 0"></p>
+    <details class="builder" id="swr-f-rec" open style="margin:6px 0 0"><summary><b>Song recipes</b> · templates to start from, like cooking</summary>
+      <div id="swr-recs" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;margin-top:8px"></div>
+      <div id="swr-rcard" hidden style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:8px"><b id="swr-rtitle"></b><div id="swr-rbody"></div><div class="row" style="margin-top:6px"><button type="button" class="ghost" id="swr-rhear">Hear the chorus</button><button type="button" id="swr-ruse">Use this recipe</button></div></div>
+    </details>
+    <details class="builder" id="swr-f-next" style="margin:6px 0 0"><summary><b>Next-chord helper</b> · fresh paths from the chord you're on</summary>
+      <canvas id="swr-wheel" style="width:100%;height:300px;display:block;cursor:pointer;margin-top:6px"></canvas>
+      <p class="small" style="margin:2px 0"><span style="color:#43a047">●</span> Safe · <span style="color:#ffb300">●</span> Hopeful · <span style="color:#42a5f5">●</span> Sad · <span style="color:#ab47bc">●</span> Surprising. Tap a chord to hear the move.</p>
+      <div class="row"><select id="swr-nset"></select><button type="button" class="ghost" id="swr-nadd">Add to the section</button><button type="button" class="ghost" id="swr-nwalk">Walk on from it</button></div>
+      <p class="small" id="swr-nmsg" style="margin:4px 0 0"></p>
+    </details>
+    <details class="builder" id="swr-f-hook" style="margin:6px 0 0"><summary><b>Hook lab and melody ideas</b> · your studio journal</summary>
+      <div class="row" style="margin-top:8px"><button type="button" id="swr-hook">🔁 Hook lab: loop + try hooks</button><button type="button" class="ghost" id="swr-hum">🎙 Hum a melody idea</button></div>
+      <p class="small" style="margin:4px 0">Ideas are kept on this device with the date, key and section. Play them back on tenor sax, star the keepers, tag a mood, and let the app suggest chords.</p>
+      <label class="fld" style="max-width:200px">Show<select id="swr-ifilter"><option value="all">All ideas</option><option value="star">★ Starred</option><option>happy</option><option>sad</option><option>dreamy</option><option>angry</option><option>hopeful</option><option>chill</option></select></label>
+      <div id="swr-ideas" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
+    </details>
+    <details class="builder" id="swr-f-words" style="margin:6px 0 0"><summary><b>Words: rhyme and syllables</b></summary>
+      <label class="fld" style="max-width:220px;margin-top:8px">Syllables per line (target)<input type="number" id="swr-wsyl" min="0" max="24"></label>
+      <textarea id="swr-words" rows="6" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line);margin-top:6px" placeholder="Write your lines here (Spanish or English). Each line shows its syllable count and a rhyme letter: same letter = they rhyme."></textarea>
+      <div id="swr-wgrid" style="margin-top:6px;display:flex;flex-direction:column;gap:2px"></div>
+    </details>
+    <details class="builder" id="swr-f-path" open style="margin:6px 0 0"><summary><b>Finish-a-song path</b></summary>
+      <div style="height:8px;border-radius:6px;background:var(--line);margin:8px 0 4px;overflow:hidden"><div id="swr-pbar" style="height:100%;width:0;background:var(--good, #4caf50);transition:width .3s"></div></div>
+      <p class="small" id="swr-ptxt" style="margin:0 0 4px"></p>
+      <div id="swr-path" style="display:flex;flex-direction:column;gap:2px"></div>
+      <button type="button" class="ghost" id="swr-midi" style="margin-top:6px">Save chords + bass as MIDI</button>
+    </details>
   </section>
 
   <section class="panel" id="panel-learn" hidden>
@@ -8851,7 +8901,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
   slShow(); plogShow();
   $("sb-name").addEventListener("input", plogShow);
   /* ---------- Compose tab: short lessons, each with a hands-on task ---------- */
-  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", compare: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", guitar: "play", build: "write", learn: "write" };
+  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", compare: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", guitar: "play", build: "write", learn: "write", songw: "write" };
   function tgShow(gp) {
     document.querySelectorAll("#tab-groups button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-g") === gp)); });
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.hidden = TG_OF[b.getAttribute("data-mode")] !== gp; });
@@ -11209,7 +11259,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     ["target", "key", "range"].forEach(function (p) { $("panel-" + p).hidden = m !== p; });
     $("panel-ex").hidden = m !== "exercise";
-    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-guitar").hidden = m !== "guitar"; if (m !== "guitar") gtLeave(); else setTimeout(gtDraw, 0); $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
+    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-guitar").hidden = m !== "guitar"; if (m !== "guitar") gtLeave(); else setTimeout(gtDraw, 0); $("panel-songw").hidden = m !== "songw"; if (m !== "songw") swLeave(); else setTimeout(swEnter, 0); $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
     if (m === "jam") setTimeout(function () { gvGridIdle(); jmDraw(); }, 0);
     if (m === "build") {
       if (GV.on && !GV.song) gvStop();
@@ -11221,7 +11271,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     /* in the Jam tab the song form stays off unless you turned it on there yourself */
     if (m === "jam" && SF.on !== !!prefs.sfJam) { if (GV.on || GV.ending) gvStop(); SF.on = !!prefs.sfJam; $("sf-on").checked = SF.on; $("sf-body").hidden = !SF.on; $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; setTimeout(gvWho, 0); }
     document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "chords" || m === "ear"; card.hidden = m === "play" || m === "charts" || m === "chords" || m === "ear"; toggle.hidden = (m === "play" || m === "charts" || m === "chords" || m === "ear") && !running;
-    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || !sw("kb");
+    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || m === "songw" || !sw("kb");
     if (m === "exercise") { setFlats(); renderChips(); }
     kbHint();
     $("panel-song").hidden = m !== "song";
@@ -11838,6 +11888,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     var m = 69 + 12 * Math.log2(f / a4);
     raw.push({ t: now, m: m }); while (raw.length && now - raw[0].t > 1000) raw.shift();
     if (mode === "song" && song.playing) lrRec(m);
+    if (mode === "songw" && CAP.on) capPush(now, m);
     var SMx = SMOOTH[smLevel()];
     recent.push(m); if (recent.length > SMx.med) recent.shift();
     var sm = median(recent), ref = modeRef(now), diff, plot;
@@ -12720,6 +12771,307 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     setInterval(function () { if (mode === "song") lyTick(); }, 100);
   })();
   function lyChartLine() { if (prefs.lyChart === false || !LY.lines.length) return null; var t = songTime() - songLag(), k = lyAt(t); return k >= 0 ? LY.lines[k].text : null; }
+
+  /* ---------- Songwriter tab: recipes, song map, next-chord helper, hook lab + melody ideas (journal), words grid, finish-a-song path ---------- */
+  var SWQ = { "": [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], dim: [0, 3, 6], sus2: [0, 2, 7], sus4: [0, 5, 7], add9: [0, 4, 7, 14] };
+  var SWQN = { "": "", m: "m", 7: "7", maj7: "maj7", m7: "m7", dim: "°", sus2: "sus2", sus4: "sus4", add9: "add9" };
+  var SW_ROM = { I: 0, II: 1, III: 2, IV: 3, V: 4, VI: 5, VII: 6 }, SW_MAJ = [0, 2, 4, 5, 7, 9, 11], SW_MIN = [0, 2, 3, 5, 7, 8, 10];
+  function swChord(rn, key, minor) {
+    var m = /^([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(.*)$/.exec(rn || ""); if (!m) return null;
+    var deg = SW_ROM[m[2].toUpperCase()], low = m[2] === m[2].toLowerCase(), suf = m[3] || "", off = (minor ? SW_MIN : SW_MAJ)[deg] + (m[1] === "b" ? -1 : m[1] === "#" ? 1 : 0);
+    var q = suf === "°" || suf === "dim" ? "dim" : suf === "7" ? (low ? "m7" : "7") : suf === "maj7" ? "maj7" : suf === "m7" ? "m7" : suf === "sus2" || suf === "sus4" || suf === "add9" ? suf : low ? "m" : "";
+    var root = ((key + off) % 12 + 12) % 12; return { root: root, q: q, rn: rn, name: nm(root) + SWQN[q], pcs: SWQ[q].map(function (x) { return (root + x) % 12; }) };
+  }
+  var SW_STY = ["pop", "ballad", "rock", "worship", "cumbia", "reggaeton", "bolero", "lofi", "norteno", "soul"];
+  var SW_STYN = { pop: "Pop", ballad: "Ballad", rock: "Rock", worship: "Worship", cumbia: "Cumbia", reggaeton: "Reggaetón / urbano", bolero: "Bolero", lofi: "Lo-fi chill", norteno: "Norteño / corrido", soul: "Soul / gospel" };
+  var SW_REC = [
+    { id: "moody", name: "Moody minimal pop", feel: "dark, sparse, dreamy (Lorde-style mood)", key: 9, minor: true, bpm: 100, sty: "pop", secs: [["Intro", 2, "i VI", 1], ["Verse", 8, "i VI i VI", 2], ["Pre-chorus", 4, "III VII", 3], ["Chorus", 8, "VI III VII i", 5], ["Verse", 8, "i VI i VI", 2], ["Pre-chorus", 4, "III VII", 3], ["Chorus", 8, "VI III VII i", 5], ["Bridge", 4, "iv VI", 3], ["Chorus", 8, "VI III VII i", 5], ["Outro", 2, "i", 1]],
+      mel: "Verse: talk-sing on 2–3 low notes. Chorus: jump up a 4th or 5th on the first word and hold it.", words: "Pick one small, specific image (a car, a party, a light). What does it secretly mean to you?", prod: "Keep the verse almost empty (just bass + snaps). Let the chorus explode with stacked vocals." },
+    { id: "dreamy", name: "Dreamy bedroom pop", feel: "soft, warm, floating (The Marías-style mood)", key: 2, minor: false, bpm: 88, sty: "lofi", secs: [["Intro", 4, "Imaj7 vi7", 1], ["Verse", 8, "Imaj7 vi7 ii7 V7", 2], ["Chorus", 8, "IVmaj7 iii7 vi7 V7", 4], ["Verse", 8, "Imaj7 vi7 ii7 V7", 2], ["Chorus", 8, "IVmaj7 iii7 vi7 V7", 4], ["Bridge", 4, "ii7 V7", 3], ["Chorus", 8, "IVmaj7 iii7 vi7 V7", 4], ["Outro", 4, "Imaj7", 1]],
+      mel: "Sing breathy and lazy, slightly behind the beat. Land on the 7th or 9th of the chord for that dreamy color.", words: "Write it like a late-night text to someone. Mix English and Spanish if it feels natural.", prod: "Soft keys, round bass, lots of reverb, gentle drums." },
+    { id: "worship", name: "Worship build", feel: "hopeful, building, congregational", key: 7, minor: false, bpm: 72, sty: "worship", secs: [["Intro", 4, "I IV", 1], ["Verse", 8, "I V vi IV", 2], ["Chorus", 8, "IV I V vi", 4], ["Verse", 8, "I V vi IV", 2], ["Chorus", 8, "IV I V vi", 4], ["Bridge", 8, "vi IV I V", 3], ["Bridge", 8, "vi IV I V", 5], ["Chorus", 8, "IV I V vi", 5], ["Outro", 4, "I IV", 1]],
+      mel: "Keep the melody singable: mostly steps, range under an octave. The bridge repeats one line and climbs.", words: "One clear truth per section. The bridge is a short line people can repeat 4 times.", prod: "Start with piano or pad; add drums in chorus 2; the bridge builds from soft to full." },
+    { id: "cumbia", name: "Cumbia party", feel: "danceable, happy-sad, bouncing", key: 9, minor: true, bpm: 96, sty: "cumbia", secs: [["Intro", 4, "i iv V7 i", 3], ["Verse", 8, "i iv V7 i", 3], ["Chorus", 8, "III VII V7 i", 4], ["Solo", 8, "i iv V7 i", 4], ["Verse", 8, "i iv V7 i", 3], ["Chorus", 8, "III VII V7 i", 5], ["Outro", 4, "i V7 i", 3]],
+      mel: "Short, catchy phrases with space between. The instrument answers each vocal line (call and response).", words: "A story with a sad twist sung happily: heartbreak you can dance to.", prod: "Güiro or shaker on eighths, bass on root and fifth, accordion or keys answering the voice." },
+    { id: "bolero", name: "Bolero romántico", feel: "romantic, classic, intimate", key: 2, minor: false, bpm: 84, sty: "bolero", secs: [["Intro", 4, "I vi ii V7", 2], ["Verse", 8, "I vi ii V7", 2], ["Verse", 8, "I I7 IV iv", 3], ["Chorus", 8, "IV V7 iii vi ii V7 I I", 4], ["Verse", 8, "I vi ii V7", 2], ["Chorus", 8, "IV V7 iii vi ii V7 I I", 4], ["Outro", 4, "ii V7 I", 2]],
+      mel: "Long notes, expressive. Use the minor iv chord moment for your most emotional line.", words: "Talk directly to one person: tú. Promises, memories, longing.", prod: "Nylon guitar, soft bongos/shaker, bass on 1 and 3." },
+    { id: "corrido", name: "Corrido / norteño story", feel: "storytelling, upbeat, proud", key: 7, minor: false, bpm: 112, sty: "norteno", secs: [["Intro", 4, "I V7", 3], ["Verse", 8, "I I V7 V7 V7 V7 I I", 3], ["Verse", 8, "I I IV IV V7 V7 I I", 3], ["Solo", 8, "I V7 V7 I", 4], ["Verse", 8, "I I V7 V7 V7 V7 I I", 3], ["Outro", 4, "V7 I", 3]],
+      mel: "Mostly steps, easy to remember; each verse uses the same melody with new words.", words: "Tell a story in order: who, where, what happened, how it ended. 8 syllables per line is the classic feel.", prod: "Bajo sexto strums on the off-beats, bass on 1 and 3, accordion fills between lines." },
+    { id: "urbano", name: "Reggaetón / urbano", feel: "rhythmic, confident, modern", key: 11, minor: true, bpm: 92, sty: "reggaeton", secs: [["Intro", 4, "i VI III VII", 2], ["Verse", 8, "i VI III VII", 3], ["Pre-chorus", 4, "VI VII", 3], ["Chorus", 8, "i VI III VII", 5], ["Verse", 8, "i VI III VII", 3], ["Chorus", 8, "i VI III VII", 5], ["Outro", 4, "i VI", 2]],
+      mel: "Rhythm first: write the flow on one or two notes, then add a hook that repeats a short phrase.", words: "Short punchy lines, repeated hook words, rhymes at the end of each line.", prod: "Dembow beat (kick-snare pattern), deep bass, simple synth chords." },
+    { id: "rock", name: "Rock anthem", feel: "big, energetic, singalong", key: 4, minor: false, bpm: 120, sty: "rock", secs: [["Intro", 4, "I V vi IV", 4], ["Verse", 8, "vi IV I V", 3], ["Chorus", 8, "I V vi IV", 5], ["Verse", 8, "vi IV I V", 3], ["Chorus", 8, "I V vi IV", 5], ["Bridge", 8, "IV V iii vi", 4], ["Chorus", 8, "I V vi IV", 5], ["Outro", 4, "I", 4]],
+      mel: "Chorus sits higher than the verse; hit the highest note on the title words.", words: "Big feeling, simple words. Put the song title in the first line of the chorus.", prod: "Power chords, driving eighth-note bass, crash on every chorus downbeat." },
+    { id: "lofi", name: "Lo-fi chill", feel: "relaxed, jazzy, cozy", key: 5, minor: false, bpm: 76, sty: "lofi", secs: [["Intro", 4, "ii7 V7 Imaj7 vi7", 1], ["Loop A", 8, "ii7 V7 Imaj7 vi7", 2], ["Loop B", 8, "IVmaj7 iii7 ii7 V7", 3], ["Loop A", 8, "ii7 V7 Imaj7 vi7", 2], ["Outro", 4, "Imaj7", 1]],
+      mel: "Hum or play a lazy line using the major pentatonic; leave lots of space.", words: "Optional: a few spoken or whispered lines, or no words at all.", prod: "Swung drums, soft keys with a little wobble, vinyl-warm bass." },
+    { id: "sadpiano", name: "Sad piano ballad", feel: "emotional, honest, slow", key: 0, minor: false, bpm: 68, sty: "ballad", secs: [["Intro", 4, "vi IV I V", 1], ["Verse", 8, "vi IV I V", 2], ["Pre-chorus", 4, "IV V", 3], ["Chorus", 8, "I V vi IV", 4], ["Verse", 8, "vi IV I V", 2], ["Chorus", 8, "I V vi IV", 4], ["Bridge", 4, "IV iv I V", 3], ["Chorus", 8, "I V vi IV", 5], ["Outro", 4, "vi IV I", 1]],
+      mel: "Start low and quiet; let the chorus rise. The iv chord in the bridge is your saddest moment.", words: "One true moment you remember clearly. Say exactly what happened, then how it felt.", prod: "Piano alone in verse 1; strings join later." },
+    { id: "flamenco", name: "Spanish / flamenco pop", feel: "passionate, dramatic, Spanish guitar", key: 4, minor: true, bpm: 100, sty: "pop", secs: [["Intro", 4, "i VII VI V7", 3], ["Verse", 8, "i VII VI V7", 3], ["Chorus", 8, "iv i V7 i", 4], ["Verse", 8, "i VII VI V7", 3], ["Chorus", 8, "iv i V7 i", 5], ["Outro", 4, "VI V7", 3]],
+      mel: "Use the Spanish scale (flat 2nd) for dramatic falling lines over the V7.", words: "Fire, longing, pride. Strong images: noche, fuego, luna, camino.", prod: "Nylon guitar rasgueo, claps on the off-beat, cajón." },
+    { id: "soul", name: "Soul / gospel", feel: "warm, churchy, uplifting", key: 5, minor: false, bpm: 80, sty: "soul", secs: [["Intro", 4, "I iii7 IV iv", 2], ["Verse", 8, "I iii7 IV iv", 2], ["Chorus", 8, "IV V7 iii7 vi7 ii7 V7 I I", 4], ["Verse", 8, "I iii7 IV iv", 3], ["Chorus", 8, "IV V7 iii7 vi7 ii7 V7 I I", 5], ["Vamp", 8, "IV I", 5], ["Outro", 4, "IV iv I", 2]],
+      mel: "Leave room for runs at the end of lines; the vamp repeats a short phrase and builds.", words: "Gratitude, struggle, breakthrough. The vamp is one line said many ways.", prod: "Organ or Rhodes, bass that walks between chords, backbeat claps." }
+  ];
+  var SW_COL = { Intro: "#78909c", Verse: "#42a5f5", "Pre-chorus": "#ab47bc", Chorus: "#ef5350", Bridge: "#ffb300", Outro: "#78909c", Solo: "#26a69a", Vamp: "#ff7043", "Loop A": "#42a5f5", "Loop B": "#ef5350" };
+  var SWS = (function () { try { return JSON.parse(localStorage.getItem("pm-sw") || "null"); } catch (e) { return null; } })() || { key: 9, minor: true, bpm: 100, sty: "pop", secs: [], sel: 0, ideas: [], words: "", steps: {}, cur: "i", target: 8 };
+  if (!SWS.secs.length) SWS.secs = [{ t: "Verse", bars: 8, ch: "i VI i VI", e: 2 }, { t: "Chorus", bars: 8, ch: "VI III VII i", e: 4 }];
+  function swSave() { try { localStorage.setItem("pm-sw", JSON.stringify(SWS)); } catch (e) {} }
+  function swMsg(t) { $("swr-msg").textContent = t; }
+  function swBarChords(sec) { var a = sec.ch.trim().split(/\s+/).filter(Boolean); if (!a.length) a = [SWS.minor ? "i" : "I"]; var out = []; for (var i = 0; i < sec.bars; i++) out.push(a[i % a.length]); return out; }
+  /* ---------- player: drums + bass + chords for the song map ---------- */
+  var SWP = { on: false, iv: 0, next: 0, beat: 0, plan: [], bus: null, ev: [], loop: false, onPhrase: null };
+  function swPlan(only) { var plan = []; SWS.secs.forEach(function (s, si) { if (only != null && si !== only) return; swBarChords(s).forEach(function (rn, b) { plan.push({ si: si, bar: b, c: swChord(rn, SWS.key, SWS.minor), e: s.e }); }); }); return plan; }
+  function swPlay(only, loop) {
+    swStop(); if (!SWS.secs.length) return;
+    ensureContext().then(function () {
+      ["rhodes", "bass", "nylon", "piano"].forEach(function (x) { loadSamples(x).then(null, function () {}); });
+      SWP.bus = ac.createGain(); SWP.bus.gain.value = 0.7; SWP.bus.connect(master());
+      SWP.plan = swPlan(only); SWP.loop = !!loop; SWP.beat = 0; SWP.next = ac.currentTime + 0.12; SWP.on = true; SWP.ev = [];
+      SWP.iv = setInterval(swSched, 30); $("swr-play").textContent = "Stop";
+    });
+  }
+  function swStop() { if (!SWP.on) return; SWP.on = false; clearInterval(SWP.iv); try { SWP.bus.gain.setTargetAtTime(0, ac.currentTime, 0.08); } catch (e) {} $("swr-play").textContent = "Play the song"; SWP.ev = []; swDraw(); }
+  function swSched() {
+    var P = 60 / SWS.bpm, ct = ac.currentTime, sty = SWS.sty;
+    while (SWP.on && SWP.next < ct + 0.15) {
+      var bi = Math.floor(SWP.beat / 4), bt = SWP.beat % 4;
+      if (bi >= SWP.plan.length) { if (SWP.loop) { SWP.beat = 0; bi = 0; } else { var endAt = SWP.next; setTimeout(swStop, Math.max(0, (endAt - ct) * 1000)); return; } }
+      var it = SWP.plan[bi], t = SWP.next, c = it.c, e = it.e || 3, bus = SWP.bus, v = 0.35 + e * 0.12;
+      if (bt === 0) { SWP.ev.push({ t: t, si: it.si, bar: it.bar, c: c }); if (SWP.ev.length > 64) SWP.ev.shift(); }
+      try {
+        if (c) {
+          var bn = 28 + ((c.root - 4 + 12) % 12), inst = sty === "bolero" || sty === "norteno" || sty === "cumbia" ? "nylon" : sty === "ballad" ? "piano" : "rhodes";
+          if (bt === 0) { c.pcs.forEach(function (pc, k) { synth(ac, bus, inst, 52 + ((pc - 4 + 24) % 12) + (k === 3 ? 12 : 0), t, P * (sty === "ballad" || sty === "worship" ? 4 : 2) * 0.95); }); }
+          if (sty === "norteno" && (bt === 1 || bt === 3)) c.pcs.slice(0, 3).forEach(function (pc) { synth(ac, bus, "nylon", 55 + ((pc - 7 + 24) % 12), t, P * 0.4); });
+          var bass = function (at, off, d) { synth(ac, bus, "bass", bn + (off || 0), at, d); };
+          if (sty === "cumbia" || sty === "norteno") { if (bt === 0) bass(t, 0, P * 0.8); if (bt === 2) bass(t, 7, P * 0.8); }
+          else if (sty === "reggaeton") { if (bt === 0) bass(t, 0, P * 1.4); if (bt === 2) bass(t + P * 0.5, 0, P); }
+          else if (sty === "ballad" || sty === "worship") { if (bt === 0) bass(t, 0, P * 2); if (bt === 2 && e >= 3) bass(t, 0, P * 2); }
+          else if (sty === "soul") { bass(t, [0, 4, 7, 9][bt] === 9 ? 10 : [0, 4, 7, 9][bt], P * 0.9); }
+          else if (sty === "rock") { bass(t, 0, P * 0.45); bass(t + P / 2, 0, P * 0.45); }
+          else if (sty === "bolero") { if (bt === 0) bass(t, 0, P * 1.2); if (bt === 2) bass(t, 7, P * 1.2); }
+          else { if (bt === 0 || bt === 2) bass(t, 0, P * 0.9); }
+        }
+        if (e >= 2) {
+          if (sty === "cumbia") { if (bt % 2 === 0) dKick(t, v); dShake(t, 0.5); dShake(t + P / 2, 0.6); if (bt % 2 === 1) dRim(t + P / 2, 0.4); }
+          else if (sty === "reggaeton") { dKick(t, v); dSnare(t + P * 0.75, v * 0.8); if (bt % 2 === 1) dSnare(t + P * 0.5, v * 0.7); dHat(t + P / 2, 0.3); }
+          else if (sty === "bolero") { dShake(t, 0.4); dShake(t + P / 2, 0.3); if (bt === 1 || bt === 3) dRim(t + P / 2, 0.35); if (bt === 0) dKick(t, v * 0.7); }
+          else if (sty === "norteno") { if (bt % 2 === 0) dKick(t, v); else dSnare(t, v * 0.7); }
+          else if (sty === "lofi") { if (bt === 0 || (bt === 2 && SWP.beat % 8 > 3)) dKick(t, v * 0.8); if (bt === 1 || bt === 3) dSnare(t, v * 0.5); dHat(t, 0.25); dHat(t + P * 0.66, 0.2); }
+          else if (sty === "ballad" || sty === "worship") { if (e >= 3) { if (bt === 0) dKick(t, v); if (bt === 2) dSnare(t, v * 0.7); dHat(t, 0.25); dHat(t + P / 2, 0.2); } else if (bt === 0) dKick(t, v * 0.6); }
+          else { if (bt === 0 || bt === 2) dKick(t, v); if (bt === 1 || bt === 3) dSnare(t, v * 0.8); dHat(t, 0.35); dHat(t + P / 2, e >= 4 ? 0.35 : 0.2); }
+          if (bt === 0 && it.bar === 0 && e >= 4) dCrash(t, 0.4);
+        }
+      } catch (er) {}
+      SWP.beat++; SWP.next += P;
+    }
+  }
+  function swNow() { var ct = ac ? ac.currentTime : 0, cur = null; SWP.ev.forEach(function (e) { if (e.t <= ct) cur = e; }); return cur; }
+  /* ---------- song map ---------- */
+  function swDraw() {
+    var cv = $("swr-map"); if (!cv || $("panel-songw").hidden) return;
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; cv.width = W * dpr; cv.height = H * dpr;
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var tot = SWS.secs.reduce(function (z, s) { return z + s.bars; }, 0) || 1, x = 0, now = swNow(); SWS._hit = [];
+    SWS.secs.forEach(function (s, i) {
+      var w = s.bars / tot * W, hh = 22 + (H - 40) * (s.e / 5), y = H - 16 - hh, col = SW_COL[s.t] || "#26a69a";
+      g.fillStyle = col; g.globalAlpha = i === SWS.sel ? 1 : 0.75; g.beginPath(); g.roundRect ? g.roundRect(x + 1, y, w - 2, hh, 6) : g.rect(x + 1, y, w - 2, hh); g.fill(); g.globalAlpha = 1;
+      if (i === SWS.sel) { g.strokeStyle = TH.text; g.lineWidth = 2.5; g.stroke(); }
+      g.fillStyle = "#fff"; g.font = "700 11px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "top"; if (w > 34) g.fillText(s.t, x + w / 2, y + 4, w - 4);
+      g.font = "10px system-ui, sans-serif"; if (w > 50) g.fillText(swBarChords(s).slice(0, 4).map(function (rn) { var c = swChord(rn, SWS.key, SWS.minor); return c ? c.name : rn; }).filter(function (v, k, a) { return a.indexOf(v) === k; }).join(" "), x + w / 2, y + 18, w - 4);
+      g.fillStyle = TH.muted; g.textBaseline = "alphabetic"; g.fillText(s.bars + " bars", x + w / 2, H - 3);
+      if (now && now.si === i && SWP.on) { var px = x + (now.bar + 0.5) / s.bars * w; g.fillStyle = TH.text; g.fillRect(px - 1.5, y - 6, 3, hh + 6); }
+      SWS._hit.push({ x0: x, x1: x + w, i: i }); x += w;
+    });
+    var cs = $("swr-now"); if (cs) { cs.textContent = SWP.on && now && now.c ? "▶ " + SWS.secs[now.si].t + " · bar " + (now.bar + 1) + " · " + now.c.name : ""; }
+  }
+  function swEdUI() {
+    var s = SWS.secs[SWS.sel]; $("swr-ed").hidden = !s; if (!s) return;
+    $("swr-et").value = s.t; $("swr-eb").value = s.bars; $("swr-ee").value = s.e; $("swr-ec").value = s.ch;
+    var names = swBarChords(s).slice(0, 8).map(function (rn) { var c = swChord(rn, SWS.key, SWS.minor); return c ? c.name : "?" + rn; }); $("swr-ecn").textContent = "= " + names.join(" · ");
+  }
+  function swAll() { var ns = $("swr-nset"); ns.innerHTML = '<option value="">Start from…</option>'; (SWS.minor ? ["i", "ii°", "III", "iv", "v", "VI", "VII", "V7"] : ["I", "ii", "iii", "IV", "V", "vi", "vii°"]).forEach(function (rn) { var o = document.createElement("option"); o.value = rn; o.textContent = swChord(rn, SWS.key, SWS.minor).name + " (" + rn + ")"; ns.appendChild(o); }); $("swr-key").value = SWS.key; $("swr-min").value = SWS.minor ? "1" : "0"; $("swr-bpm").value = SWS.bpm; $("swr-sty").value = SWS.sty; swEdUI(); swDraw(); swNextDraw(); swIdeasUI(); swWordsUI(); swPathUI(); }
+  /* ---------- recipes ---------- */
+  function swRecUI() {
+    var box = $("swr-recs"); box.innerHTML = "";
+    SW_REC.forEach(function (r) { var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "text-align:left;padding:8px 10px;min-height:54px"; b.innerHTML = "<b></b><br><span class=small></span>"; b.querySelector("b").textContent = r.name; b.querySelector("span").textContent = r.feel; b.addEventListener("click", function () { swRecShow(r); }); box.appendChild(b); });
+  }
+  function swRecShow(r) {
+    var c = $("swr-rcard"); c.hidden = false; SWS._rec = r;
+    var form = r.secs.map(function (s) { return s[0]; }).join(" → "), chs = {}; r.secs.forEach(function (s) { if (!chs[s[0]]) chs[s[0]] = s[2].split(" ").map(function (rn) { var cc = swChord(rn, r.key, r.minor); return cc ? cc.name : rn; }).join(" "); });
+    $("swr-rtitle").textContent = r.name + " · " + nm(r.key) + (r.minor ? " minor" : " major") + " · " + r.bpm + " BPM · " + SW_STYN[r.sty];
+    $("swr-rbody").innerHTML = ""; var add = function (h, t) { var p = document.createElement("p"); p.className = "small"; p.style.margin = "3px 0"; var b = document.createElement("b"); b.textContent = h + ": "; p.appendChild(b); p.appendChild(document.createTextNode(t)); $("swr-rbody").appendChild(p); };
+    add("Shape", form); Object.keys(chs).forEach(function (k) { add(k, chs[k]); }); add("Melody tip", r.mel); add("Words starter", r.words); add("Sound", r.prod);
+  }
+  function swRecUse(r) {
+    SWS.key = r.key; SWS.minor = r.minor; SWS.bpm = r.bpm; SWS.sty = r.sty; SWS.secs = r.secs.map(function (s) { return { t: s[0], bars: s[1], ch: s[2], e: s[3] }; }); SWS.sel = 0; SWS.recipe = r.id; SWS.steps.recipe = true;
+    SWS.cur = SWS.secs[0].ch.split(" ")[0]; swSave(); swAll(); swMsg("Loaded \u201C" + r.name + "\u201D into your song map. Tap Play the song, then make it yours: change chords, sections and energy.");
+  }
+  /* ---------- next-chord helper ---------- */
+  function swNextOpts(cur, minor) {
+    var deg = function (rn) { var m = /^([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)/.exec(rn); return m ? m[1] + m[2].toUpperCase() : ""; }, d = deg(cur), safe, surp, sad, hope;
+    if (!minor) {
+      safe = { I: ["IV", "V", "vi", "ii"], II: ["V", "V7", "IV"], III: ["vi", "IV", "ii"], IV: ["V", "I", "ii", "vi"], V: ["I", "vi", "IV"], VI: ["IV", "ii", "V", "iii"], VII: ["I", "iii"] }[d] || ["I", "IV", "V", "vi"];
+      surp = ["bVII", "bVI", "iv", "II", "III", "bIII", "Isus4", "Vsus4"]; sad = ["vi", "iii", "iv", "ii", "vi7"]; hope = ["IV", "V", "I", "bVII", "IVmaj7", "Vsus4"];
+    } else {
+      safe = { I: ["iv", "VI", "VII", "v"], II: ["V7", "i"], III: ["VI", "VII", "iv"], IV: ["V7", "VII", "i"], V: ["i", "VI"], VI: ["VII", "III", "iv", "V7"], VII: ["i", "III", "VI"] }[d] || ["i", "iv", "VI", "VII"];
+      surp = ["IV", "bII", "V7", "II", "vii", "VImaj7", "isus4"]; sad = ["iv", "VI", "i", "iim7", "v"]; hope = ["III", "VII", "VI", "IV", "IIImaj7"];
+    }
+    var seen = {}, out = [], add = function (list, cat) { list.forEach(function (rn) { if (rn === cur || seen[rn] || !swChord(rn, 0, minor)) return; seen[rn] = 1; out.push({ rn: rn, cat: cat }); }); };
+    add(safe, "safe"); add(hope, "hope"); add(sad, "sad"); add(surp, "surp"); return out.slice(0, 14);
+  }
+  var SW_CATC = { safe: "#43a047", hope: "#ffb300", sad: "#42a5f5", surp: "#ab47bc" }, SW_CATN = { safe: "Safe (it flows)", hope: "Hopeful (lifts up)", sad: "Sad (pulls down)", surp: "Surprising (fresh color)" };
+  function swNextDraw() {
+    var cv = $("swr-wheel"); if (!cv || $("panel-songw").hidden || !$("swr-f-next").open) return;
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; cv.width = W * dpr; cv.height = H * dpr;
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var cx = W / 2, cy = H / 2, R2 = Math.min(W, H) / 2 - 30, cur = swChord(SWS.cur, SWS.key, SWS.minor), opts = swNextOpts(SWS.cur, SWS.minor), t = performance.now();
+    SWS._wheel = [];
+    opts.forEach(function (o, i) {
+      var a = -Math.PI / 2 + i / opts.length * Math.PI * 2, x = cx + Math.cos(a) * R2, y = cy + Math.sin(a) * R2, c = swChord(o.rn, SWS.key, SWS.minor), col = SW_CATC[o.cat];
+      var gr = g.createLinearGradient(cx, cy, x, y); gr.addColorStop(0, rgba(col, 0.05)); gr.addColorStop(1, rgba(col, 0.55 + 0.2 * Math.sin(t / 500 + i)));
+      g.strokeStyle = gr; g.lineWidth = SWS._pick === o.rn ? 6 : 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke();
+      g.fillStyle = col; g.beginPath(); g.arc(x, y, 21, 0, 6.283); g.fill(); if (SWS._pick === o.rn) { g.strokeStyle = TH.text; g.lineWidth = 3; g.stroke(); }
+      g.fillStyle = "#fff"; g.font = "700 12px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c.name, x, y - 4, 40); g.font = "9px system-ui, sans-serif"; g.fillText(o.rn, x, y + 8, 40);
+      SWS._wheel.push({ x: x, y: y, o: o });
+    });
+    g.fillStyle = TH.text; g.beginPath(); g.arc(cx, cy, 30, 0, 6.283); g.fill(); g.fillStyle = TH.chart; g.font = "700 16px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(cur ? cur.name : "?", cx, cy - 4); g.font = "10px system-ui, sans-serif"; g.fillText(SWS.cur, cx, cy + 11);
+  }
+  function swHearChords(list) { ensureContext().then(function () { return loadSamples("rhodes"); }).then(function () { var t0 = ac.currentTime + 0.05, P = 60 / SWS.bpm * 2; list.forEach(function (rn, i) { var c = swChord(rn, SWS.key, SWS.minor); if (!c) return; c.pcs.forEach(function (pc, k) { synth(ac, output(), "rhodes", 52 + ((pc - 4 + 24) % 12) + (k === 3 ? 12 : 0), t0 + i * P, P * 0.95); }); synth(ac, output(), "bass", 40 + ((c.root - 4 + 12) % 12), t0 + i * P, P * 0.9); }); }); }
+  /* ---------- hook lab + melody ideas (the journal) ---------- */
+  var CAP = { on: false, kind: "", pts: [], t0: 0, last: 0, phr: [] };
+  function capPush(now, m) { if (!CAP.on) return; CAP.pts.push({ t: now, m: m }); CAP.last = now; }
+  function capNotes(pts) {
+    var out = [], cur = null; pts.forEach(function (p) { var r = Math.round(p.m); if (cur && r === cur.m && p.t - cur.e < 120) cur.e = p.t; else { if (cur && cur.e - cur.s >= 90) out.push(cur); cur = { m: r, s: p.t, e: p.t }; } });
+    if (cur && cur.e - cur.s >= 90) out.push(cur); return out;
+  }
+  function capSave(pts, kind) {
+    var ns = capNotes(pts); if (ns.length < 3) return false; var t0 = ns[0].s, bp = 60000 / SWS.bpm;
+    var idea = { id: Date.now() + Math.random(), d: Date.now(), kind: kind, mood: "", star: false, key: SWS.key, minor: SWS.minor, bpm: SWS.bpm, sec: SWS.secs[SWS.sel] ? SWS.secs[SWS.sel].t : "", notes: ns.map(function (n) { return [n.m, +((n.s - t0) / bp).toFixed(2), +Math.max(0.2, (n.e - n.s) / bp).toFixed(2)]; }) };
+    SWS.ideas.unshift(idea); if (SWS.ideas.length > 80) SWS.ideas.pop(); SWS.steps.hook = true; swSave(); swIdeasUI(); return true;
+  }
+  function capTick(now) {
+    if (!CAP.on || CAP.kind !== "hook") return;
+    if (CAP.pts.length && now - CAP.last > 700) { var got = capSave(CAP.pts, "hook"); CAP.pts = []; if (got) swMsg("Saved hook try #" + (++CAP.n) + ". Keep trying new ones!"); }
+  }
+  function swCap(kind) {
+    if (CAP.on) { var was = CAP.kind; CAP.on = false; if (CAP.pts.length) capSave(CAP.pts, was); CAP.pts = []; if (was === "hook") swStop(); $("swr-hum").textContent = "🎙 Hum a melody idea"; $("swr-hook").textContent = "🔁 Hook lab: loop + try hooks"; swMsg("Stopped. Your ideas are in the journal below."); return; }
+    var go = function () {
+      CAP.on = true; CAP.kind = kind; CAP.pts = []; CAP.n = 0;
+      if (kind === "hook") { swPlay(SWS.sel, true); $("swr-hook").textContent = "■ Stop the hook lab"; swMsg("Looping " + (SWS.secs[SWS.sel] ? SWS.secs[SWS.sel].t : "this section") + ". Sing or hum a hook; pause and it's saved as a card. Try lots — star the keepers."); }
+      else { $("swr-hum").textContent = "■ Stop and save"; swMsg("Hum or sing freely (no music). Tap Stop and save when you're done."); }
+    };
+    ensureContext().then(function () { if (!running) startMic().then(function (ok) { if (ok) go(); }); else go(); });
+  }
+  function swIdeaChords(idea) {
+    var bars = {}, best = []; idea.notes.forEach(function (n) { var b = Math.floor(n[1] / 4); (bars[b] = bars[b] || []).push(n); });
+    var cands = (idea.minor ? ["i", "iv", "v", "VI", "III", "VII", "V7"] : ["I", "IV", "V", "vi", "ii", "iii"]).map(function (rn) { return swChord(rn, idea.key, idea.minor); });
+    Object.keys(bars).sort(function (a, b) { return a - b; }).forEach(function (b) { var sc = cands.map(function (c) { var s = 0; bars[b].forEach(function (n) { if (c.pcs.indexOf(((n[0] % 12) + 12) % 12) >= 0) s += n[2] * (c.pcs[0] === ((n[0] % 12) + 12) % 12 ? 1.2 : 1); }); return s; }); var bi = sc.indexOf(Math.max.apply(null, sc)); best.push(cands[bi].rn); });
+    return best;
+  }
+  function swIdeaPlay(idea, withChords) {
+    ensureContext().then(function () { return loadSamples("tenorsax"); }).then(function () {
+      var t0 = ac.currentTime + 0.08, bp = 60 / (idea.bpm || SWS.bpm);
+      idea.notes.forEach(function (n) { synth(ac, output(), "tenorsax", n[0], t0 + n[1] * bp, Math.max(0.12, n[2] * bp)); });
+      if (withChords) { swIdeaChords(idea).forEach(function (rn, i) { var c = swChord(rn, idea.key, idea.minor); c.pcs.forEach(function (pc) { synth(ac, output(), "rhodes", 52 + ((pc - 4 + 24) % 12), t0 + i * 4 * bp, 4 * bp * 0.95); }); }); }
+      ignoreUntil = Math.max(ignoreUntil, performance.now() + (idea.notes[idea.notes.length - 1][1] + 2) * bp * 1000);
+    });
+  }
+  function swIdeasUI() {
+    var box = $("swr-ideas"); if (!box) return; box.innerHTML = "";
+    var f = $("swr-ifilter").value, L = SWS.ideas.filter(function (x) { return f === "all" || (f === "star" ? x.star : x.mood === f); });
+    if (!L.length) { box.innerHTML = '<p class="small">No ideas yet. Hum one, or open the hook lab.</p>'; return; }
+    L.slice(0, 30).forEach(function (idea) {
+      var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:6px 8px;display:flex;flex-direction:column;gap:4px";
+      var cv = document.createElement("canvas"); cv.style.cssText = "width:100%;height:44px;display:block"; d.appendChild(cv);
+      var row = document.createElement("div"); row.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;align-items:center";
+      var lab = document.createElement("span"); lab.className = "small"; lab.textContent = (idea.kind === "hook" ? "Hook" : "Melody") + " · " + new Date(idea.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + nm(idea.key) + (idea.minor ? "m" : "") + (idea.sec ? " · " + idea.sec : "") + " · " + idea.notes.length + " notes"; row.appendChild(lab);
+      var mk = function (t, fn) { var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "padding:4px 8px;font-size:12px"; b.textContent = t; b.addEventListener("click", fn); row.appendChild(b); return b; };
+      mk("▶ Sax", function () { swIdeaPlay(idea, false); }); mk("▶ + chords", function () { swIdeaPlay(idea, true); });
+      mk(idea.star ? "★" : "☆", function () { idea.star = !idea.star; swSave(); swIdeasUI(); });
+      mk("Suggest chords", function () { var ch = swIdeaChords(idea); idea.sug = ch; swSave(); swMsg("Chords for this idea: " + ch.map(function (rn) { return swChord(rn, idea.key, idea.minor).name; }).join(" · ") + " (" + ch.join(" ") + "). Tap Use in section to try them."); });
+      mk("Use in section", function () { var ch = idea.sug || swIdeaChords(idea), s = SWS.secs[SWS.sel]; if (!s) return; s.ch = ch.join(" "); SWS.key = idea.key; SWS.minor = idea.minor; swSave(); swAll(); swMsg("Section " + s.t + " now uses chords from your idea."); });
+      var ms = document.createElement("select"); ms.style.cssText = "font-size:12px;padding:2px"; ms.innerHTML = '<option value="">mood…</option><option>happy</option><option>sad</option><option>dreamy</option><option>angry</option><option>hopeful</option><option>chill</option>'; ms.value = idea.mood || ""; ms.addEventListener("change", function () { idea.mood = this.value; swSave(); }); row.appendChild(ms);
+      mk("✕", function () { SWS.ideas.splice(SWS.ideas.indexOf(idea), 1); swSave(); swIdeasUI(); });
+      d.appendChild(row); box.appendChild(d);
+      setTimeout(function () { var W = cv.clientWidth, H = 44, dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); var ms2 = idea.notes.map(function (n) { return n[0]; }), lo = Math.min.apply(null, ms2) - 1, hi = Math.max.apply(null, ms2) + 1, end = idea.notes[idea.notes.length - 1][1] + idea.notes[idea.notes.length - 1][2]; idea.notes.forEach(function (n) { g.fillStyle = noteCol(n[0]); var x = n[1] / end * (W - 4) + 2, w = Math.max(3, n[2] / end * (W - 4) - 1), y = H - 4 - (n[0] - lo) / Math.max(1, hi - lo) * (H - 10); g.fillRect(x, y - 3, w, 6); }); }, 0);
+    });
+  }
+  /* ---------- words: syllables per line + rhyme colors (asonante and full rhyme) ---------- */
+  function swSyl(w) { var s = w.toLowerCase().replace(/[^a-záéíóúüñ']/g, ""); if (!s) return 0; var g = s.match(/[aeiouáéíóúüy]+/g); var n = g ? g.length : 1; if (/[^aeiou]e$/.test(s) && /^[a-z]+$/.test(s) && n > 1 && !/le$/.test(s)) n--; return Math.max(1, n); }
+  function swEnd(line) { var w = (line.toLowerCase().match(/[a-záéíóúüñ]+/g) || []).pop() || ""; w = w.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); var m = w.match(/[aeiouy]+[^aeiouy]*(?:[aeiouy]+[^aeiouy]*)?$/); var full = m ? m[0] : w; var vow = full.replace(/[^aeiouy]/g, ""); return { full: full.slice(-3), vow: vow.slice(-2) }; }
+  function swWordsUI() {
+    var box = $("swr-wgrid"); if (!box) return; box.innerHTML = ""; var lines = $("swr-words").value.split(/\r?\n/), tgt = +$("swr-wsyl").value || 0, letters = {}, vlet = {}, next = 0;
+    var COLS = ["#ef5350", "#42a5f5", "#66bb6a", "#ffb300", "#ab47bc", "#26a69a", "#ff7043", "#8d6e63"];
+    lines.forEach(function (ln) {
+      var row = document.createElement("div"); row.style.cssText = "display:flex;align-items:center;gap:6px;min-height:22px";
+      if (!ln.trim()) { row.style.minHeight = "10px"; box.appendChild(row); return; }
+      var words = ln.match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ']+/g) || [], n = words.reduce(function (z, w) { return z + swSyl(w); }, 0), e = swEnd(ln);
+      var L = letters[e.full]; if (L == null) { L = vlet[e.vow]; if (L == null) { L = next++; vlet[e.vow] = L; } letters[e.full] = L; }
+      var badge = document.createElement("b"); badge.textContent = String.fromCharCode(65 + (L % 26)); badge.style.cssText = "width:20px;text-align:center;border-radius:6px;color:#fff;background:" + COLS[L % COLS.length];
+      var cnt = document.createElement("span"); cnt.className = "small"; cnt.style.cssText = "width:34px;text-align:right;font-variant-numeric:tabular-nums;color:" + (tgt && Math.abs(n - tgt) > 1 ? WARN : "inherit"); cnt.textContent = n;
+      var dots = document.createElement("span"); dots.style.cssText = "letter-spacing:1px;font-size:11px;white-space:nowrap;overflow:hidden"; dots.textContent = "●".repeat(Math.min(n, 20)) + (tgt > n ? "○".repeat(Math.min(20, tgt - n)) : "");
+      var tx = document.createElement("span"); tx.className = "small"; tx.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"; tx.textContent = ln;
+      row.appendChild(badge); row.appendChild(cnt); row.appendChild(dots); row.appendChild(tx); box.appendChild(row);
+    });
+  }
+  /* ---------- finish-a-song path ---------- */
+  var SW_PATH = [["recipe", "Pick a recipe (or keep your own map)", "swr-f-rec"], ["loop", "Play the song map and hear the loop", null], ["map", "Shape the song map: sections, bars, energy", null], ["chords", "Make the chords yours (next-chord helper)", "swr-f-next"], ["hook", "Find the hook (hook lab)", "swr-f-hook"], ["words", "Write the words (rhyme + syllables)", "swr-f-words"], ["demo", "Sing a demo over it (Start listening + Play)", null], ["export", "Save it: MIDI chords or a recording", null]];
+  function swPathUI() {
+    var box = $("swr-path"); if (!box) return; box.innerHTML = ""; var done = 0;
+    SW_PATH.forEach(function (st, i) { var ok = !!SWS.steps[st[0]]; if (ok) done++; var l = document.createElement("label"); l.className = "check"; l.style.margin = "0"; l.innerHTML = '<input type="checkbox"> '; l.appendChild(document.createTextNode((i + 1) + ". " + st[1])); var cb = l.querySelector("input"); cb.checked = ok; cb.addEventListener("change", function () { SWS.steps[st[0]] = this.checked; swSave(); swPathUI(); }); if (st[2]) { var go = document.createElement("button"); go.type = "button"; go.className = "ghost"; go.style.cssText = "padding:2px 8px;font-size:12px;margin-left:6px"; go.textContent = "Go"; go.addEventListener("click", function (e) { e.preventDefault(); $(st[2]).open = true; $(st[2]).scrollIntoView({ behavior: "smooth", block: "start" }); }); l.appendChild(go); } box.appendChild(l); });
+    $("swr-pbar").style.width = Math.round(done / SW_PATH.length * 100) + "%"; $("swr-ptxt").textContent = done === SW_PATH.length ? "You finished a song! 🎉" : "Step " + Math.min(SW_PATH.length, done + 1) + " of " + SW_PATH.length;
+  }
+  function swMidi() {
+    var plan = swPlan(), ev = [], tpq = 480;
+    plan.forEach(function (it, i) { if (!it.c) return; var t = i * 4 * tpq; it.c.pcs.forEach(function (pc, k) { var n = 48 + ((pc - 0 + 12) % 12) + (k === 3 ? 12 : 0); ev.push([t, 0x90, n, 80], [t + 4 * tpq - 10, 0x80, n, 0]); }); ev.push([t, 0x91, 36 + it.c.root, 90], [t + 2 * tpq, 0x81, 36 + it.c.root, 0]); });
+    ev.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var bytes = [], vlq = function (v) { var b = [v & 0x7f]; while ((v >>= 7)) b.unshift((v & 0x7f) | 0x80); return b; }, last = 0, tr = [];
+    var us = Math.round(60000000 / SWS.bpm); tr.push(0, 0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255);
+    ev.forEach(function (e) { tr = tr.concat(vlq(e[0] - last), [e[1], e[2], e[3]]); last = e[0]; }); tr.push(0, 0xff, 0x2f, 0);
+    bytes = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, (tpq >> 8) & 255, tpq & 255, 0x4d, 0x54, 0x72, 0x6b, (tr.length >> 24) & 255, (tr.length >> 16) & 255, (tr.length >> 8) & 255, tr.length & 255].concat(tr);
+    SWS.steps.export = true; swSave(); swPathUI();
+    fileOut(new Blob([new Uint8Array(bytes)], { type: "audio/midi" }), fname("my song chords.mid"), "swr-msg", "MIDI");
+  }
+  (function () {
+    var ks = $("swr-key"); for (var i = 0; i < 12; i++) { var o = document.createElement("option"); o.value = i; o.textContent = nm(i); ks.appendChild(o); }
+    var ss = $("swr-sty"); SW_STY.forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = SW_STYN[k]; ss.appendChild(o); });
+    swRecUI();
+    $("swr-key").addEventListener("change", function () { SWS.key = +this.value; swSave(); swAll(); });
+    $("swr-min").addEventListener("change", function () { SWS.minor = this.value === "1"; SWS.cur = SWS.minor ? "i" : "I"; swSave(); swAll(); });
+    $("swr-bpm").addEventListener("change", function () { SWS.bpm = clamp(+this.value || 90, 40, 200); swSave(); });
+    $("swr-sty").addEventListener("change", function () { SWS.sty = this.value; swSave(); });
+    $("swr-play").addEventListener("click", function () { if (SWP.on) swStop(); else { swPlay(null, false); SWS.steps.loop = true; swSave(); swPathUI(); } });
+    $("swr-psec").addEventListener("click", function () { swPlay(SWS.sel, true); SWS.steps.loop = true; swSave(); swPathUI(); });
+    $("swr-map").addEventListener("click", function (e) { var r = this.getBoundingClientRect(), x = e.clientX - r.left; (SWS._hit || []).forEach(function (h) { if (x >= h.x0 && x < h.x1) SWS.sel = h.i; }); swSave(); swEdUI(); swDraw(); var s = SWS.secs[SWS.sel]; if (s) SWS.cur = swBarChords(s).slice(-1)[0]; swNextDraw(); });
+    var ed = function () { var s = SWS.secs[SWS.sel]; if (!s) return; s.t = $("swr-et").value; s.bars = clamp(+$("swr-eb").value || 4, 1, 32); s.e = clamp(+$("swr-ee").value || 3, 1, 5); s.ch = $("swr-ec").value.trim() || (SWS.minor ? "i" : "I"); SWS.steps.map = true; swSave(); swEdUI(); swDraw(); swPathUI(); };
+    ["swr-et", "swr-eb", "swr-ee"].forEach(function (id) { $(id).addEventListener("change", ed); }); $("swr-ec").addEventListener("change", ed); $("swr-ee").addEventListener("input", ed);
+    $("swr-add").addEventListener("click", function () { SWS.secs.splice(SWS.sel + 1, 0, { t: $("swr-addt").value, bars: 8, ch: SWS.minor ? "i VI III VII" : "I V vi IV", e: 3 }); SWS.sel++; swSave(); swAll(); });
+    $("swr-left").addEventListener("click", function () { var i = SWS.sel; if (i > 0) { var s = SWS.secs.splice(i, 1)[0]; SWS.secs.splice(i - 1, 0, s); SWS.sel--; swSave(); swAll(); } });
+    $("swr-right").addEventListener("click", function () { var i = SWS.sel; if (i < SWS.secs.length - 1) { var s = SWS.secs.splice(i, 1)[0]; SWS.secs.splice(i + 1, 0, s); SWS.sel++; swSave(); swAll(); } });
+    $("swr-dup").addEventListener("click", function () { var s = SWS.secs[SWS.sel]; if (!s) return; SWS.secs.splice(SWS.sel + 1, 0, JSON.parse(JSON.stringify(s))); SWS.sel++; swSave(); swAll(); });
+    $("swr-del").addEventListener("click", function () { if (SWS.secs.length < 2) return; SWS.secs.splice(SWS.sel, 1); SWS.sel = Math.max(0, SWS.sel - 1); swSave(); swAll(); });
+    $("swr-ruse").addEventListener("click", function () { if (SWS._rec) swRecUse(SWS._rec); });
+    $("swr-rhear").addEventListener("click", function () { var r = SWS._rec; if (!r) return; var ch = r.secs.filter(function (s) { return /Chorus|Loop B|Vamp/.test(s[0]); })[0] || r.secs[1]; var k0 = SWS.key, m0 = SWS.minor, b0 = SWS.bpm; SWS.key = r.key; SWS.minor = r.minor; SWS.bpm = r.bpm; swHearChords(ch[2].split(" ")); setTimeout(function () { SWS.key = k0; SWS.minor = m0; SWS.bpm = b0; }, 50); });
+    $("swr-wheel").addEventListener("click", function (e) {
+      var r = this.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, hit = null; (SWS._wheel || []).forEach(function (w) { if (Math.hypot(w.x - x, w.y - y) < 26) hit = w.o; }); if (!hit) return;
+      SWS._pick = hit.rn; swHearChords([SWS.cur, hit.rn]); var c = swChord(hit.rn, SWS.key, SWS.minor), c0 = swChord(SWS.cur, SWS.key, SWS.minor);
+      $("swr-nmsg").textContent = c0.name + " → " + c.name + " · " + SW_CATN[hit.cat] + ". Tap Add to the section, or Walk on to keep going from " + c.name + "."; swNextDraw();
+    });
+    $("swr-nadd").addEventListener("click", function () { var s = SWS.secs[SWS.sel]; if (!s || !SWS._pick) return; s.ch = (s.ch + " " + SWS._pick).trim(); SWS.steps.chords = true; swSave(); swEdUI(); swDraw(); swPathUI(); $("swr-nmsg").textContent = "Added to " + s.t + ": " + s.ch; });
+    $("swr-nwalk").addEventListener("click", function () { if (!SWS._pick) return; SWS.cur = SWS._pick; SWS._pick = null; swSave(); swNextDraw(); });
+    $("swr-nset").addEventListener("change", function () { if (this.value) { SWS.cur = this.value; SWS._pick = null; swSave(); swNextDraw(); } this.value = ""; });
+    $("swr-hum").addEventListener("click", function () { swCap("melody"); });
+    $("swr-hook").addEventListener("click", function () { swCap("hook"); });
+    $("swr-ifilter").addEventListener("change", swIdeasUI);
+    $("swr-words").value = SWS.words || ""; $("swr-wsyl").value = SWS.target || 8;
+    $("swr-words").addEventListener("input", function () { SWS.words = this.value; if (this.value.trim().split(/\n/).length >= 4) SWS.steps.words = true; swSave(); swWordsUI(); swPathUI(); });
+    $("swr-wsyl").addEventListener("change", function () { SWS.target = +this.value || 0; swSave(); swWordsUI(); });
+    $("swr-midi").addEventListener("click", swMidi);
+    $("swr-f-next").addEventListener("toggle", swNextDraw);
+    window.addEventListener("resize", function () { swDraw(); swNextDraw(); });
+    (function loop() { if (!$("panel-songw").hidden) { if (SWP.on) swDraw(); if ($("swr-f-next").open) swNextDraw(); capTick(performance.now()); } requestAnimationFrame(loop); })();
+  })();
+  function swEnter() { swAll(); }
+  function swLeave() { swStop(); if (CAP.on) swCap(); }
 
   /* ---------- Guitar tab: live fretboard, scale shapes in any key, practice with listening, connect shapes, solo jam, lick library ---------- */
   var GT_TUN = { std: [40, 45, 50, 55, 59, 64], dropd: [38, 45, 50, 55, 59, 64], half: [39, 44, 49, 54, 58, 63] };
