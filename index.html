@@ -740,6 +740,12 @@ body.lay-focus #trace-card { position: relative; }
       <b id="shift-lbl">Original key</b>
       <button type="button" id="shift-up" aria-label="Transpose up a half step">+</button>
     </div>
+    <div class="octrow" id="song-oct" hidden>
+      <span>Song line octave</span><span class="sp"></span>
+      <button type="button" id="soct-down" aria-label="Move the song line down an octave">−</button>
+      <b id="soct-lbl">As found</b>
+      <button type="button" id="soct-up" aria-label="Move the song line up an octave">+</button>
+    </div>
     <details class="builder fold" id="song-guide" hidden style="margin:0"><summary><b>Guide line, harmony, ghost and VR</b></summary><div style="margin-top:8px">
       <div class="row" style="align-items:center">
         <label class="fld" style="flex:1">Guide line<select id="sg-gw"><option value="10">Thin (±10¢)</option><option value="25">Narrow (±25¢)</option><option value="50" selected>Normal (one note)</option><option value="100">Wide (two notes)</option></select></label>
@@ -3492,7 +3498,7 @@ body.lay-focus #trace-card { position: relative; }
           song.buf = b; song.track = r.track; song.hop = r.hop; song.conf = r.conf; $("pm-box").hidden = false; $("pm-out").hidden = true; song.dur = b.duration; song.offset = 0;
           var pts = [], voicedN = 0;
           r.track.forEach(function (m, i) { pts.push({ t: i * r.hop * 1000 + 40, m: m, g: true, r: null }); if (m != null) voicedN++; });
-          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("lr-box").hidden = false; $("ap-box").hidden = false; $("ly-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
+          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("lr-box").hidden = false; $("ap-box").hidden = false; $("song-oct").hidden = false; SOCT.n = 0; SOCT.cnt = []; SOCT.asked = false; $("soct-lbl").textContent = "As found"; $("ly-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
           if (!voicedN) { st.textContent = "I couldn't find a clear single voice in that file. If it's an instrument or chords, use Notes and chords below."; song.track = null; }
           else {
             st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones.";
@@ -12610,6 +12616,7 @@ body.lay-focus #trace-card { position: relative; }
   var LR = { ph: null, br: null, runs: null, sec: null, rec: [], cr: { on: false, k: 0, phase: "listen", mute: false }, fade: { on: false, lvl: 1, base: null, lastT: 0 }, iv: 0 };
   var TK = { list: [], cur: null };
   function lrMsg(t) { $("lr-msg").textContent = t; }
+  $("soct-down").addEventListener("click", function () { songOct(-12); }); $("soct-up").addEventListener("click", function () { songOct(12); });
   function lrReset() { LR.ph = LR.br = LR.runs = LR.sec = null; LR.rec = []; TK.list = []; TK.cur = null; lrCrOff(); if ($("lr-runs")) { $("lr-runs").innerHTML = ""; $("lr-secs").innerHTML = ""; $("lr-keyinfo").textContent = ""; $("lr-after").textContent = ""; tkUI(); lrSecDraw(); } }
   /* sung phrases from the song's vocal line: voiced runs split at gaps of 0.3 s+, tiny bits merged */
   function songPhrases() {
@@ -12750,7 +12757,28 @@ body.lay-focus #trace-card { position: relative; }
     $("ex-now").textContent = "Warm-up for your song is ready. Tap Start.";
   }
   /* ---------- what you sang, against the song clock (for trouble spots, vibrato and best takes) ---------- */
-  function lrRec(m) { var st = songTime() - songLag(); LR.rec.push({ st: st, m: m, ok: curGood }); if (LR.rec.length > 40000) LR.rec.splice(0, 10000); if (TK.cur) TK.cur.pts.push({ st: st, ok: curGood }); }
+  /* the song line can be moved a whole octave (when a file was tracked an octave off, or to sing it in your octave) */
+  var SOCT = { n: 0, cnt: [], asked: false };
+  function songOct(d) {
+    if (!song.track) return; var mv = function (tr) { if (!tr) return; for (var i = 0; i < tr.length; i++) if (tr[i] != null) tr[i] += d; };
+    var seen = []; [song.track, song.mainTrack, song.alt, song.altStem].forEach(function (tr) { if (tr && seen.indexOf(tr) < 0) { seen.push(tr); mv(tr); } });
+    (NM.notes || []).forEach(function (n) { n.m += d; }); try { nmSave(); } catch (e) {}
+    SOCT.n += d / 12; SOCT.cnt = []; SMINI.for = null; LR.ph = LR.br = null;
+    $("soct-lbl").textContent = SOCT.n === 0 ? "As found" : (SOCT.n > 0 ? "+" : "−") + Math.abs(SOCT.n) + " octave" + (Math.abs(SOCT.n) > 1 ? "s" : "");
+    try { nmDraw(); } catch (e) {}
+  }
+  /* if you keep singing about an octave away from the song line, offer to move it */
+  function soctCheck(m, st) {
+    if (SOCT.asked || !song.track) return; var g = trackAt(st); if (g == null) return; var d = m - (g + (song.shift || 0));
+    SOCT.cnt.push(Math.abs(d) < 1.5 ? 0 : Math.abs(d + 12) < 1.5 ? -12 : Math.abs(d - 12) < 1.5 ? 12 : 99); if (SOCT.cnt.length > 450) SOCT.cnt.shift();
+    if (SOCT.cnt.length < 150 || SOCT.cnt.length % 30) return;
+    var dn = 0, up = 0; SOCT.cnt.forEach(function (x) { if (x === -12) dn++; else if (x === 12) up++; });
+    var dir = dn > SOCT.cnt.length * 0.55 ? -12 : up > SOCT.cnt.length * 0.55 ? 12 : 0; if (!dir) return;
+    SOCT.asked = true; var box = $("sp-msg"); box.innerHTML = "";
+    box.appendChild(document.createTextNode("You're singing about an octave " + (dir < 0 ? "below" : "above") + " the song line. "));
+    var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "padding:4px 10px;font-size:13px"; b.textContent = "Move the line " + (dir < 0 ? "down" : "up") + " an octave"; b.addEventListener("click", function () { songOct(dir); box.textContent = "Moved the song line " + (dir < 0 ? "down" : "up") + " an octave. Use Song line octave to change it back."; }); box.appendChild(b);
+  }
+  function lrRec(m) { var st = songTime() - songLag(); try { soctCheck(m, st); } catch (e) {} LR.rec.push({ st: st, m: m, ok: curGood }); if (LR.rec.length > 40000) LR.rec.splice(0, 10000); if (TK.cur) TK.cur.pts.push({ st: st, ok: curGood }); }
   function lrAfter() {
     var out = [];
     /* trouble spots: the three 8-bucket windows with the lowest match */
