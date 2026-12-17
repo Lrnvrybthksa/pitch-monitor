@@ -494,7 +494,16 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       <label class="fld">Vocals <b id="sp-vv">100%</b><input type="range" id="sp-vvol" min="0" max="150" step="5" value="100" aria-label="Vocals volume"></label>
       <label class="fld">Instrument <b id="sp-iv">90%</b><input type="range" id="sp-ivol" min="0" max="150" step="5" value="90" aria-label="Instrument volume"></label>
       <button type="button" class="ghost" id="sp-midi" style="align-self:end">Save melody as MIDI</button>
+      <button type="button" class="ghost" id="sp-rec" style="align-self:end">Record the instrument to MP3</button>
     </div>
+    <details class="builder fold" id="sw-box" hidden style="margin:0"><summary><b>Singing with music</b></summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-items:end;margin-top:8px">
+      <label class="fld">Ignore the speakers<select id="sw-bleed"><option value="1">On (auto)</option><option value="2">Strong (loud speakers)</option><option value="0">Off</option></select></label>
+      <label class="fld">Guide line from<select id="sw-guide"><option value="main">Song file</option></select></label>
+      <label class="fld">Count-in<select id="sw-cin"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
+      <label class="fld">Lower the music while I sing<select id="sw-duck"><option value="0">Off</option><option value="1">A little</option><option value="2">More</option></select></label>
+      <label class="check" style="margin:0;align-self:end"><input type="checkbox" id="sw-glow" checked> Glow when I lock on</label>
+      <button type="button" class="ghost" id="sw-lag" style="align-self:end">Line up my timing (clap test)</button>
+    </div><p class="small" id="sw-leak" style="margin:6px 0 0"></p><p class="small" id="sw-msg" style="margin:4px 0 0"></p></details>
     <p class="small" id="sp-msg" hidden style="margin:0"></p>
     <details class="builder fold" id="pm-box" hidden style="margin:0"><summary><b>Pitch map picture</b></summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
       <div class="row"><button type="button" class="ghost" id="pm-make">Make a pitch map picture</button>
@@ -1261,7 +1270,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><button type="button" class="ghost" id="tc-play" hidden style="padding:4px 12px;min-height:32px;font-size:13px">▶ Play</button><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><span id="trace-note">Follows your voice</span></div>
     <div id="nc-sum" style="font-size:12px;opacity:.8;margin:2px 0 0;min-height:16px"></div>
     <div id="song-mini-w" hidden style="margin-top:6px"><canvas id="song-mini" style="height:64px;cursor:pointer;touch-action:none" aria-label="Whole song: tap to jump"></canvas>
-      <div class="row" style="align-items:center;justify-content:space-between;margin-top:4px"><span class="small" id="ss-line" style="opacity:.85"></span><button type="button" class="ghost" id="ss-reset" style="padding:5px 10px;font-size:12px">Reset score</button></div></div>
+      <div class="row" style="align-items:center;justify-content:space-between;margin-top:4px"><span class="small" id="ss-line" style="opacity:.85"></span><button type="button" class="ghost" id="ss-reset" style="padding:5px 10px;font-size:12px">Reset score</button></div><p class="small" id="ss-hist" style="margin:2px 0 0;opacity:.8"></p></div>
     <div id="vis-row" hidden style="display:flex;gap:8px;margin-top:6px"><canvas id="pclock" width="150" height="150" hidden style="width:150px;height:150px;flex:0 0 150px"></canvas><canvas id="spec" width="300" height="150" hidden style="height:150px;border-radius:8px"></canvas></div>
   </section>
 
@@ -1297,7 +1306,10 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     </div>
     <p class="small" id="rv-mp3-msg" hidden style="margin:0"></p>
     <audio id="rv-audio" preload="auto" hidden></audio>
-    <button type="button" class="ghost" id="rv-wide">Save the whole take as a picture (in rows)</button>
+    <button type="button" class="ghost" id="rv-cmp" hidden>Compare this take with the song</button>
+    <div class="row"><button type="button" class="ghost" id="rv-wide" style="flex:2 1 200px">Save the whole take as a picture (in rows)</button>
+    <label class="fld" style="flex:1 1 150px">Picture<select id="rv-wide-mode"><option value="one">One tall picture</option><option value="parts">In parts, 1 minute each (lighter for tablets)</option></select></label></div>
+    <div id="rv-parts" hidden style="display:flex;flex-direction:column;gap:10px"></div>
     <label class="fld" id="rv-pos-wrap" hidden><span id="rv-pos-lbl">Scroll through the take</span><input type="range" id="rv-pos" min="0" max="1" step="0.5" value="0"></label>
     <div id="rv-out" hidden style="display:flex;flex-direction:column;gap:10px">
       <div style="overflow-x:auto;border-radius:10px"><img id="rv-img" alt="Picture of the pitch chart" style="width:100%;border-radius:10px;border:2px solid var(--line);display:block"></div>
@@ -1353,7 +1365,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         <div class="tol-row"><span>On pitch when within</span><b id="tol-val">±15¢</b></div>
         <input id="tol" type="range" min="5" max="35" value="15" step="1" aria-label="Tolerance in cents">
       </div>
-      <label class="fld">Pitch smoothing (arrow and line)<select id="smooth-sel"><option value="0">Off (raw, like before)</option><option value="1">Light</option><option value="2">Smooth</option><option value="3">Extra smooth</option></select></label>
+      <label class="fld">Pitch smoothing (arrow and line)<select id="smooth-sel"><option value="0">Off (raw, like before)</option><option value="1">Light</option><option value="2">Smooth</option><option value="3">Extra smooth</option><option value="4">Smart (steady on held notes, quick on jumps)</option></select></label>
       <label class="fld">Listening filter<select id="lf-sel"><option value="0">Normal</option><option value="1">Strict (ignores breaths and hiss)</option></select></label>
       <div class="fld"><span>Room noise gate <b id="gate-val">default</b></span><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="ghost" id="gate-cal">Measure room noise (2 s)</button><button type="button" class="ghost" id="gate-reset">Reset</button></div><small id="gate-msg" style="opacity:.75">Stay quiet while it measures.</small></div>
       <div class="tol">
@@ -3125,6 +3137,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function songPath() { return mode === "song" && !!song.track; }
   function songPause() {
     if (!song.playing) return;
+    ssSave(); if (IREC) irecStop(true);
     ghostEnd();
     song.offset = songTime(); song.playing = false;
     try { song.node.onended = null; song.node.stop(); } catch (e) {}
@@ -3141,15 +3154,15 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       if (song.offset >= song.dur - 0.1) song.offset = 0;
       var n = ac.createBufferSource(), stf = song.stretch || 1; n.buffer = song.playBuf || song.buf; n.playbackRate.value = song.rate; n.connect(mxIn());
       if (song.loopOn && song.loopB > song.loopA) { if (song.offset >= song.loopB || song.offset < song.loopA - 0.05) song.offset = song.loopA; n.loop = true; n.loopStart = song.loopA * stf; n.loopEnd = song.loopB * stf; }
-      n.onended = function () { if (song.node === n && song.playing) { ghostEnd(); song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
+      n.onended = function () { if (song.node === n && song.playing) { ssSave(); if (IREC) irecStop(true); ghostEnd(); song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
       if (!$("nm-box").hidden && NM.play === "notes") { n.disconnect(); }
-      var t0 = ac.currentTime + 0.03; n.start(t0, song.offset * stf); song.node = n; song.startAt = t0; song.playing = true;
+      var t0 = ac.currentTime + 0.03 + countIn(); n.start(t0, song.offset * stf); song.node = n; song.startAt = t0; song.playing = true;
       bkStart(t0);
       if (!$("nm-box").hidden) { try { nmStartNotes(); } catch (e) {} }
       $("song-play").textContent = "Pause";
     });
   }
-  $("song-play").addEventListener("click", function () { if (song.playing) songPause(); else songPlay(); });
+  $("song-play").addEventListener("click", function () { if (song.playing) songPause(); else { SWCIN = true; songPlay(); } });
   $("song-seek").addEventListener("input", function (e) {
     var was = song.playing; songPause(); song.offset = +e.target.value; if (was) songPlay();
   });
@@ -3277,9 +3290,9 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     });
   }
   function songLoadFile(file, label) {
-    if (file && file.name) { song.gname = file.name.replace(/\.[^.]+$/, ""); recentRemember(file); ghostLoad(); ssReset(); }
+    if (file && file.name) { song.gname = file.name.replace(/\.[^.]+$/, ""); song.file = file; recentRemember(file); ghostLoad(); ssReset(); }
     var st = $("song-status");
-    songPause(); song.buf = null; song.track = null; song.beat = null; $("song-player").hidden = true; $("song-prac").hidden = true; $("nm-box").hidden = true; bkClear();
+    songPause(); song.buf = null; song.track = null; song.beat = null; $("song-player").hidden = true; $("song-prac").hidden = true; $("sw-box").hidden = true; $("nm-box").hidden = true; song.mainTrack = song.alt = song.altStem = null; bkClear();
     song.job++; song.shift = 0; song.playBuf = null; song.rate = 1; song.speed = 1; song.stretch = 1; song.loopOn = false; song.loopA = 0; song.loopB = 0; if ($("lp-speed")) { $("lp-speed").value = "1"; $("lp-on").checked = false; lpShow(); } $("song-shift").hidden = true; $("shift-lbl").textContent = "Original key";
     st.textContent = "Reading the file…";
     ensureContext().then(function () { return file.arrayBuffer(); })
@@ -3290,7 +3303,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
           song.buf = b; song.track = r.track; song.hop = r.hop; song.conf = r.conf; $("pm-box").hidden = false; $("pm-out").hidden = true; song.dur = b.duration; song.offset = 0;
           var pts = [], voicedN = 0;
           r.track.forEach(function (m, i) { pts.push({ t: i * r.hop * 1000 + 40, m: m, g: true, r: null }); if (m != null) voicedN++; });
-          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
+          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
           if (!voicedN) { st.textContent = "I couldn't find a clear single voice in that file. If it's an instrument or chords, use Notes and chords below."; song.track = null; }
           else {
             st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones.";
@@ -3757,6 +3770,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function bkStop() { BKT.tracks.forEach(function (t) { if (t.node) { try { t.node.stop(); } catch (e) {} t.node = null; } }); }
   function bkClear() { bkStop(); BKT.tracks = []; $("bt-ctl").hidden = true; $("bt-sum").textContent = " · add the matching instrumental"; $("bt-msg").textContent = BT_MSG; bkList(); }
   function bkList() {
+    swGuideFill();
     var box = $("bt-list"); box.innerHTML = "";
     BKT.tracks.forEach(function (t, i) {
       var row = document.createElement("div"); row.style.cssText = "display:flex;flex-direction:column;gap:2px";
@@ -4351,13 +4365,13 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   function nmStartNotes() {
     nmStopNotes();
     if (NM.play !== "orig" && prefs.spFollow !== "notes" && song.track) {
-      var gf = ac.createGain(); gf.gain.value = spIV(); gf.connect(master()); NM.gain = gf;
+      var gf = ac.createGain(); gf.gain.value = spIV(); gf.connect(master()); NM.gain = gf; if (IREC) gf.connect(IREC.dest);
       var instF = $("nm-snd").value; loadSamples(instF).then(null, function () {});
       followStart(gf, instF, song.startAt || ac.currentTime + 0.03, song.offset, song.speed || 1);
       return;
     }
     if (NM.play === "orig" || !NM.notes.length) return;
-    var gnode = ac.createGain(); gnode.gain.value = spIV(); gnode.connect(master()); NM.gain = gnode;
+    var gnode = ac.createGain(); gnode.gain.value = spIV(); gnode.connect(master()); NM.gain = gnode; if (IREC) gnode.connect(IREC.dest);
     var inst = $("nm-snd").value, base = ac.currentTime + 0.05, off = song.offset, rate = song.speed || 1;
     NM.next = 0; while (NM.next < NM.notes.length && NM.notes[NM.next].t1 <= off) NM.next++;
     loadSamples(inst).then(null, function () {});
@@ -4860,6 +4874,132 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("lp-clear").addEventListener("click", function () { song.loopOn = false; song.loopA = 0; song.loopB = 0; $("lp-on").checked = false; lpShow(); lpRestart(); $("lp-msg").textContent = "Loop cleared."; });
   $("shift-up").addEventListener("click", function () { songShift(song.shift + 1); });
 
+  /* ---------- Singing with music: speaker filter, timing, count-in, lower music, guide part, lock-on ---------- */
+  var BL = { h: [], q: [], R: null, n: 0, om: 0, show: 0 }, LAG = { on: false, clicks: [], hits: [], prevL: 0, last: 0 }, LOCK = { since: 0, streak: 0, miss: 0 }, SWCIN = false, IREC = null;
+  function swMsg(t) { $("sw-msg").textContent = t; }
+  /* The app knows how loud the music it plays is. It learns how much of that reaches the mic (the quietest
+     mic-to-music ratio of the last ~30 s, when you weren't singing), and ignores sounds that aren't clearly louder than that leak. */
+  function bleedLvl(now, lvl) {
+    var md = prefs.bleed == null ? 1 : +prefs.bleed;
+    if (!md || !OUTAN || !stream) return 0;
+    if (!OUTBUF) OUTBUF = new Float32Array(OUTAN.fftSize);
+    OUTAN.getFloatTimeDomainData(OUTBUF); var o = rms(OUTBUF), om = 0, i;
+    BL.h.push({ t: now, o: o }); while (BL.h.length && now - BL.h[0].t > 600) BL.h.shift();
+    var omin = 1; for (i = 0; i < BL.h.length; i++) { if (BL.h[i].o > om) om = BL.h[i].o; if (BL.h[i].o < omin) omin = BL.h[i].o; }
+    BL.om = om;
+    if (om < 0.004) return 0;
+    /* learn only while the music is steady and loud (not in its gaps); the low end = moments you weren't singing */
+    if (omin >= om * 0.3 && BL.h.length > 8) { BL.q.push(lvl / om); if (BL.q.length > 700) BL.q.shift(); }
+    if (BL.n++ % 10 === 0 && BL.q.length >= 15) { var srt = BL.q.slice().sort(function (a, b) { return a - b; }); BL.R = srt[Math.floor(srt.length * 0.15)]; }
+    if (BL.R == null) return 0;
+    return BL.R * om * (md === 2 ? 4.5 : 3);
+  }
+  function leakShow(now) {
+    if (now - BL.show < 1000 || $("sw-box").hidden) return; BL.show = now;
+    var md = prefs.bleed == null ? 1 : +prefs.bleed, el = $("sw-leak"), t;
+    if (!md) t = "Speaker filter is off.";
+    else if (!stream) t = "Speaker leak: tap Start listening and play the song to measure it.";
+    else if (BL.om < 0.004 || BL.R == null) t = "Speaker leak: measuring… play the song (a few quiet seconds help).";
+    else { var lk = BL.R * BL.om; t = lk < gateLvl() ? "Speaker leak: none — sounds like headphones ✓" : lk < gateLvl() * 3 ? "Speaker leak: low — the app filters it out ✓" : "Speaker leak: high — filtered out, but headphones work best for soft singing."; }
+    if (el.textContent !== t) el.textContent = t;
+  }
+  function duckTick(now) {
+    var d = +(prefs.swDuck || 0); if (!masterOut) return;
+    var want = d && song.playing && mode === "song" && now - lastVoice < 300 ? (d === 2 ? 0.35 : 0.6) : 1;
+    if (want !== DUCK) { DUCK = want; masterOut.gain.setTargetAtTime(want, ac.currentTime, want < 1 ? 0.06 : 0.35); }
+  }
+  function songLag() { return prefs.lag != null ? prefs.lag / 1000 : 0.08; }
+  function lagShow() { $("sw-lag").textContent = "Line up my timing (now " + Math.round(songLag() * 1000) + " ms)"; }
+  function lagSample(now, lvl) {
+    if (lvl > Math.max(gateLvl() * 2, LAG.prevL * 3) && now - LAG.last > 250) { LAG.hits.push(now); LAG.last = now; }
+    LAG.prevL = LAG.prevL * 0.6 + lvl * 0.4;
+  }
+  function lagDone() {
+    LAG.on = false; var d = [];
+    LAG.clicks.forEach(function (c) { for (var i = 0; i < LAG.hits.length; i++) { var x = LAG.hits[i] - c; if (x >= -80 && x <= 700) { d.push(x); break; } } });
+    if (d.length < 4) { swMsg("I only heard " + d.length + " of 8. Try again and clap a bit louder, right on each click."); return; }
+    var ms = clamp(Math.round(median(d) / 5) * 5, 0, 600); prefs.lag = ms; savePrefs(); lagShow();
+    swMsg("Done: you land about " + ms + " ms after the music. The guide line and the score are moved to match" + (ms > 200 ? " (that much is usually Bluetooth; wired headphones are tighter)" : "") + ".");
+  }
+  $("sw-lag").addEventListener("click", function () {
+    if (LAG.on) return;
+    var go = function () {
+      var base = performance.now() - ac.currentTime * 1000, t0 = ac.currentTime + 1, P = 0.6;
+      LAG.clicks = []; LAG.hits = []; LAG.prevL = 0; LAG.on = true;
+      for (var k = 0; k < 8; k++) { metClick(t0 + k * P, k % 4 === 0); LAG.clicks.push(base + (t0 + k * P) * 1000); }
+      swMsg("Clap (or say “ta”) right on each of the 8 clicks…");
+      setTimeout(lagDone, 1000 + 8 * 600 + 800);
+    };
+    if (song.playing) songPause();
+    if (!running) startMic().then(function (ok) { if (ok) setTimeout(go, 400); }); else go();
+  });
+  function countIn() {
+    var n = +(prefs.swCin || 0), go = SWCIN; SWCIN = false;
+    if (!go || !n || !song.buf) return 0;
+    metEnsureBeat("song"); var bpm = song.beat && song.beat.bpm ? song.beat.bpm : 100, P = 60 / bpm / (song.speed || 1), st = ac.currentTime + 0.1;
+    for (var k = 0; k < n * 4; k++) metClick(st + k * P, k % 4 === 0);
+    return 0.07 + n * 4 * P;
+  }
+  function swGuideFill() {
+    var s2 = $("sw-guide"); s2.innerHTML = '<option value="main">Song file</option>';
+    BKT.tracks.forEach(function (t, i) { var o = document.createElement("option"); o.value = String(i); o.textContent = "Backing " + (i + 1) + ": " + t.name; s2.appendChild(o); });
+    if (song.mainTrack && song.track !== song.mainTrack) { song.track = song.mainTrack; SMINI.for = null; }
+    song.alt = null; song.altStem = null; s2.value = "main";
+  }
+  $("sw-guide").addEventListener("change", function () {
+    var v = this.value, sel = this; if (!song.track) return; if (!song.mainTrack) song.mainTrack = song.track;
+    if (v === "main") { song.track = song.mainTrack; song.alt = song.altStem || null; SMINI.for = null; swMsg("Guide line: the song file" + (song.alt ? " (the backing part shows faintly)." : ".")); return; }
+    var t = BKT.tracks[+v]; if (!t) return;
+    var use = function () {
+      var n = song.mainTrack.length, a = new Array(n), off = (prefs.bkOff || 0) / 1000, cnt = 0;
+      for (var j = 0; j < n; j++) { var k = Math.round((j * song.hop - off) / t.hop); a[j] = k >= 0 && k < t.track.length ? t.track[k] : null; if (a[j] != null) cnt++; }
+      if (cnt < 30) { sel.value = "main"; swMsg(t.name + " has no clear single voice line to follow. Pick a vocal track."); return; }
+      song.track = a; song.alt = song.mainTrack; song.altStem = a; SMINI.for = null;
+      swMsg("Guide line: " + t.name + ". The song file's line shows faintly (dashed) so you see both parts. The instrument follows this part too.");
+    };
+    if (t.track) { use(); return; }
+    swMsg("Finding the notes in " + t.name + "… 0%");
+    analyzeBuffer(t.buf, function (p) { swMsg("Finding the notes in " + t.name + "… " + Math.round(p * 100) + "%"); }).then(function (r) { t.track = r.track; t.hop = r.hop; if (sel.value === v) use(); }, function () { swMsg("Couldn't read that track."); sel.value = "main"; });
+  });
+  $("sw-bleed").value = String(prefs.bleed == null ? 1 : prefs.bleed); $("sw-bleed").addEventListener("change", function () { prefs.bleed = +this.value; savePrefs(); BL.q = []; BL.R = null; BL.show = 0; });
+  $("sw-cin").value = String(prefs.swCin || 0); $("sw-cin").addEventListener("change", function () { prefs.swCin = +this.value; savePrefs(); });
+  $("sw-duck").value = String(prefs.swDuck || 0); $("sw-duck").addEventListener("change", function () { prefs.swDuck = +this.value; savePrefs(); });
+  $("sw-glow").checked = prefs.swGlow !== false; $("sw-glow").addEventListener("change", function () { prefs.swGlow = this.checked; savePrefs(); });
+  lagShow();
+  /* record what the instrument plays (Hear the melody) straight to a file */
+  function irecStop(save) {
+    var R0 = IREC; IREC = null; $("sp-rec").textContent = "Record the instrument to MP3"; if (!R0) return;
+    try { if (NM.gain) NM.gain.disconnect(R0.dest); } catch (e) {}
+    R0.rec.onstop = function () {
+      if (!save || !R0.chunks.length) return;
+      var b = new Blob(R0.chunks, { type: R0.rec.mimeType || "audio/webm" }), nm = ((song.gname || "melody") + " " + (($("nm-snd").selectedOptions[0] || {}).textContent || "instrument")).replace(/[^\w\- ]+/g, "").trim();
+      spMsg("Making the MP3…");
+      toMp3(b).then(function (o) { fileOut(o.blob, nm + "." + o.ext, "sp-msg", "audio"); }, function () { spMsg("Couldn't make the file."); });
+    };
+    try { R0.rec.stop(); } catch (e) {}
+  }
+  $("sp-rec").addEventListener("click", function () {
+    if (IREC) { irecStop(true); return; }
+    if (!window.MediaRecorder) { spMsg("This browser can't record audio."); return; }
+    if (!NM.notes || !NM.notes.length) { spMsg("Wait until the song is charted, then try again."); return; }
+    if ($("sp-hear").value === "orig") { $("sp-hear").value = "notes"; $("sp-hear").dispatchEvent(new Event("change")); }
+    ensureContext().then(function () {
+      if (song.playing) songPause();
+      var dest = ac.createMediaStreamDestination(), rec = new MediaRecorder(dest.stream), R0 = { dest: dest, rec: rec, chunks: [] };
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) R0.chunks.push(e.data); };
+      rec.start(250); IREC = R0;
+      $("sp-rec").textContent = "Stop and save MP3";
+      spMsg("Recording the instrument from " + fmt(song.offset) + ". It saves when the song ends or you pause, or tap Stop and save MP3.");
+      songPlay();
+    });
+  });
+  /* send the last take to Compare: the song file is the original, your take is the cover */
+  $("rv-cmp").addEventListener("click", function () {
+    var b = TAKEP.voice || takeBlob; if (!b || !song.file) return;
+    var ext = /mp4|aac/.test(b.type) ? "m4a" : /ogg/.test(b.type) ? "ogg" : "webm", f = new File([b], "My take " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/\D/g, "") + "." + ext, { type: b.type || "audio/webm" }), of = song.file;
+    setMode("compare"); cpLoad("a", of).then(function () { return cpLoad("b", f); });
+  });
+
   /* ---------- take review ---------- */
   var log = [], logStart = 0, rv = null, rvBlob = null, rvUrl = null;
   var rec = null, recChunks = [], takeUrl = null, rvAudio = $("rv-audio"), rvTick = 0;
@@ -4903,7 +5043,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       $("duet-msg").textContent = "Your last take is ready to use as voice 1.";
       rvAudio.src = takeUrl; $("rv-audio-dl").href = takeUrl; $("rv-audio-dl").setAttribute("download", "pitch-take." + ext);
       $("rv-audio-dl").textContent = "Original ." + ext + " (" + (blob.size / 1048576 < 0.1 ? Math.max(1, Math.round(blob.size / 1024)) + " KB" : (blob.size / 1048576).toFixed(1) + " MB") + ")";
-      $("rv-audio-row").hidden = false; rvPartUI();
+      $("rv-audio-row").hidden = false; rvPartUI(); $("rv-cmp").hidden = !song.file;
     };
     try { r.stop(); } catch (e) {}
   }
@@ -5267,27 +5407,36 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     }, "image/png");
   }
   /* The whole take as rows, like sheet music: about 20 seconds per row, stacked down the page. */
-  function rvRows() {
-    var per = rv.dur <= 30 ? Math.max(5, Math.ceil(rv.dur)) : 20, n = Math.ceil(rv.dur / per), W = 1200, notes = rv.hi - rv.lo + 1;
-    var stH = rv.stats && rv.stats.length ? Math.ceil(rv.stats.length / 4) * 74 + 16 : 0;
+  function rvRowsCanvas(A, B, part) {
+    var dur = B - A, per = dur <= 30 ? Math.max(5, Math.ceil(dur)) : 20, n = Math.ceil(dur / per), W = 1200, notes = rv.hi - rv.lo + 1;
+    var stH = part <= 1 && rv.stats && rv.stats.length ? Math.ceil(rv.stats.length / 4) * 74 + 16 : 0;
     var rowH = clamp(notes * 22, 260, 520), gap = 46, top = 130 + stH, H = top + n * (rowH + gap) + 40, cv = document.createElement("canvas"), c = cv.getContext("2d");
-    if (H > 10000) { per = Math.ceil(rv.dur / Math.floor((10000 - top) / (rowH + gap))); n = Math.ceil(rv.dur / per); H = top + n * (rowH + gap) + 40; }
+    if (H > 10000) { per = Math.ceil(dur / Math.floor((10000 - top) / (rowH + gap))); n = Math.ceil(dur / per); H = top + n * (rowH + gap) + 40; }
     cv.width = W; cv.height = H;
-    if (!c) { $("rv-foot").textContent = "Couldn't make the picture on this device. Try “Save as a picture” for the part on screen."; return; }
+    if (!c) return null;
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
     c.textBaseline = "alphabetic"; c.fillStyle = TH.text; c.font = "700 34px system-ui, -apple-system, 'Segoe UI', sans-serif"; c.fillText("Ricardo’s Pitchy App", 40, 58);
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
-    c.fillText(rv.title + " · " + $("rv-info").textContent + " · " + new Date().toLocaleDateString(), 40, 94);
+    c.fillText(rv.title + (part ? " · part " + part + " (" + fmt(A) + "–" + fmt(B) + ")" : "") + " · " + $("rv-info").textContent + " · " + new Date().toLocaleDateString(), 40, 94);
     if (sw("ncmark") && rv.marks && rv.marks.length) { c.textAlign = "right"; c.fillStyle = TH.muted; c.font = "20px system-ui, sans-serif"; c.fillText("J jump · S slide · C scoop · F fall into the note", W - 40, 58); c.textAlign = "left"; }
     if (stH) drawStatTiles(c, 40, 116, W - 80, rv.stats, 4);
     for (var r = 0; r < n; r++) {
-      var a = r * per, b = Math.min(rv.dur, a + per), y0 = top + r * (rowH + gap);
+      var a = A + r * per, b = Math.min(B, a + per), y0 = top + r * (rowH + gap);
       c.textAlign = "left"; c.fillStyle = TH.text; c.font = "600 20px system-ui, sans-serif"; c.fillText(fmt(a) + " – " + fmt(b), 40, y0 - 10);
       c.save(); c.translate(40, y0); drawReview(c, (W - 80) * (b - a) / per, rowH, a, b, 2); c.restore();
     }
+    return cv;
+  }
+  var RV_FAIL = "Couldn't make the picture on this device. Try “In parts” or “Save as a picture” for the part on screen.";
+  /* The whole take as rows, like sheet music: about 20 seconds per row, stacked down the page. */
+  function rvRows() {
+    $("rv-parts").hidden = true; $("rv-parts").innerHTML = "";
+    if ($("rv-wide-mode").value === "parts" && rv.dur > 70) { rvParts(); return; }
+    var cv = rvRowsCanvas(0, rv.dur, 0);
+    if (!cv) { $("rv-foot").textContent = RV_FAIL; return; }
     $("rv-img").style.width = "100%"; $("rv-img").style.height = "auto"; $("rv-img").style.maxWidth = "100%";
     safeBlob(cv, function (blob) {
-      if (!blob) { $("rv-foot").textContent = "Couldn't make the picture on this device. Try “Save as a picture” for the part on screen."; return; }
+      if (!blob) { $("rv-foot").textContent = RV_FAIL; return; }
       if (rvUrl) { try { URL.revokeObjectURL(rvUrl); } catch (e) {} }
       rvBlob = blob; rvUrl = URL.createObjectURL(blob);
       $("rv-img").src = rvUrl; $("rv-dl").href = rvUrl; $("rv-out").hidden = false;
@@ -5295,6 +5444,25 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([blob], "pitch-take.png", { type: "image/png" })] })); } catch (e) {}
       $("rv-share").hidden = !canShare;
     }, "image/png");
+  }
+  /* one picture per minute, made one at a time so a tablet only holds one in memory */
+  function rvParts() {
+    var N = Math.ceil(rv.dur / 60), box = $("rv-parts"), i = 0; $("rv-out").hidden = true; box.hidden = false;
+    box.innerHTML = '<p class="small" style="margin:0">' + N + " pictures, one per minute. Tap each Download.</p>";
+    (function next() {
+      if (i >= N || !rv) return;
+      var a = i * 60, b = Math.min(rv.dur, a + 60), p = ++i, cv = rvRowsCanvas(a, b, p);
+      if (!cv) { box.insertAdjacentHTML("beforeend", '<p class="small">Part ' + p + " couldn't be made on this device.</p>"); return; }
+      safeBlob(cv, function (blob) {
+        if (blob) {
+          var u = URL.createObjectURL(blob), d = document.createElement("div"); d.style.cssText = "display:flex;flex-direction:column;gap:6px";
+          d.innerHTML = '<img style="width:100%;border-radius:10px;border:2px solid var(--line)"><a class="ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px"></a>';
+          d.querySelector("img").src = u; d.querySelector("img").alt = "Part " + p; var A2 = d.querySelector("a"); A2.href = u; A2.download = fname("pitch-take.png").replace(/\.png$/, "-part" + p + ".png"); A2.textContent = "Download part " + p + " of " + N;
+          box.appendChild(d);
+        } else box.insertAdjacentHTML("beforeend", '<p class="small">Part ' + p + " couldn't be made on this device.</p>");
+        setTimeout(next, 60);
+      }, "image/png");
+    })();
   }
   $("rv-share").addEventListener("click", function () {
     if (!rvBlob) return;
@@ -5316,7 +5484,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("zoom-out").addEventListener("click", function () { setZoom(1); });
 
   /* ---------- master bus: everything the app plays goes through here, so a take can record it mixed with the mic ---------- */
-  var masterOut = null, recDest = null;
+  var masterOut = null, recDest = null, OUTAN = null, OUTBUF = null, DUCK = 1;
   var boostNode = null;
   function boostFor() { return 2.5 * Math.max(1, vol / 2); }
   /* On iPhone and iPad the page plays as media (louder, and not muted by the silent switch) unless the mic is in use. */
@@ -5325,7 +5493,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
      recordings tap the signal before the boost. */
   function master() {
     if (!masterOut) {
-      masterOut = ac.createGain();
+      masterOut = ac.createGain(); OUTAN = ac.createAnalyser(); OUTAN.fftSize = 2048; masterOut.connect(OUTAN);
       var boost = ac.createGain(), lim = ac.createDynamicsCompressor(); boost.gain.value = boostFor(); boostNode = boost;
       lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
       masterOut.connect(boost); boost.connect(lim); lim.connect(ac.destination);
@@ -10953,7 +11121,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   /* ---------- modes ---------- */
   function modeRef(now) {
     if (mode === "target") return targetMidi;
-    if (mode === "song" && song.track && song.playing) { var sv = trackAt(songTime() - 0.08); return sv != null && prefs.harmGrade && harmSemi() ? sv + harmSemi() : sv; }
+    if (mode === "song" && song.track && song.playing) { var sv = trackAt(songTime() - songLag()); return sv != null && prefs.harmGrade && harmSemi() ? sv + harmSemi() : sv; }
     if (mode === "exercise" && ex.state === "running") {
       if (ex.kind === "glide") return ex.root + glideAt(((now || performance.now()) - ex.gStart) / 1000);
       return ex.steps[ex.idx];
@@ -11049,8 +11217,14 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   });
 
   /* Pitch smoothing: a short median removes glitches, then an easing that follows big note changes quickly and calms small wobbles. */
-  var SMOOTH = [{ med: 5, a: 1, big: 1, arrow: 0.35 }, { med: 3, a: 0.55, big: 0.85, arrow: 0.4 }, { med: 3, a: 0.32, big: 0.7, arrow: 0.25 }, { med: 5, a: 0.18, big: 0.5, arrow: 0.15 }], psm = null;
-  function smLevel() { var v = prefs.smooth == null ? 2 : +prefs.smooth; return v >= 0 && v <= 3 ? v : 2; }
+  var SMOOTH = [{ med: 5, a: 1, big: 1, arrow: 0.35 }, { med: 3, a: 0.55, big: 0.85, arrow: 0.4 }, { med: 3, a: 0.32, big: 0.7, arrow: 0.25 }, { med: 5, a: 0.18, big: 0.5, arrow: 0.15 }, { med: 3, a: 0.3, big: 0.8, arrow: 0.3, smart: 1 }], psm = null;
+  function smLevel() { var v = prefs.smooth == null ? 4 : +prefs.smooth; return v >= 0 && v <= 4 ? v : 4; }
+  /* Smart smoothing: how much the last 150 ms wandered decides how much to smooth (held note = steady, moving = quick) */
+  function smA(SMx, now) {
+    if (!SMx.smart) return SMx.a;
+    var lo = 1e9, hi = -1e9; for (var i = raw.length - 1; i >= 0 && now - raw[i].t <= 150; i--) { if (raw[i].m < lo) lo = raw[i].m; if (raw[i].m > hi) hi = raw[i].m; }
+    var sp = hi - lo; return sp < 0.2 ? 0.16 : sp < 0.5 ? 0.32 : 0.6;
+  }
   $("smooth-sel").value = String(smLevel()); $("smooth-sel").addEventListener("change", function () { prefs.smooth = +this.value; savePrefs(); psm = null; });
   function frameDraw() {
     shownCents += (targetCents - shownCents) * SMOOTH[smLevel()].arrow;
@@ -11100,10 +11274,27 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("tz-out").addEventListener("click", function () { var i = SWINS.indexOf(songWin()); prefs.swin = SWINS[Math.min(SWINS.length - 1, (i < 0 ? 3 : i) + 1)]; savePrefs(); tzUI(); });
   tzUI();
   var SS = { n: 0, ok: 0, sum: 0, abs: 0, miss: 0, N: 400, ct: null, cok: null };
-  function ssReset() { SS.n = SS.ok = SS.sum = SS.abs = SS.miss = 0; SS.ct = new Float32Array(SS.N); SS.cok = new Float32Array(SS.N); ssLine(); }
+  function ssReset() { SS.n = SS.ok = SS.sum = SS.abs = SS.miss = 0; SS.sid = Date.now(); SS.ct = new Float32Array(SS.N); SS.cok = new Float32Array(SS.N); ssLine(); ssHistShow(); }
+  /* each play of a song (20 s+ of singing) is kept on this device, so you can see it improve over days */
+  function ssKey() { return (song.gname || "song").slice(0, 60); }
+  function ssHistAll() { try { return JSON.parse(localStorage.getItem("pm-scores") || "{}") || {}; } catch (e) { return {}; } }
+  function ssSave() {
+    if (!SS.ct || SS.n < 20000) return;
+    var all = SS.n + SS.miss, e = { d: Date.now(), m: Math.round(SS.ok / SS.n * 100), s: Math.round(SS.n / all * 100), a: Math.round(SS.abs / SS.n), id: SS.sid }, H = ssHistAll(), L = H[ssKey()] || (H[ssKey()] = []);
+    if (L.length && L[L.length - 1].id === e.id) L[L.length - 1] = e; else L.push(e);
+    if (L.length > 30) L.splice(0, L.length - 30);
+    try { localStorage.setItem("pm-scores", JSON.stringify(H)); } catch (er) {}
+    ssHistShow();
+  }
+  function ssHistShow() {
+    var el = $("ss-hist"); if (!el) return; var L = ssHistAll()[ssKey()] || [];
+    if (!L.length) { el.textContent = ""; return; }
+    var dd = function (x) { return new Date(x.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }); }, best = L.reduce(function (b, x) { return x.m > b.m ? x : b; });
+    el.textContent = "Past plays: " + L.slice(-5).map(function (x) { return dd(x) + " " + x.m + "%"; }).join(" · ") + " · best " + best.m + "% (" + dd(best) + ")";
+  }
   function ssCol() { return song.dur ? clamp(Math.floor(songTime() / song.dur * SS.N), 0, SS.N - 1) : 0; }
   function ssVoiced(good, cents, dt) { if (!(mode === "song" && song.playing && song.track)) return; if (!SS.ct) ssReset(); SS.n += dt; if (good) SS.ok += dt; SS.sum += cents * dt; SS.abs += Math.abs(cents) * dt; var c = ssCol(); SS.ct[c] += dt; if (good) SS.cok[c] += dt; }
-  function ssUnvoiced(dt) { if (!(mode === "song" && song.playing && song.track) || trackAt(songTime() - 0.08) == null) return; if (!SS.ct) ssReset(); SS.miss += dt; SS.ct[ssCol()] += dt * 0.001; }
+  function ssUnvoiced(dt) { if (!(mode === "song" && song.playing && song.track) || trackAt(songTime() - songLag()) == null) return; if (!SS.ct) ssReset(); SS.miss += dt; SS.ct[ssCol()] += dt * 0.001; }
   function ssText() {
     if (SS.n < 300) return "";
     var all = SS.n + SS.miss, lean = SS.sum / SS.n;
@@ -11113,12 +11304,22 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   $("ss-reset").addEventListener("click", ssReset);
   $("tc-play").addEventListener("click", function () { $("song-play").click(); });
   function songExtras(c, xOf, yOf, w, h, now, sNow, WIN, nowFrac, rowH, full) {
-    var tgt = trackAt(sNow - 0.08), sh = song.shift || 0, i;
+    var tgt = trackAt(sNow), sh = song.shift || 0, i;
     c.save();
     /* lit lane for the note you should be on */
-    if (tgt != null && full) { var ty = yOf(Math.round(tgt)); c.fillStyle = rgba(GOOD, 0.13); c.fillRect(34, ty - rowH / 2, w - 34, rowH - 1); c.fillStyle = GOOD; c.fillRect(34, ty - rowH / 2, 3, rowH - 1); }
+    var locked = prefs.swGlow !== false && running && LOCK.since && now - LOCK.since > 200;
+    if (tgt != null && full) {
+      var ty = yOf(Math.round(tgt)); c.fillStyle = rgba(GOOD, locked ? 0.3 : 0.13); c.fillRect(34, ty - rowH / 2, w - 34, rowH - 1); c.fillStyle = GOOD; c.fillRect(34, ty - rowH / 2, 3, rowH - 1);
+      if (locked) { c.save(); c.shadowColor = GOOD; c.shadowBlur = 16; c.strokeStyle = rgba(GOOD, 0.9); c.lineWidth = 2; c.strokeRect(35, ty - rowH / 2, w - 36, rowH - 1); c.restore(); }
+    }
+    if (prefs.swGlow !== false && running && song.playing && LOCK.streak > 2000) { var lk = "Locked on " + (LOCK.streak / 1000).toFixed(1) + " s"; c.font = "700 13px system-ui, sans-serif"; c.textAlign = "right"; c.textBaseline = "top"; var lw = c.measureText(lk).width; c.fillStyle = rgba(TH.chart, 0.8); c.fillRect(w - lw - 22, 8, lw + 14, 20); c.fillStyle = GOOD; c.fillText(lk, w - 15, 12); c.textAlign = "left"; }
     /* note names riding on the song line */
     var ns = vrSongNotes(), t0 = sNow - WIN * nowFrac / 1000, t1 = sNow + WIN * (1 - nowFrac) / 1000, lastX = -99, lastM = null, fs = clamp(Math.round(rowH * 0.42), 10, 15);
+    if (song.alt && song.alt !== song.track) {
+      c.strokeStyle = rgba(TH.text, 0.3); c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); var pen = false, j0 = Math.max(0, Math.floor(t0 / song.hop)), j1 = Math.min(song.alt.length - 1, Math.ceil(t1 / song.hop));
+      for (var j = j0; j <= j1; j++) { var av = song.alt[j]; if (av == null) { pen = false; continue; } var ax = xOf(now + (j * song.hop - sNow) * 1000), ay = yOf(av + sh); if (!pen) { c.moveTo(ax, ay); pen = true; } else c.lineTo(ax, ay); }
+      c.stroke(); c.setLineDash([]);
+    }
     c.textBaseline = "bottom"; c.textAlign = "left";
     for (i = 0; i < ns.length; i++) {
       var nt = ns[i]; if (nt.t1 < t0) continue; if (nt.t0 > t1) break; if (nt.t1 - nt.t0 < 0.12) continue;
@@ -11169,9 +11370,16 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
   (function () {
     var cv = $("song-mini"), dn = false;
     function seek(e) { if (!song.buf || !song.dur) return; var r = cv.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1), was = song.playing; songPause(); song.offset = f * song.dur; if ($("song-seek")) $("song-seek").value = song.offset; if (was) songPlay(); SMINI.frame = 0; songMiniDraw(); }
-    cv.addEventListener("pointerdown", function (e) { dn = true; try { cv.setPointerCapture(e.pointerId); } catch (er) {} seek(e); });
-    cv.addEventListener("pointermove", function (e) { if (dn) seek(e); });
-    cv.addEventListener("pointerup", function () { dn = false; });
+    var hold = null, hx = 0;
+    function loopAt(e) {
+      if (!song.buf || !song.dur) return; var r = cv.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1), lv = +$("sp-loop").value, len = Math.min(song.dur, lv > 0 ? lv : 10);
+      var a = clamp(f * song.dur - len / 2, 0, Math.max(0, song.dur - len)); dn = false;
+      songPause(); song.loopA = a; song.loopB = a + len; song.loopOn = true; $("lp-on").checked = true; lpShow(); song.offset = a; songPlay();
+      spMsg("Looping " + fmt(a) + "–" + fmt(a + len) + " (held the mini map). Loop › Off to stop.");
+    }
+    cv.addEventListener("pointerdown", function (e) { dn = true; hx = e.clientX; try { cv.setPointerCapture(e.pointerId); } catch (er) {} seek(e); var ev = { clientX: e.clientX }; clearTimeout(hold); hold = setTimeout(function () { if (dn) loopAt(ev); }, 600); });
+    cv.addEventListener("pointermove", function (e) { if (dn) { if (Math.abs(e.clientX - hx) > 8) clearTimeout(hold); seek(e); } });
+    cv.addEventListener("pointerup", function () { dn = false; clearTimeout(hold); });
   })();
   function drawTrace() {
     var dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
@@ -11253,7 +11461,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       ctx2d.beginPath(); ctx2d.moveTo(34, yOf(ref)); ctx2d.lineTo(w, yOf(ref)); ctx2d.stroke();
     }
     if (sp) {
-      var sNow = songTime(), started = false;
+      var sNow = songTime() - songLag(), started = false;
       ctx2d.lineCap = "round"; ctx2d.lineJoin = "round";
       if (song.duet) {
         ctx2d.lineWidth = 2; ctx2d.strokeStyle = TH.muted; ctx2d.beginPath();
@@ -11561,7 +11769,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (SMx.a < 1) {
       if (psm == null || Math.abs(sm - psm) > 2.5) psm = sm;
       else if (Math.abs(sm - psm) > 0.75) psm = sm;
-      else psm += (sm - psm) * (Math.abs(sm - psm) > 0.6 ? SMx.big : SMx.a);
+      else psm += (sm - psm) * (Math.abs(sm - psm) > 0.6 ? SMx.big : smA(SMx, now));
       sm = psm;
     }
     if (ref == null) { diff = sm - Math.round(sm); plot = sm; }
@@ -11583,6 +11791,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
       renderKeyChips();
     }
     curSm = sm; curGood = good;
+    if (mode === "song" && song.playing && ref != null) { if (good) { if (!LOCK.since) LOCK.since = now; LOCK.streak += dt; LOCK.miss = 0; } else { LOCK.since = 0; LOCK.miss += dt; if (LOCK.miss > 350) LOCK.streak = 0; } }
     if (CSV.pr && CSV.pr.on) saxPrTick(sm, dt);
     if (log.length < 60000) log.push({ t: now - logStart, m: sm, x: m, g: good, r: ref });
     showPitch(sm, cents, good, ref, keyOut);
@@ -11625,6 +11834,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (mode === "exercise" && ex.state === "running") exStep(dt, good);
   }
   function unvoiced(now, dt) {
+    LOCK.since = 0; if (mode === "song" && song.playing && trackAt(songTime() - songLag()) != null) { LOCK.miss += dt; if (LOCK.miss > 700) LOCK.streak = 0; }
     holdGap += dt; if (holdGap > 200) holdCur = 0; ssUnvoiced(dt);
     if (log.length < 60000) log.push({ t: now - logStart, m: null, g: false, r: modeRef(now) });
     if (now - lastVoice > 250) {
@@ -11645,10 +11855,11 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
         analyser.getFloatTimeDomainData(buf);
         var lvl = rms(buf); curDb = 20 * Math.log10(lvl + 1e-6);
         if (GATE.cal) gateSample(lvl, now);
-        var f = lvl > gateLvl() ? listen(buf, ac.sampleRate, lvl) : 0;
+        if (LAG.on) lagSample(now, lvl);
+        var blv = bleedLvl(now, lvl), f = lvl > Math.max(gateLvl(), blv) ? listen(buf, ac.sampleRate, lvl) : 0;
         if (f > 0) f = glitchGuard(now, f);
         if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
-        ghostTick(now);
+        ghostTick(now); duckTick(now); leakShow(now);
       }
       if (daysDirty && now - lastSave > 5000) saveDays();
     }
@@ -11681,6 +11892,7 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
     if (fileSrc) { try { fileSrc.onended = null; fileSrc.stop(); fileSrc.disconnect(); } catch (e) {} fileSrc = null; }
     try { analyser && analyser.disconnect(ac.destination); } catch (e) {}
     toggle.textContent = "Start listening"; toggle.classList.remove("stop");
+    if (masterOut && DUCK !== 1) { DUCK = 1; masterOut.gain.setTargetAtTime(1, ac.currentTime, 0.2); }
     if (daysDirty) saveDays();
     renderProgress(); showIdle();
     if (log.length) { showReview(log, "Last take", true); log = []; }
