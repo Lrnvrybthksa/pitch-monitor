@@ -237,6 +237,19 @@ h1 select { width: 106px; flex: none; max-width: 180px; min-height: 38px; font-s
 body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidden; }
 #ly-view { max-height: 150px; overflow-y: auto; padding: 6px 10px; margin: 0 0 8px; border-radius: 12px; background: var(--card, rgba(0,0,0,.15)); border: 1px solid var(--line); font-size: 17px; line-height: 1.45; scroll-behavior: smooth; }
 .ly-line { opacity: .45; padding: 2px 0; cursor: pointer; } .ly-line.past { opacity: .3; } .ly-line.on { opacity: 1; font-weight: 700; font-size: 1.15em; } .ly-line.on span.sung { color: var(--good, #4caf50); }
+/* screen layouts for tablets and wide windows */
+body.lay-wide main, body.lay-fit.lay-big main, body.lay-focus.lay-big main { max-width: 1240px; }
+#duo { display: flex; gap: 14px; align-items: stretch; }
+#duo > #card { flex: 0 0 min(320px, 34%); display: flex; flex-direction: column; justify-content: center; }
+#duo > #trace-card { flex: 1 1 auto; min-width: 0; }
+body.lay-wide #duo > #card .note-name { font-size: 84px; min-height: 84px; }
+body.lay-fit #card { padding: 10px 12px 10px; }
+body.lay-fit #card .note-name { font-size: 58px; min-height: 58px; } body.lay-fit #card .note-name .oct { font-size: 22px; }
+body.lay-fit #card .status { font-size: 15px; min-height: 20px; } body.lay-fit #card .meter { margin-top: 10px; height: 56px; } body.lay-fit #card .loud { margin-top: 10px; }
+body.lay-focus #card { display: none !important; }
+body.lay-focus #trace-card { position: relative; }
+#mini-read { position: absolute; top: 46px; left: 44px; z-index: 3; padding: 4px 10px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; font-weight: 700; font-size: 22px; pointer-events: none; }
+#mini-read small { font-size: 13px; font-weight: 500; opacity: .85; margin-left: 6px; }
 </style>
 </head>
 <body>
@@ -1434,7 +1447,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
 
   <section class="card trace-wrap" id="trace-card">
     <canvas id="trace" aria-label="Pitch over the last six seconds"></canvas>
-    <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><button type="button" class="ghost" id="tc-play" hidden style="padding:4px 12px;min-height:32px;font-size:13px">▶ Play</button><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><span id="trace-note">Follows your voice</span></div>
+    <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><button type="button" class="ghost" id="tc-play" hidden style="padding:4px 12px;min-height:32px;font-size:13px">▶ Play</button><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><button type="button" class="ghost" id="lay-btn" title="Screen layout" style="padding:4px 10px;min-height:32px;font-size:13px">⊞ Auto</button><span id="trace-note">Follows your voice</span></div><div id="mini-read" hidden></div>
     <div id="nc-sum" style="font-size:12px;opacity:.8;margin:2px 0 0;min-height:16px"></div>
     <div id="song-mini-w" hidden style="margin-top:6px"><canvas id="song-mini" style="height:64px;cursor:pointer;touch-action:none" aria-label="Whole song: tap to jump"></canvas>
       <div class="row" style="align-items:center;justify-content:space-between;margin-top:4px"><span class="small" id="ss-line" style="opacity:.85"></span><button type="button" class="ghost" id="ss-reset" style="padding:5px 10px;font-size:12px">Reset score</button></div><p class="small" id="ss-hist" style="margin:2px 0 0;opacity:.8"></p><div class="small" id="lr-trouble" style="margin:2px 0 0"></div><p class="small" id="lr-after" style="margin:2px 0 0"></p></div>
@@ -5654,6 +5667,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     var full = fullMode(mode);
     canvas.style.height = !full ? "190px" : ZOOMS[zi] === 73 ? "760px" : mode === "song" ? "340px" : "400px";
     $("zoom-ctl").hidden = !full; $("zoom-lbl").textContent = ZOOM_NAMES[zi];
+    setTimeout(layHeight, 0);
     $("trace-note").textContent = !full ? "Green band is your target" : mode === "exercise" ? "Green blocks are the notes coming up" : mode === "key" ? "Bright rows are in the key" : zi === 3 ? "C2 to C8" : "Follows your voice";
   }
   function setZoom(d) { zi = clamp(zi + d, 0, 3); prefs.zoom = zi; savePrefs(); sizeChart(); }
@@ -7648,8 +7662,52 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     if (sw("charttop")) { if (card.nextElementSibling !== tc) { card.parentNode.insertBefore(tc, card.nextSibling); tc.parentNode.insertBefore(tg, tc.nextSibling); } }
     else if (tc.nextElementSibling !== tg || tg.nextElementSibling !== CHART_HOME.next) { CHART_HOME.next.parentNode.insertBefore(tc, CHART_HOME.next); CHART_HOME.next.parentNode.insertBefore(tg, CHART_HOME.next); }
   }
-  $("sw-list").addEventListener("change", function () { setTimeout(chartPlace, 0); });
+  $("sw-list").addEventListener("change", function () { setTimeout(function () { chartPlace(); layApply(); }, 0); });
   chartPlace();
+  /* ---------- screen layouts: Auto / Side by side / Fit screen / Chart focus / Phone ---------- */
+  var LAYS = ["auto", "wide", "fit", "focus", "phone"], LAYN = { auto: "Auto", wide: "Side by side", fit: "Fit screen", focus: "Chart focus", phone: "Phone" }, LAY = { cur: null };
+  function layPick() {
+    var L = prefs.lay || "auto"; if (L !== "auto") return L;
+    var W = window.innerWidth, H = window.innerHeight;
+    if (W >= 760 && W > H * 0.85) return "wide";
+    if (W >= 560) return "fit";
+    return "phone";
+  }
+  function layApply() {
+    var L = layPick(), b = document.body, card = $("card"), tc = $("trace-card"), tg = $("toggle"), kb = $("kb-card"), duo = $("duo");
+    ["wide", "fit", "focus", "phone"].forEach(function (k) { b.classList.toggle("lay-" + k, L === k); });
+    b.classList.toggle("lay-big", window.innerWidth >= 760);
+    if (L === "wide") {
+      if (!duo) { duo = document.createElement("div"); duo.id = "duo"; }
+      if (card.parentNode !== duo || tc.parentNode !== duo) { card.parentNode.insertBefore(duo, card); duo.appendChild(card); duo.appendChild(tc); }
+      if (duo.nextElementSibling !== tg) duo.parentNode.insertBefore(tg, duo.nextSibling);
+      if (sw("charttop") && kb.previousElementSibling !== tg) tg.parentNode.insertBefore(kb, tg.nextSibling);
+    } else if (duo && duo.parentNode) {
+      duo.parentNode.insertBefore(card, duo); duo.parentNode.insertBefore(tc, duo); duo.parentNode.removeChild(duo);
+      if (card.nextElementSibling !== kb && sw("charttop")) card.parentNode.insertBefore(kb, card.nextSibling);
+      chartPlace();
+    } else chartPlace();
+    /* Fit screen and Chart focus: note card and chart together, keyboard below them */
+    if ((L === "fit" || L === "focus") && sw("charttop")) { card.parentNode.insertBefore(tc, card.nextSibling); tc.parentNode.insertBefore(tg, tc.nextSibling); tg.parentNode.insertBefore(kb, tg.nextSibling); }
+    $("mini-read").hidden = L !== "focus";
+    $("lay-btn").textContent = "⊞ " + (prefs.lay && prefs.lay !== "auto" ? LAYN[L] : "Auto");
+    LAY.cur = L; layHeight();
+  }
+  /* in the bigger layouts the chart grows or shrinks to fill the screen under it */
+  function layHeight() {
+    var L = LAY.cur; if (!L || L === "phone" || !fullMode(mode)) return;
+    var cv = canvas, r = cv.getBoundingClientRect(), top = r.top + window.scrollY, H = window.innerHeight;
+    var want = L === "wide" ? H - 150 : L === "focus" ? H - 170 : H - (top > H * 0.7 ? 280 : top - window.scrollY) - 90;
+    if (L === "fit") { var cardH = $("card").offsetHeight || 200; want = H - cardH - 230; }
+    cv.style.height = Math.round(clamp(want, 240, 900)) + "px";
+  }
+  $("lay-btn").addEventListener("click", function () {
+    var cur = prefs.lay || "auto", i = LAYS.indexOf(cur); prefs.lay = LAYS[(i + 1) % LAYS.length]; savePrefs(); layApply(); if (typeof sizeChartHook === "function") sizeChartHook();
+    $("trace-note").textContent = "Layout: " + LAYN[prefs.lay] + (prefs.lay === "auto" ? " (now " + LAYN[layPick()] + ")" : "");
+  });
+  window.addEventListener("resize", function () { clearTimeout(LAY.rt); LAY.rt = setTimeout(layApply, 150); });
+  setInterval(function () { if (LAY.cur !== "focus") return; var n = $("note-name").textContent, r2 = $("readout").textContent.trim(); var el = $("mini-read"); el.innerHTML = ""; el.appendChild(document.createTextNode(n && n !== "--" ? n : "—")); if (r2) { var sm = document.createElement("small"); sm.textContent = r2; el.appendChild(sm); } }, 120);
+  layApply();
   /* folding boxes (Song and Compare): closed until you open them; each remembers open/closed */
   Array.prototype.forEach.call(document.querySelectorAll("details.fold"), function (d) {
     prefs.fold = prefs.fold || {};
