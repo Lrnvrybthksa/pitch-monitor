@@ -1415,6 +1415,13 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
         <label class="check"><input type="checkbox" id="vis-spec"> Spectrogram (every frequency, scrolling)</label>
         <p class="small" style="margin:6px 0 0"><b>Live visuals</b> · just you and the music, no scores. They show on the chart and in VR.</p>
         <div id="lv-box" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 8px"></div>
+        <p class="small" style="margin:6px 0 0"><b>Band on stage</b> · the app hears your voice and your guitar (chords and strums). Bandmates move with you in VR; the chart shows your chord.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-items:end">
+          <label class="fld">Band<select id="band-kind"><option value="">Off</option><option value="band">Band (drums, bass, keys)</option><option value="orch">Orchestra (strings + conductor)</option></select></label>
+          <label class="fld">I'm playing<select id="band-in"><option value="both">Voice + guitar</option><option value="guitar">Guitar (chords)</option><option value="voice">Voice only</option></select></label>
+          <label class="check" style="margin:0;align-self:end"><input type="checkbox" id="band-snd" checked> Bandmates play along (headphones)</label>
+        </div>
+        <p class="small" id="band-msg" style="margin:0"></p>
         <button type="button" class="ghost" id="vis-try">Try note colors + sparkles + clock</button>
         <p class="small" id="vis-msg" style="margin:0"></p>
       </div></details>
@@ -11516,6 +11523,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     ctx2d.lineWidth = 4;
     ncDraw(ctx2d, xOf, yOf, w, h / (hi2 - lo2), now);
     vibDraw(ctx2d, xOf, yOf, w, now);
+    if (bandKind()) band2Draw(ctx2d, w, h, now);
     if (lvAny()) lv2Draw(ctx2d, w, h, now, xOf, yOf, nowFrac < 1 ? xOf(now) : w - 4, hasPitch && now - lastVoice < 120);
     if (hasPitch || FX2.p.length) fx2Draw(ctx2d, nowFrac < 1 ? xOf(now) : w - 4, yOf(curSm), w, h, now, prefs.lcm && prefs.lcm !== "pitch" ? noteCol(curSm) : lineCol(curSm, curGood), hasPitch && now - lastVoice < 120);
     clockDraw(ref); specDraw();
@@ -11861,6 +11869,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
         if (GATE.cal) gateSample(lvl, now);
         if (LAG.on) lagSample(now, lvl);
         var blv = bleedLvl(now, lvl), f = lvl > Math.max(gateLvl(), blv) ? listen(buf, ac.sampleRate, lvl) : 0;
+        if (prefs.band) bandTick(now, lvl, blv);
         if (f > 0) f = glitchGuard(now, f);
         if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
         ghostTick(now); duckTick(now); leakShow(now); lvTick(now, dt, f > 0);
@@ -12224,6 +12233,95 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     c.restore();
   }
   lvUI();
+
+  /* ---------- Band on stage: hears your guitar chords and strums (and voice), drives bandmates and a play-along groove ---------- */
+  var BAND = { chord: null, cand: null, cn: 0, chordSeen: 0, strums: [], lastStrum: 0, hit: 0, prevL: 0, fbuf: null, bpm: 0, nextBeat: 0, beatN: 0, beatPerf: 0, bus: null };
+  var CHN = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+  function bandKind() { return prefs.band || ""; }
+  function bandBus() { if (!BAND.bus || BAND.bus.context !== ac) { BAND.bus = ac.createGain(); BAND.bus.gain.value = 0.55; BAND.bus.connect(master()); } return BAND.bus; }
+  function bandTick(now, lvl, blv) {
+    var inp = prefs.bandIn || "both", i;
+    /* strums and attacks: a sudden jump in loudness (and louder than any speaker leak) */
+    if (inp !== "voice" && lvl > Math.max(gateLvl() * 2.5, BAND.prevL * 1.6, blv * 1.5) && now - BAND.lastStrum > 150) {
+      BAND.lastStrum = now; BAND.hit = now; BAND.strums.push(now); if (BAND.strums.length > 12) BAND.strums.shift();
+      var iv = []; for (i = 1; i < BAND.strums.length; i++) { var d = BAND.strums[i] - BAND.strums[i - 1]; if (d >= 250 && d <= 1300) iv.push(d); }
+      if (iv.length >= 3) { var md = median(iv); BAND.bpm = Math.round(60000 / md); if (BAND.bpm < 70) BAND.bpm *= 2; if (BAND.bpm > 180) BAND.bpm = Math.round(BAND.bpm / 2); }
+    }
+    BAND.prevL = BAND.prevL * 0.7 + lvl * 0.3;
+    /* chords: fold the spectrum into 12 note classes, match major/minor triads, hold for ~100 ms before switching */
+    if (inp !== "voice" && lvl > Math.max(gateLvl() * 1.5, blv)) {
+      if (!BAND.fbuf || BAND.fbuf.length !== analyser.frequencyBinCount) BAND.fbuf = new Float32Array(analyser.frequencyBinCount);
+      analyser.getFloatFrequencyData(BAND.fbuf);
+      var bw = ac.sampleRate / analyser.fftSize, chm = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tot = 0, k;
+      for (k = Math.ceil(75 / bw); k < Math.min(BAND.fbuf.length, 1000 / bw); k++) {
+        var pw = Math.pow(10, BAND.fbuf[k] / 20); if (!(pw > 0)) continue;
+        var mm = 69 + 12 * Math.log2(k * bw / 440), rr = Math.round(mm), wt = 1 - Math.abs(mm - rr) * 1.6; if (wt <= 0) continue;
+        chm[((rr % 12) + 12) % 12] += pw * wt; tot += pw * wt;
+      }
+      if (tot > 0) {
+        /* take out each note's own overtones (3rd harmonic lands on its fifth, 5th on its major third) */
+        var c2 = chm.slice(); for (k = 0; k < 12; k++) { c2[(k + 7) % 12] -= 0.3 * chm[k]; c2[(k + 4) % 12] -= 0.2 * chm[k]; } tot = 0; for (k = 0; k < 12; k++) { chm[k] = Math.max(0, c2[k]); tot += chm[k]; } if (!(tot > 0)) tot = 1;
+        for (k = 0; k < 12; k++) chm[k] /= tot;
+        var best = null, bs = -1;
+        for (var r0 = 0; r0 < 12; r0++) for (var q = 0; q < 2; q++) { var th = q ? 3 : 4, sc = chm[r0] + chm[(r0 + th) % 12] + chm[(r0 + 7) % 12] - 1.0 * chm[(r0 + (q ? 4 : 3)) % 12]; if (sc > bs) { bs = sc; best = { r: r0, m: q }; } }
+        var third = chm[(best.r + (best.m ? 3 : 4)) % 12], tri = Math.min(chm[best.r], third, chm[(best.r + 7) % 12]);
+        /* a sung note's own overtones look like a thin major chord: when voice + guitar, ask for a clearer third */
+        var needT = inp === "both" && now - lastVoice < 100 && ((Math.round(curSm) % 12) + 12) % 12 === best.r ? 0.12 : 0.06;
+        if (bs > 0.45 && tri > 0.05 && third > needT) {
+          var key = best.r + (best.m ? "m" : "");
+          if (BAND.cand === key) BAND.cn++; else { BAND.cand = key; BAND.cn = 1; }
+          if (BAND.cn >= 3 && (!BAND.chord || BAND.chord.key !== key)) { BAND.chord = { key: key, r: best.r, m: best.m, name: CHN[best.r] + (best.m ? "m" : "") }; bandOnChord(); }
+          if (BAND.chord && BAND.chord.key === key) BAND.chordSeen = now;
+        }
+      }
+    }
+    if (BAND.chord && now - BAND.chordSeen > 4000) BAND.chord = null;
+    bandGroove(now);
+  }
+  function bandOnChord() {
+    if (prefs.bandSnd === false || !ac) return;
+    var c = BAND.chord, t0 = ac.currentTime + 0.02, bus = bandBus(), th = c.m ? 3 : 4;
+    try {
+      if (bandKind() === "band") {
+        loadSamples("bass").then(null, function () {}); loadSamples("rhodes").then(null, function () {});
+        synth(ac, bus, "bass", 28 + ((c.r - 4 + 12) % 12), t0, 0.9);
+        [0, th, 7].forEach(function (iv) { var m = 55 + ((c.r + iv - 7 + 24) % 12); synth(ac, bus, "rhodes", m, t0, 1.3); });
+      } else {
+        loadSamples("cello").then(null, function () {}); loadSamples("violin").then(null, function () {});
+        synth(ac, bus, "cello", 36 + ((c.r + 12) % 12), t0, 2.6);
+        [0, th, 7].forEach(function (iv) { synth(ac, bus, "violin", 67 + ((c.r + iv - 7 + 24) % 12), t0 + 0.05, 2.4); });
+      }
+    } catch (e) {}
+  }
+  function bandGroove(now) {
+    if (prefs.bandSnd === false || !BAND.bpm || now - BAND.lastStrum > 3500) { BAND.nextBeat = 0; return; }
+    var P = 60 / BAND.bpm, ct = ac.currentTime;
+    if (!BAND.nextBeat || BAND.nextBeat < ct) BAND.nextBeat = ct + 0.05;
+    while (BAND.nextBeat < ct + 0.15) {
+      var t = BAND.nextBeat, n = BAND.beatN++;
+      try {
+        if (bandKind() === "band") { if (n % 2 === 0) dKick(t, 0.8); else dSnare(t, 0.6); dHat(t, 0.5); dHat(t + P / 2, 0.35); }
+        else if (n % 4 === 0) dTone(t, 0.35, 90, 70, 0.5, "sine", bandBus());
+      } catch (e) {}
+      BAND.beatPerf = now + (t - ct) * 1000; BAND.nextBeat += P;
+    }
+  }
+  function band2Draw(c, w, h, now) {
+    var hitA = Math.max(0, 1 - (now - BAND.hit) / 220), lbl = BAND.chord ? "🎸 " + BAND.chord.name + (BAND.bpm && now - BAND.lastStrum < 3500 ? " · " + BAND.bpm + " BPM" : "") : "🎸 Band listening…";
+    c.save();
+    if (hitA > 0) { c.strokeStyle = rgba(BAND.chord ? noteCol(BAND.chord.r + 60) : GOOD, 0.7 * hitA); c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); }
+    c.font = "700 15px system-ui, sans-serif"; c.textAlign = "left"; c.textBaseline = "top"; var tw = c.measureText(lbl).width;
+    c.fillStyle = rgba(TH.chart, 0.82); c.fillRect(40, h - 34, tw + 16, 24); c.fillStyle = BAND.chord ? noteCol(BAND.chord.r + 60) : TH.muted; c.fillText(lbl, 48, h - 30);
+    c.restore();
+  }
+  (function () {
+    $("band-kind").value = prefs.band || ""; $("band-in").value = prefs.bandIn || "both"; $("band-snd").checked = prefs.bandSnd !== false;
+    function msg() { $("band-msg").textContent = !prefs.band ? "" : "Tap Start listening and play. " + (prefs.bandSnd === false ? "Bandmates move with you (sound off)." : "After a few strums the band finds your tempo and plays along; wear headphones so the mic only hears you.") + " In VR the pitch wall moves down like a teleprompter so you can see the band."; }
+    $("band-kind").addEventListener("change", function () { prefs.band = this.value; savePrefs(); BAND.chord = null; BAND.bpm = 0; msg(); if (VR && VR.wall) try { vrPlaceWall(); } catch (e) {} });
+    $("band-in").addEventListener("change", function () { prefs.bandIn = this.value; savePrefs(); });
+    $("band-snd").addEventListener("change", function () { prefs.bandSnd = this.checked; savePrefs(); msg(); });
+    msg();
+  })();
 
   /* ---------- 2D note effects at the arrow tip: sparkles, lasers, fire ---------- */
   var FX2 = { p: [], last: 0 };
@@ -12883,7 +12981,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
 
   /* where the wall/highway/compare wall go (relative to the rig, so they move with you) */
   function vrPlaceWall() {
-    var W = VR.wall, tele = VR.wallSize === "tele" || (VR.wallSize === "auto" && VR.stage);
+    var W = VR.wall, tele = VR.wallSize === "tele" || (VR.wallSize === "auto" && (VR.stage || !!bandKind()));
     if (tele) { W.position.set(0, 0.85, -1.25); W.scale.setScalar(0.42); W.rotation.set(-0.45, 0, 0); }
     else { W.position.set(0, 1.55, -2.7); W.scale.setScalar(1); W.rotation.set(0, 0, 0); }
     VR.tuner.position.set(0, 1.6, -1.9);
@@ -13182,6 +13280,83 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     if (echoing) { var ep = LV.echo.pts, cur = null; for (i = 0; i < ep.length && ep[i].t <= now; i++) cur = ep[i]; if (cur) { VR.lvOrb.material.color.set(noteCol(cur.m)); if (Math.random() < 0.5) vrLvEmit(VR.lvOrb.position, new T.Vector3((Math.random() - 0.5) * 0.3, 0.2, (Math.random() - 0.5) * 0.3), "#ffd54f", 1, 0); } }
   }
 
+  /* ---------- band on stage in VR ---------- */
+  function vrFig(T, col, inst, seated) {
+    var g = new T.Group(), mb = function (c) { return new T.MeshLambertMaterial({ color: c }); }, by = seated ? -0.3 : 0;
+    var body = new T.Mesh(new T.CapsuleGeometry(0.17, 0.5, 4, 10), mb(col)); body.position.y = 0.98 + by; g.add(body);
+    var head = new T.Mesh(new T.SphereGeometry(0.13, 14, 10), mb(0xc98f6b)); head.position.y = 1.52 + by; g.add(head);
+    var hair = new T.Mesh(new T.SphereGeometry(0.135, 12, 8, 0, 6.283, 0, 1.3), mb(0x2b1d14)); hair.position.y = 1.54 + by; g.add(hair);
+    var ag = new T.BoxGeometry(0.07, 0.46, 0.07); ag.translate(0, -0.22, 0);
+    var aL = new T.Mesh(ag, mb(col)), aR = new T.Mesh(ag, mb(col)); aL.position.set(-0.23, 1.3 + by, 0); aR.position.set(0.23, 1.3 + by, 0); aL.rotation.x = aR.rotation.x = -0.6; g.add(aL); g.add(aR);
+    if (!seated) { var lg = new T.BoxGeometry(0.1, 0.62, 0.1); [-0.09, 0.09].forEach(function (x) { var l = new T.Mesh(lg, mb(0x1d2233)); l.position.set(x, 0.31, 0); g.add(l); }); }
+    var gold = mb(0xd4af37), dark = mb(0x222222), wood = mb(0x8b4a2b), I = new T.Group(); g.add(I);
+    if (inst === "drums") {
+      var kick = new T.Mesh(new T.CylinderGeometry(0.28, 0.28, 0.3, 20), mb(0xb71c1c)); kick.rotation.x = Math.PI / 2; kick.position.set(0, 0.3, 0.5); I.add(kick);
+      [[-0.28, 0.62, 0.38, 0.17], [0.05, 0.78, 0.48, 0.13], [0.3, 0.55, 0.4, 0.2]].forEach(function (d) { var dm = new T.Mesh(new T.CylinderGeometry(d[3], d[3], 0.14, 18), mb(0xeeeeee)); dm.position.set(d[0], d[1], d[2]); I.add(dm); });
+      [[-0.45, 1.0, 0.45], [0.5, 1.05, 0.35]].forEach(function (d) { var cy = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.01, 20), gold); cy.position.set(d[0], d[1], d[2]); cy.rotation.x = 0.2; I.add(cy); });
+      var st1 = new T.Mesh(new T.BoxGeometry(0.4, 0.45, 0.4), dark); st1.position.set(0, 0.22, -0.05); I.add(st1);
+      [aL, aR].forEach(function (a) { var stk = new T.Mesh(new T.BoxGeometry(0.02, 0.02, 0.38), mb(0xf5deb3)); stk.position.set(0, -0.44, 0.17); a.add(stk); });
+    } else if (inst === "bass" || inst === "guitar") {
+      var bb = new T.Mesh(new T.BoxGeometry(0.32, 0.42, 0.06), mb(inst === "bass" ? 0x1565c0 : 0xe65100)); bb.position.set(0.04, 0.92, 0.2); bb.rotation.z = 0.35; I.add(bb);
+      var nk = new T.Mesh(new T.BoxGeometry(0.05, 0.75, 0.03), wood); nk.position.set(-0.28, 1.18, 0.22); nk.rotation.z = 1.15; I.add(nk);
+    } else if (inst === "keys") {
+      var kb = new T.Mesh(new T.BoxGeometry(0.95, 0.07, 0.32), dark); kb.position.set(0, 0.9, 0.42); I.add(kb);
+      var wk = new T.Mesh(new T.BoxGeometry(0.88, 0.02, 0.12), mb(0xffffff)); wk.position.set(0, 0.945, 0.52); I.add(wk);
+      var leg = new T.Mesh(new T.BoxGeometry(0.06, 0.86, 0.06), dark); leg.position.set(0, 0.43, 0.42); I.add(leg);
+    } else if (inst === "violin") {
+      var vn = new T.Mesh(new T.BoxGeometry(0.11, 0.06, 0.34), wood); vn.position.set(-0.14, 1.32 + by, 0.2); vn.rotation.y = 0.5; I.add(vn);
+      var bow = new T.Mesh(new T.BoxGeometry(0.012, 0.012, 0.6), mb(0xf5deb3)); bow.position.set(0, -0.44, 0.2); aR.add(bow);
+    } else if (inst === "cello") {
+      var ce = new T.Mesh(new T.BoxGeometry(0.36, 0.62, 0.16), wood); ce.position.set(0, 0.55, 0.32); I.add(ce);
+      var bow2 = new T.Mesh(new T.BoxGeometry(0.6, 0.012, 0.012), mb(0xf5deb3)); bow2.position.set(-0.1, -0.44, 0.1); aR.add(bow2);
+      var ch = new T.Mesh(new T.BoxGeometry(0.4, 0.45, 0.4), dark); ch.position.set(0, 0.22, -0.1); I.add(ch);
+    } else if (inst === "conductor") {
+      var bat = new T.Mesh(new T.BoxGeometry(0.01, 0.01, 0.35), mb(0xffffff)); bat.position.set(0, -0.44, 0.17); aR.add(bat);
+      var pod = new T.Mesh(new T.BoxGeometry(0.7, 0.18, 0.7), dark); pod.position.y = -0.09; g.add(pod); g.position.y = 0.18;
+    }
+    g.userData = { head: head, hair: hair, body: body, aL: aL, aR: aR, inst: inst, by: by, ph: Math.random() * 6 };
+    return g;
+  }
+  function vrBandBuild(kind) {
+    var T = VR.T; if (VR.band) { VR.rig.remove(VR.band); VR.band = null; }
+    var G = new T.Group(); VR.band = G; VR.bandKind = kind; VR.rig.add(G); VR.bandFigs = [];
+    var add = function (f, x, y, z, ry) { f.position.set(x, y + f.position.y, z); f.rotation.y = ry; G.add(f); VR.bandFigs.push(f); };
+    if (kind === "band") {
+      var riser = new T.Mesh(new T.BoxGeometry(1.6, 0.25, 1.4), new T.MeshLambertMaterial({ color: 0x1b1b24 })); riser.position.set(0.9, 0.125, -2.7); G.add(riser);
+      add(vrFig(T, 0x6a1b9a, "drums", true), 0.9, 0.25, -2.75, -0.25);
+      add(vrFig(T, 0x00838f, "bass"), 2.0, 0, -1.2, -0.85);
+      add(vrFig(T, 0xad1457, "keys"), -1.9, 0, -1.4, 0.75);
+    } else {
+      var n = 10; for (var i = 0; i < n; i++) { var a = -1.15 + i / (n - 1) * 2.3, cel = i >= 3 && i <= 6, f = vrFig(T, cel ? 0x263238 : 0x37474f, cel ? "cello" : "violin", cel); add(f, Math.sin(a) * 3.0, 0, -Math.cos(a) * 3.0 - 0.3, -a); }
+      add(vrFig(T, 0x111111, "conductor"), -1.5, 0, -2.3, 0.6);
+    }
+    VR.bandLight = new T.PointLight(0xffffff, 0, 8); VR.bandLight.position.set(0, 3, -2.2); G.add(VR.bandLight);
+    var cv = document.createElement("canvas"); cv.width = 256; cv.height = 96; VR.bandCv = cv; VR.bandTex = new T.CanvasTexture(cv); VR.bandLbl = "";
+    var sp = new T.Sprite(new T.SpriteMaterial({ map: VR.bandTex, transparent: true, depthWrite: false })); sp.scale.set(0.9, 0.34, 1); sp.position.set(0, 2.55, -2.4); G.add(sp);
+  }
+  function vrBand(dt) {
+    var kind = bandKind(); if (!kind) { if (VR.band) VR.band.visible = false; return; }
+    if (!VR.band || VR.bandKind !== kind) vrBandBuild(kind);
+    VR.band.visible = true;
+    var now = performance.now(), t = now / 1000, P = BAND.bpm ? 60 / BAND.bpm : (song.playing && song.beat ? 60 / song.beat.bpm : 0.65), bp = ((now - (BAND.beatPerf || 0)) / 1000 / P) % 1, v = vrVoiced();
+    var E = clamp(0.25 + (v ? 0.5 : 0) + (now - BAND.hit < 600 ? 0.4 : 0) + (BAND.bpm && now - BAND.lastStrum < 3500 ? 0.3 : 0), 0, 1), hitP = Math.max(0, 1 - (now - Math.max(BAND.hit, BAND.beatPerf || 0)) / 180);
+    VR.bandFigs.forEach(function (f, ix) {
+      var u = f.userData, sw = Math.sin(t * 6.283 / P / 2 + u.ph);
+      u.head.position.y = 1.52 + u.by + Math.abs(Math.sin(bp * Math.PI)) * 0.03 * E; u.hair.position.y = u.head.position.y + 0.02;
+      u.body.rotation.z = sw * 0.04 * E;
+      if (u.inst === "drums") { u.aR.rotation.x = -0.7 - (ix % 2 ? 0 : hitP * 0.9); u.aL.rotation.x = -0.7 - Math.max(0, Math.sin(bp * 6.283)) * 0.5 * E; }
+      else if (u.inst === "bass") { u.aR.rotation.x = -0.9 + hitP * 0.35; u.aL.rotation.x = -1.2; u.aL.rotation.z = 0.6; }
+      else if (u.inst === "keys") { u.aL.rotation.x = u.aR.rotation.x = -0.95 + hitP * 0.2 + Math.sin(t * 5 + ix) * 0.05 * E; }
+      else if (u.inst === "violin") { u.aL.rotation.x = -1.6; u.aL.rotation.z = 0.5; u.aR.rotation.x = -1.2; u.aR.rotation.z = -0.3 + Math.sin(t * 2.6 + u.ph) * 0.45 * E; }
+      else if (u.inst === "cello") { u.aL.rotation.x = -0.9; u.aR.rotation.x = -0.7; u.aR.rotation.z = Math.sin(t * 2 + u.ph) * 0.5 * E; }
+      else if (u.inst === "conductor") { u.aR.rotation.x = -1.3 + Math.sin(bp * 6.283) * 0.45 * (0.5 + E); u.aR.rotation.z = Math.cos(bp * 6.283) * 0.3; u.aL.rotation.x = -0.9 - E * 0.4; }
+    });
+    var cc = BAND.chord ? noteCol(BAND.chord.r + 60) : noteCol(curSm);
+    VR.bandLight.color.set(cc); VR.bandLight.intensity += ((0.4 + hitP * 2.5 + (v ? 0.6 : 0)) - VR.bandLight.intensity) * Math.min(1, dt * 10);
+    var lbl = BAND.chord ? BAND.chord.name + (BAND.bpm ? "  ·  " + BAND.bpm + " BPM" : "") : (v ? noteLabel(curSm) : "🎸 play a chord");
+    if (lbl !== VR.bandLbl) { VR.bandLbl = lbl; var g = VR.bandCv.getContext("2d"); g.clearRect(0, 0, 256, 96); g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(0, 0, 256, 96); g.fillStyle = BAND.chord ? cc : "#ffffff"; g.font = "700 40px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(lbl, 128, 50); VR.bandTex.needsUpdate = true; }
+  }
+
   /* ---------- crowd energy + applause ---------- */
   function vrApplause(strength) {
     if (!ac) return; VR.claps = 2.5;
@@ -13346,7 +13521,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
       if (VR.mouse) { VR.ray.setFromCamera(VR.mouse, VR.cam); var h = VR.ray.intersectObject(VR.menu, false); if (h.length) vrMenuHit(h[0].uv, VR.mouseClick); else { if (VR.hover) { VR.hover = null; VR.menuDirty = true; } if (VR.mouseClick && VR.view === "keys" && VR.kbKeys) { var kh2 = VR.ray.intersectObjects(VR.kbKeys, false); if (kh2.length) vrKeyHit(kh2[0].object.userData.m); } } }
       VR.mouseClick = false;
     } else { vrPads(dt); VR.ctrls.forEach(function (c) { vrPoint(c, false); }); vrGrab(); }
-    vrEnergy(dt); vrCrowdPose(now / 1000); vrStepParticles(dt); vrFx(dt); try { vrLv(dt); } catch (e) {}
+    vrEnergy(dt); vrCrowdPose(now / 1000); vrStepParticles(dt); vrFx(dt); try { vrLv(dt); } catch (e) {} try { vrBand(dt); } catch (e) {}
     (VR.beams || []).forEach(function (b, i) { var a = now / 1000 * 0.6 + b.ph; b.m.rotation.z = Math.sin(a) * 0.35; b.m.rotation.x = Math.cos(a * 0.8) * 0.25; b.m.material.opacity = 0.06 + VR.energy * 0.14; });
     if (VR.view === "wall" && VR.frameN % (VR.xr ? 2 : 1) === 0) { vrDrawWall(VR.wallC, now); VR.wallT.needsUpdate = true; }
     if (VR.view === "tuner" && VR.frameN % 2 === 0) { vrDrawTuner(VR.tunC); VR.tunT.needsUpdate = true; }
