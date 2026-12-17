@@ -484,6 +484,13 @@ body.lay-focus #trace-card { position: relative; }
         <button type="button" class="ghost" id="cp-loopoff" style="align-self:end">Stop looping</button>
       </div>
       <div id="cp-bad" style="display:flex;flex-direction:column;gap:6px"></div>
+      <details class="builder" id="cp-f-marks" style="margin:4px 0 0"><summary><b>My timestamps</b> · paste from another AI or mark your own</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+        <textarea id="cpm-text" rows="3" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)" placeholder="Paste timestamps, one per line, e.g.  0:42 pitchy on the high note  ·  1:05–1:12 rushed the rhythm  ·  at 95s breath too early"></textarea>
+        <div class="row"><button type="button" class="ghost" id="cpm-add">Add these timestamps</button><button type="button" class="ghost" id="cpm-now">📌 Mark this moment</button><button type="button" class="ghost" id="cpm-copy">Copy all spots as text</button><button type="button" class="ghost" id="cpm-clear">Clear mine</button></div>
+        <div id="cpm-list" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+        <p class="small" id="cpm-msg" style="margin:0">Tap one to hear it (loops if “Loop the spot I tap” is on). They're kept with saved comparisons and inside the comparison picture.</p>
+      </div></details>
+      <label class="ghost" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:4px">📷 Open a saved comparison picture<input type="file" id="cpm-pic" accept="image/png,image/*" hidden></label>
 <details class="builder fold" id="cp-f-vol" style="margin:0"><summary><b>Volumes</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <div class="tol-row"><span>Original volume</span><b id="cp-v1v">100%</b></div>
       <input type="range" id="cp-v1" min="0" max="150" step="5" value="100" aria-label="Original volume">
@@ -3823,7 +3830,7 @@ body.lay-focus #trace-card { position: relative; }
     cpStop(); CP.pos = clamp(sp.t - Math.max(0, z - sp.len) / 2, 0, Math.max(0, cpDur() - z));
     CP.activeSpot = sp; cpBadList();
     if ($("cp-loopon").checked) { CP.loop = { a: sp.t, b: Math.min(cpDur(), sp.t + sp.len) }; cpPlay(); }
-    else { CP.loop = null; cpDraw(); $("cp-msg").textContent = fmt(sp.t) + "–" + fmt(sp.t + sp.len) + ", " + Math.round(sp.r * 100) + "% matched. Tap Play both to hear it."; }
+    else { CP.loop = null; cpDraw(); $("cp-msg").textContent = fmt(sp.t) + "–" + fmt(sp.t + sp.len) + ", " + (sp.r != null ? Math.round(sp.r * 100) + "% matched" : (sp.note || "your timestamp")) + ". Tap Play both to hear it."; }
   }
   $("cp-speed").addEventListener("change", function () { prefs.cpSpeed = +this.value; savePrefs(); if (CP.playing) cpPlay(); });
   $("cp-spotlen").addEventListener("change", function () { prefs.cpSpot = +this.value; savePrefs(); CP.loop = null; cpRefresh(); });
@@ -3881,7 +3888,7 @@ body.lay-focus #trace-card { position: relative; }
   $("cp-shot").addEventListener("click", function () {
     if (!CP.ta) return;
     var D = cpDur(), per = 20, rows = Math.max(1, Math.ceil(D / per)), W = 1600, rowH = 300, gap = 50, F = "system-ui, -apple-system, 'Segoe UI', sans-serif";
-    var stH = Math.ceil(CP.pairs.length / 5) * 74 + 10, top = 176 + stH, H = Math.min(9500, top + rows * (rowH + gap) + 30);
+    var lines0 = cpSpotLines(W - 80, F), stH = Math.ceil(CP.pairs.length / 5) * 74 + 10 + (lines0.length ? lines0.length * 26 + 18 : 0), top = 176 + stH, H = Math.min(9500, top + rows * (rowH + gap) + 30);
     rows = Math.floor((H - top - 30) / (rowH + gap)); per = Math.max(per, Math.ceil(D / rows));
     /* one note range for every row (1st–99th percentile of the whole song), so rows line up and rare blips don't squash them */
     var all = [], A2 = CP.ta; for (var q = 0; q < A2.length; q += 2) { if (A2[q] != null) all.push(A2[q]); var bq2 = cpB(q); if (bq2 != null) all.push($("cp-oct").checked && A2[q] != null ? A2[q] + cpDiff(A2[q], bq2) / 100 : bq2); }
@@ -3897,15 +3904,21 @@ body.lay-focus #trace-card { position: relative; }
       c.fillStyle = lg[0]; c.globalAlpha = lg[1]; c.fillRect(lx, 112, 26, 8); c.globalAlpha = 1; c.fillStyle = TH.muted; c.fillText(lg[2], lx + 34, 122); lx += 34 + c.measureText(lg[2]).width + 28;
     });
     drawStatTiles(c, 40, 142, W - 80, CP.pairs, 5, F);
+    if (lines0.length) { var ly = 142 + Math.ceil(CP.pairs.length / 5) * 74 + 22; c.font = "18px " + F; c.textAlign = "left"; lines0.forEach(function (ln) { var lx2 = 40; ln.forEach(function (it) { c.fillStyle = it.col; c.fillText(it.txt, lx2, ly); lx2 += it.w + 16; }); ly += 26; }); }
+    var spotsAll = cpAllSpots();
     for (var r = 0; r < rows; r++) {
-      var a = r * per, b = Math.min(D, a + per), y0 = top + r * (rowH + gap);
+      var a = r * per, b = Math.min(D, a + per), y0 = top + r * (rowH + gap), rw = (W - 80) * (b - a) / per;
       c.fillStyle = TH.text; c.font = "600 20px " + F; c.textAlign = "left"; c.fillText(fmt(a) + " – " + fmt(b), 40, y0 - 12);
-      c.save(); c.translate(40, y0); cpRender(c, (W - 80) * (b - a) / per, rowH, a, b, 1.6, F, { lo: fx[0] - 1.5, hi: fx[1] + 1.5, thin: 0.75 }); c.restore();
+      c.save(); c.translate(40, y0); cpRender(c, rw, rowH, a, b, 1.6, F, { lo: fx[0] - 1.5, hi: fx[1] + 1.5, thin: 0.75 });
+      spotsAll.forEach(function (sp) { var s0 = Math.max(a, sp.t), s1 = Math.min(b, sp.t + sp.len); if (s1 <= s0) return; var x0 = (s0 - a) / (b - a) * rw, x1 = (s1 - a) / (b - a) * rw; c.fillStyle = rgba(sp.col, 0.16); c.fillRect(x0, 0, x1 - x0, rowH); c.fillStyle = sp.col; c.fillRect(x0, 0, x1 - x0, 6); if (sp.t >= a) { c.font = "700 16px " + F; c.textAlign = "left"; c.fillText(sp.tag, x0 + 4, 24); } });
+      c.restore();
     }
     safeBlob(cv, function (blob) {
-      if (!blob) return; var url = URL.createObjectURL(blob);
-      $("cp-img").src = url; $("cp-out").hidden = false;
-      fileOut(blob, stampName("cover-vs-original") + ".png", "cp-omsg", "");
+      if (!blob) return;
+      pngAddText(blob, "PitchyCompare", JSON.stringify(cpPicData())).then(function (b2) {
+        var url = URL.createObjectURL(b2); $("cp-img").src = url; $("cp-out").hidden = false;
+        fileOut(b2, stampName("cover-vs-original") + ".png", "cp-omsg", "");
+      });
     }, "image/png");
   });
 
@@ -13964,7 +13977,7 @@ body.lay-focus #trace-card { position: relative; }
   function cpSaveNow() {
     if (!(CP.a && CP.b && CP.a.file && CP.b.file)) { $("cps-msg").textContent = "Load both files first."; return; }
     var name = ($("cps-name").value || "").trim() || (CP.b.name + " vs " + CP.a.name), mt = CP.pairs && CP.pairs[0] ? CP.pairs[0][1] : "";
-    var rec = { id: "c" + Date.now(), name: name.slice(0, 80), at: Date.now(), match: mt, a: { name: CP.a.file.name, type: CP.a.file.type, blob: CP.a.file }, b: { name: CP.b.file.name, type: CP.b.file.type, blob: CP.b.file }, lag: CP.lag, key: CP.key, oct: $("cp-oct").checked, tol: $("cp-tol").value, tolc: $("cp-tolc").value, warp: $("cp-warp").checked };
+    var rec = { id: "c" + Date.now(), name: name.slice(0, 80), at: Date.now(), match: mt, a: { name: CP.a.file.name, type: CP.a.file.type, blob: CP.a.file }, b: { name: CP.b.file.name, type: CP.b.file.type, blob: CP.b.file }, lag: CP.lag, key: CP.key, oct: $("cp-oct").checked, tol: $("cp-tol").value, tolc: $("cp-tolc").value, warp: $("cp-warp").checked, marks: CP.marks || [] };
     $("cps-msg").textContent = "Saving…";
     fdbPut("cmp", rec).then(function () { $("cps-msg").textContent = "Saved “" + rec.name + "” on this device."; $("cps-name").value = ""; cpSavedRender(); }, function () { $("cps-msg").textContent = "Couldn't save (this browser may be out of storage)."; });
   }
@@ -13993,11 +14006,86 @@ body.lay-focus #trace-card { position: relative; }
     var r = CP.restore; CP.restore = null; if (!r) return false;
     $("cp-oct").checked = !!r.oct; CP.key = r.key || 0; if (r.tol) $("cp-tol").value = r.tol; if (r.tolc) $("cp-tolc").value = r.tolc; $("cp-warp").checked = !!r.warp;
     cpSetLag(+r.lag || 0);
-    $("cp-msg").textContent = "Saved comparison opened with its timing and settings.";
+    CP.marks = (r.marks || []).slice(); cpMarksUI();
+    $("cp-msg").textContent = r.fromPic ? "Picture loaded: timing, settings and " + CP.marks.length + " timestamp" + (CP.marks.length === 1 ? "" : "s") + " restored." : "Saved comparison opened with its timing and settings.";
     return true;
   }
   $("cps-save").addEventListener("click", cpSaveNow);
   cpSavedRender(); recentRender();
+
+  /* ---------- Compare: my timestamps (pasted or marked), all spots as text, data saved inside the picture ---------- */
+  CP.marks = CP.marks || [];
+  function cpParseStamps(txt) {
+    var out = [], tre = /(\d{1,2}):(\d{2})(?:[.,](\d+))?(?:\s*(?:-|–|—|to|a|hasta)\s*(\d{1,2}):(\d{2}))?/, sre = /\b(\d{1,4}(?:\.\d+)?)\s*(?:s|sec|secs|seconds|segundos)\b(?:\s*(?:-|–|to)\s*(\d{1,4}(?:\.\d+)?)\s*(?:s|sec|secs|seconds|segundos)?)?/i;
+    txt.split(/\r?\n|;|•/).forEach(function (ln) {
+      var m = tre.exec(ln), t, e = null, rest;
+      if (m) { t = +m[1] * 60 + +m[2] + (m[3] ? +("0." + m[3]) : 0); if (m[4] != null) e = +m[4] * 60 + +m[5]; rest = ln.replace(m[0], " "); }
+      else { m = sre.exec(ln); if (!m) return; t = +m[1]; if (m[2] != null) e = +m[2]; rest = ln.replace(m[0], " "); }
+      rest = rest.replace(/\b(?:at|around|en|a los|al)\s+(?=\s|$)/ig, " "); var note = rest.replace(/^[\s\-–—:*·•>#\d.)]+/, "").replace(/^(?:at|around|en|a los|al)\b\s*/i, "").replace(/^\s*(?:at|around|en)\s*$/i, "").replace(/\s+/g, " ").trim().slice(0, 120);
+      out.push({ t: t, len: e != null && e > t ? e - t : cpSpotLen(), note: note, src: "paste" });
+    });
+    return out;
+  }
+  function cpMarksUI() {
+    var box = $("cpm-list"); if (!box) return; box.innerHTML = "";
+    (CP.marks || []).slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (mk) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 8px;font-size:12px;border-left:4px solid #42a5f5;max-width:100%;text-align:left";
+      b.textContent = "📌 " + fmt(mk.t) + (mk.len ? "–" + fmt(mk.t + mk.len) : "") + (mk.note ? " · " + mk.note.slice(0, 40) : ""); b.title = mk.note || "";
+      b.addEventListener("click", function () { cpGoSpot({ t: mk.t, len: mk.len || cpSpotLen(), note: mk.note }); });
+      var x = document.createElement("span"); x.textContent = " ✕"; x.style.cssText = "opacity:.6;padding-left:4px"; x.addEventListener("click", function (e) { e.stopPropagation(); CP.marks.splice(CP.marks.indexOf(mk), 1); cpMarksUI(); try { cpDraw(); } catch (er) {} }); b.appendChild(x);
+      box.appendChild(b);
+    });
+  }
+  function cpAllSpots() {
+    var out = [], add = function (L, tag, col) { (L || []).forEach(function (sp, i) { out.push({ t: sp.t, len: sp.len, r: sp.r, tag: tag + (i + 1), col: col, note: sp.note }); }); };
+    add(CP.best, "★", GOOD); add(CP.good, "✓", mix(GOOD, WARN, 0.35)); add(CP.worst, "✗", WARN); add(CP.marks, "📌", "#42a5f5"); return out;
+  }
+  function cpSpotLines(maxW, F) {
+    var items = cpAllSpots().map(function (sp) { return { col: sp.col, txt: sp.tag + " " + fmt(sp.t) + "–" + fmt(sp.t + sp.len) + (sp.r != null ? " " + Math.round(sp.r * 100) + "%" : "") + (sp.note ? " " + sp.note.slice(0, 50) : "") }; });
+    if (!items.length) return [];
+    var cv = document.createElement("canvas").getContext("2d"); cv.font = "18px " + (F || "system-ui"); var lines = [], cur = [], w = 0;
+    items.forEach(function (it) { it.w = cv.measureText(it.txt).width; if (w + it.w > maxW && cur.length) { lines.push(cur); cur = []; w = 0; } cur.push(it); w += it.w + 16; });
+    if (cur.length) lines.push(cur); return lines.slice(0, 12);
+  }
+  function cpSpotText() {
+    var L = cpAllSpots(), nameB = CP.b ? CP.b.name : "cover", nameA = CP.a ? CP.a.name : "original";
+    return nameB + " vs " + nameA + "\n" + L.map(function (sp) { var kind = sp.tag.charAt(0) === "★" ? "Best" : sp.tag.charAt(0) === "✓" ? "Good" : sp.tag.charAt(0) === "✗" ? "Bad" : "Mine"; return fmt(sp.t) + "–" + fmt(sp.t + sp.len) + " " + kind + (sp.r != null ? " " + Math.round(sp.r * 100) + "%" : "") + (sp.note ? " — " + sp.note : ""); }).join("\n");
+  }
+  function cpPicData() { return { v: 1, a: CP.a ? CP.a.name : "", b: CP.b ? CP.b.name : "", lag: CP.lag, key: CP.key, oct: $("cp-oct").checked, tol: $("cp-tol").value, tolc: $("cp-tolc").value, warp: $("cp-warp").checked, marks: CP.marks || [], spots: cpAllSpots().filter(function (x) { return x.tag.charAt(0) !== "📌".charAt(0); }).map(function (x) { return { t: +x.t.toFixed(2), len: x.len, r: x.r != null ? +x.r.toFixed(2) : null, tag: x.tag }; }) }; }
+  /* PNG text chunk: the comparison's settings and timestamps travel inside the picture file */
+  var CRC_T = null;
+  function crc32(u8) { if (!CRC_T) { CRC_T = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } } var crc = 0xffffffff; for (var i = 0; i < u8.length; i++) crc = CRC_T[(crc ^ u8[i]) & 255] ^ (crc >>> 8); return (crc ^ 0xffffffff) >>> 0; }
+  function pngAddText(blob, key, text) {
+    return blob.arrayBuffer().then(function (ab) {
+      var u = new Uint8Array(ab), asc = text.replace(/[^\x20-\x7e]/g, function (ch) { return "\\u" + ("000" + ch.charCodeAt(0).toString(16)).slice(-4); }), body = new Uint8Array(4 + key.length + 1 + asc.length), i;
+      var typ = "tEXt"; for (i = 0; i < 4; i++) body[i] = typ.charCodeAt(i); for (i = 0; i < key.length; i++) body[4 + i] = key.charCodeAt(i); body[4 + key.length] = 0; for (i = 0; i < asc.length; i++) body[5 + key.length + i] = asc.charCodeAt(i);
+      var len = body.length - 4, crc = crc32(body), chunk = new Uint8Array(len + 12), dv = new DataView(chunk.buffer); dv.setUint32(0, len); chunk.set(body, 4); dv.setUint32(8 + len, crc);
+      var iend = u.length - 12; var out = new Uint8Array(u.length + chunk.length); out.set(u.subarray(0, iend), 0); out.set(chunk, iend); out.set(u.subarray(iend), iend + chunk.length);
+      return new Blob([out], { type: "image/png" });
+    }, function () { return blob; });
+  }
+  function pngReadText(ab, key) {
+    var u = new Uint8Array(ab), dv = new DataView(ab), p = 8;
+    if (u[0] !== 0x89 || u[1] !== 0x50) return null;
+    while (p + 8 <= u.length) { var len = dv.getUint32(p), typ = String.fromCharCode(u[p + 4], u[p + 5], u[p + 6], u[p + 7]); if (typ === "tEXt") { var s0 = p + 8, s1 = s0 + len, z = s0; while (z < s1 && u[z]) z++; var k = String.fromCharCode.apply(null, u.subarray(s0, z)); if (k === key) { var t = ""; for (var q = z + 1; q < s1; q++) t += String.fromCharCode(u[q]); return t; } } if (typ === "IEND") break; p += 12 + len; }
+    return null;
+  }
+  (function () {
+    $("cpm-add").addEventListener("click", function () { var L = cpParseStamps($("cpm-text").value); if (!L.length) { $("cpm-msg").textContent = "I couldn't find any times like 1:05 or 95s in that text."; return; } CP.marks = (CP.marks || []).concat(L); $("cpm-text").value = ""; cpMarksUI(); try { cpDraw(); } catch (e) {} $("cpm-msg").textContent = "Added " + L.length + " timestamp" + (L.length === 1 ? "" : "s") + ". Tap one to hear it."; });
+    $("cpm-now").addEventListener("click", function () { var t = CP.playing && typeof cpNow === "function" ? cpNow() : CP.pos || 0; if (typeof t === "object" && t) t = t.t || 0; var note = prompt ? "" : ""; CP.marks.push({ t: Math.max(0, +t - 1), len: cpSpotLen(), note: "", src: "mark" }); cpMarksUI(); try { cpDraw(); } catch (e) {} $("cpm-msg").textContent = "Marked " + fmt(Math.max(0, +t - 1)) + "."; });
+    $("cpm-copy").addEventListener("click", function () { var t = cpSpotText(); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $("cpm-msg").textContent = "Copied " + cpAllSpots().length + " spots. Paste them anywhere."; }, function () { $("cpm-text").value = t; $("cpm-msg").textContent = "Couldn't copy automatically; the text is in the box above to copy by hand."; }); });
+    $("cpm-clear").addEventListener("click", function () { CP.marks = []; cpMarksUI(); try { cpDraw(); } catch (e) {} });
+    $("cpm-pic").addEventListener("change", function () {
+      var f = this.files[0]; if (!f) return; this.value = "";
+      f.arrayBuffer().then(function (ab) {
+        var t = pngReadText(ab, "PitchyCompare"), d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!d) { $("cpm-msg").textContent = "That picture has no saved comparison inside (pictures re-saved by some apps lose it). Paste its timestamps instead, or use Copy all spots as text next time."; return; }
+        d.fromPic = true; CP.restore = d; $("cp-f-marks").open = true;
+        if (CP.a && CP.b && CP.tb) { cpApplyRestore(); $("cpm-msg").textContent = "Applied the picture's timing and " + (d.marks || []).length + " timestamps to the files loaded now (" + d.b + " vs " + d.a + ")."; }
+        else $("cpm-msg").textContent = "Picture read: " + d.b + " vs " + d.a + ". Now load those two files (Original: " + d.a + ", Cover: " + d.b + ") and the timing and timestamps come back.";
+      });
+    });
+  })();
 
   /* ---------- Compare: bad sections as buttons, my line strength and colors ---------- */
   function cpBadList() {
