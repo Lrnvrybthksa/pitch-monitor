@@ -5064,7 +5064,7 @@ body.lay-focus #trace-card { position: relative; }
   $("shift-up").addEventListener("click", function () { songShift(song.shift + 1); });
 
   /* ---------- Singing with music: speaker filter, timing, count-in, lower music, guide part, lock-on ---------- */
-  var BL = { h: [], q: [], R: null, n: 0, om: 0, show: 0 }, LAG = { on: false, clicks: [], hits: [], prevL: 0, last: 0 }, LOCK = { since: 0, streak: 0, miss: 0 }, SWCIN = false, IREC = null;
+  var BL = { h: [], q: [], lv: [], cap: 0, R: null, n: 0, om: 0, show: 0 }, LAG = { on: false, clicks: [], hits: [], prevL: 0, last: 0 }, LOCK = { since: 0, streak: 0, miss: 0 }, SWCIN = false, IREC = null;
   function swMsg(t) { $("sw-msg").textContent = t; }
   /* The app knows how loud the music it plays is. It learns how much of that reaches the mic (the quietest
      mic-to-music ratio of the last ~30 s, when you weren't singing), and ignores sounds that aren't clearly louder than that leak. */
@@ -5079,9 +5079,13 @@ body.lay-focus #trace-card { position: relative; }
     if (om < 0.004) return 0;
     /* learn only while the music is steady and loud (not in its gaps); the low end = moments you weren't singing */
     if (omin >= om * 0.3 && BL.h.length > 8) { BL.q.push(lvl / om); if (BL.q.length > 700) BL.q.shift(); }
-    if (BL.n++ % 10 === 0 && BL.q.length >= 15) { var srt = BL.q.slice().sort(function (a, b) { return a - b; }); BL.R = srt[Math.floor(srt.length * 0.15)]; }
+    /* loud sounds the mic heard lately (your voice when you sing): the filter never cuts above half of their usual level */
+    if (lvl > gateLvl() * 1.5) { BL.lv.push(lvl); if (BL.lv.length > 450) BL.lv.shift(); }
+    if (BL.n++ % 10 === 0 && BL.q.length >= 15) { var srt = BL.q.slice().sort(function (a, b) { return a - b; }); BL.R = srt[Math.floor(srt.length * 0.05)]; if (BL.lv.length >= 20) { var sl = BL.lv.slice().sort(function (a, b) { return a - b; }); BL.cap = sl[Math.floor(sl.length * 0.7)] * 0.5; } }
     if (BL.R == null) return 0;
-    return BL.R * om * (md === 2 ? 4.5 : 3);
+    var g2 = BL.R * om * (md === 2 ? 3 : 2);
+    if (g2 < gateLvl() * 1.2) return 0;
+    return BL.cap ? Math.min(g2, BL.cap) : g2;
   }
   function leakShow(now) {
     if (now - BL.show < 1000 || $("sw-box").hidden) return; BL.show = now;
@@ -5151,7 +5155,7 @@ body.lay-focus #trace-card { position: relative; }
     swMsg("Finding the notes in " + t.name + "… 0%");
     analyzeBuffer(t.buf, function (p) { swMsg("Finding the notes in " + t.name + "… " + Math.round(p * 100) + "%"); }).then(function (r) { t.track = r.track; t.hop = r.hop; if (sel.value === v) use(); }, function () { swMsg("Couldn't read that track."); sel.value = "main"; });
   });
-  $("sw-bleed").value = String(prefs.bleed == null ? 1 : prefs.bleed); $("sw-bleed").addEventListener("change", function () { prefs.bleed = +this.value; savePrefs(); BL.q = []; BL.R = null; BL.show = 0; });
+  $("sw-bleed").value = String(prefs.bleed == null ? 1 : prefs.bleed); $("sw-bleed").addEventListener("change", function () { prefs.bleed = +this.value; savePrefs(); BL.q = []; BL.lv = []; BL.cap = 0; BL.R = null; BL.show = 0; });
   $("sw-cin").value = String(prefs.swCin || 0); $("sw-cin").addEventListener("change", function () { prefs.swCin = +this.value; savePrefs(); });
   $("sw-duck").value = String(prefs.swDuck || 0); $("sw-duck").addEventListener("change", function () { prefs.swDuck = +this.value; savePrefs(); });
   $("sw-glow").checked = prefs.swGlow !== false; $("sw-glow").addEventListener("change", function () { prefs.swGlow = this.checked; savePrefs(); });
@@ -11454,7 +11458,7 @@ body.lay-focus #trace-card { position: relative; }
 
   /* Pitch smoothing: a short median removes glitches, then an easing that follows big note changes quickly and calms small wobbles. */
   var SMOOTH = [{ med: 5, a: 1, big: 1, arrow: 0.35 }, { med: 3, a: 0.55, big: 0.85, arrow: 0.4 }, { med: 3, a: 0.32, big: 0.7, arrow: 0.25 }, { med: 5, a: 0.18, big: 0.5, arrow: 0.15 }, { med: 3, a: 0.3, big: 0.8, arrow: 0.3, smart: 1 }], psm = null;
-  function smLevel() { var v = prefs.smooth == null ? 4 : +prefs.smooth; return v >= 0 && v <= 4 ? v : 4; }
+  function smLevel() { var v = prefs.smooth == null ? 2 : +prefs.smooth; return v >= 0 && v <= 4 ? v : 2; }
   /* Smart smoothing: how much the last 150 ms wandered decides how much to smooth (held note = steady, moving = quick) */
   function smA(SMx, now) {
     if (!SMx.smart) return SMx.a;
