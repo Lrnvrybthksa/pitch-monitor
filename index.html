@@ -3497,7 +3497,7 @@ body.lay-focus #trace-card { position: relative; }
           else {
             st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones.";
             nmShow(label || file.name);
-            if (!running) showReview(pts, "Recording", false);
+            if (!running) showReview(pts, (label || file.name || "Recording").replace(/\.[^.]+$/, ""), false);
           }
           R = 100; applyScale();
         });
@@ -5190,7 +5190,7 @@ body.lay-focus #trace-card { position: relative; }
   /* send the last take to Compare: the song file is the original, your take is the cover */
   $("rv-cmp").addEventListener("click", function () {
     var b = TAKEP.voice || takeBlob; if (!b || !song.file) return;
-    var ext = /mp4|aac/.test(b.type) ? "m4a" : /ogg/.test(b.type) ? "ogg" : "webm", f = new File([b], "My take " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/\D/g, "") + "." + ext, { type: b.type || "audio/webm" }), of = song.file;
+    var ext = /mp4|aac/.test(b.type) ? "m4a" : /ogg/.test(b.type) ? "ogg" : "webm", f = new File([b], "My take of " + (song.gname || "the song").slice(0, 40) + " " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }).replace(/\D/g, "") + "." + ext, { type: b.type || "audio/webm" }), of = song.file;
     setMode("compare"); cpLoad("a", of).then(function () { return cpLoad("b", f); });
   });
 
@@ -5586,7 +5586,7 @@ body.lay-focus #trace-card { position: relative; }
     c.textBaseline = "alphabetic"; c.fillStyle = TH.text; c.font = "700 34px system-ui, -apple-system, 'Segoe UI', sans-serif";
     c.fillText("Ricardo’s Pitchy App", 40, 58);
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
-    c.fillText(rv.title + " · " + fmt(wn[0]) + " to " + fmt(wn[1]) + " · " + $("rv-info").textContent.split(" · ").slice(1).join(" · ") + " · " + new Date().toLocaleDateString(), 40, 94);
+    c.fillText(rv.title + " · " + fmt(wn[0]) + " to " + fmt(wn[1]) + " · " + $("rv-info").textContent.split(" · ").slice(1).join(" · ") + " · " + new Date().toLocaleDateString(), 40, 94, W - 80);
     if (sw("ncmark") && rv.marks && rv.marks.length) { c.textAlign = "right"; c.fillStyle = TH.muted; c.font = "20px system-ui, sans-serif"; c.fillText("J jump · S slide · C scoop · F fall into the note", W - 40, 58); c.textAlign = "left"; }
     c.save(); c.translate(40, 120); drawReview(c, W - 80, 630, wn[0], wn[1], 2); c.restore();
     if (stRows) { c.fillStyle = TH.text; c.font = "700 22px system-ui, sans-serif"; c.textAlign = "left"; c.fillText(rv.take ? "Stats for the whole take" : "Stats for the whole recording", 40, 790); drawStatTiles(c, 40, 806, W - 80, rv.stats, 4); }
@@ -5611,7 +5611,7 @@ body.lay-focus #trace-card { position: relative; }
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
     c.textBaseline = "alphabetic"; c.fillStyle = TH.text; c.font = "700 34px system-ui, -apple-system, 'Segoe UI', sans-serif"; c.fillText("Ricardo’s Pitchy App", 40, 58);
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
-    c.fillText(rv.title + (part ? " · part " + part + " (" + fmt(A) + "–" + fmt(B) + ")" : "") + " · " + $("rv-info").textContent + " · " + new Date().toLocaleDateString(), 40, 94);
+    c.fillText(rv.title + (part ? " · part " + part + " (" + fmt(A) + "–" + fmt(B) + ")" : "") + " · " + $("rv-info").textContent + " · " + new Date().toLocaleDateString(), 40, 94, W - 80);
     if (sw("ncmark") && rv.marks && rv.marks.length) { c.textAlign = "right"; c.fillStyle = TH.muted; c.font = "20px system-ui, sans-serif"; c.fillText("J jump · S slide · C scoop · F fall into the note", W - 40, 58); c.textAlign = "left"; }
     if (stH) drawStatTiles(c, 40, 116, W - 80, rv.stats, 4);
     for (var r = 0; r < n; r++) {
@@ -12149,7 +12149,7 @@ body.lay-focus #trace-card { position: relative; }
     if (masterOut && DUCK !== 1) { DUCK = 1; masterOut.gain.setTargetAtTime(1, ac.currentTime, 0.2); }
     if (daysDirty) saveDays();
     renderProgress(); showIdle();
-    if (log.length) { showReview(log, "Last take", true); log = []; }
+    if (log.length) { showReview(log, mode === "song" && song.gname ? "My take · " + song.gname : "Last take", true); log = []; }
   }
   function micError(err) {
     stopAll();
