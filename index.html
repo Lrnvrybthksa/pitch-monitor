@@ -3326,7 +3326,7 @@ body.lay-focus #trace-card { position: relative; }
   function songPath() { return mode === "song" && !!song.track; }
   function songPause() {
     if (!song.playing) return;
-    ssSave(); if (IREC) irecStop(true); tkStop(); setTimeout(lrAfter, 0);
+    ssSave(); if (IREC) irecStop(true); tkStop(); setTimeout(lrAfter, 1200);
     ghostEnd();
     song.offset = songTime(); song.playing = false;
     try { song.node.onended = null; song.node.stop(); } catch (e) {}
@@ -5544,7 +5544,7 @@ body.lay-focus #trace-card { position: relative; }
         if (done) return; done = true;
         if (src !== cv) { src.width = src.height = 0; }
         if (!blob && tries < 2) safeBlob(cv, cb, type, tries + 1); else { cv.width = cv.height = 0; cb(blob); }
-      }, type || "image/png");
+      }, type || "image/png", 0.9);
     } catch (e) { if (!done) { done = true; if (tries < 2) safeBlob(cv, cb, type, tries + 1); else cb(null); } }
   }
   function showReview(pts, title, isTake) {
@@ -5593,7 +5593,7 @@ body.lay-focus #trace-card { position: relative; }
     safeBlob(cv, function (blob) {
       if (!blob) { $("rv-foot").textContent = "Couldn't make the picture on this device. Try “Save as a picture” for the part on screen."; return; }
       if (rvUrl) { try { URL.revokeObjectURL(rvUrl); } catch (e) {} }
-      rvBlob = blob; rvUrl = URL.createObjectURL(blob);
+      rvBlob = blob; rvUrl = URL.createObjectURL(blob); $("rv-dl").download = fname("pitch-take.png");
       $("rv-img").src = rvUrl; $("rv-dl").href = rvUrl; $("rv-out").hidden = false;
       var canShare = false;
       try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([blob], "pitch-take.png", { type: "image/png" })] })); } catch (e) {}
@@ -5606,8 +5606,8 @@ body.lay-focus #trace-card { position: relative; }
     var stH = part <= 1 && rv.stats && rv.stats.length ? Math.ceil(rv.stats.length / 4) * 74 + 16 : 0;
     var rowH = clamp(notes * 22, 260, 520), gap = 46, top = 130 + stH, H = top + n * (rowH + gap) + 40, cv = document.createElement("canvas"), c = cv.getContext("2d");
     if (H > 10000) { per = Math.ceil(dur / Math.floor((10000 - top) / (rowH + gap))); n = Math.ceil(dur / per); H = top + n * (rowH + gap) + 40; }
-    cv.width = W; cv.height = H;
-    if (!c) return null;
+    var kq = LOWMEM ? 0.8 : 1; cv.width = Math.round(W * kq); cv.height = Math.round(H * kq);
+    if (!c) return null; if (kq !== 1) c.scale(kq, kq);
     c.fillStyle = TH.bg; c.fillRect(0, 0, W, H);
     c.textBaseline = "alphabetic"; c.fillStyle = TH.text; c.font = "700 34px system-ui, -apple-system, 'Segoe UI', sans-serif"; c.fillText("Ricardo’s Pitchy App", 40, 58);
     c.fillStyle = TH.muted; c.font = "22px system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -5621,23 +5621,29 @@ body.lay-focus #trace-card { position: relative; }
     }
     return cv;
   }
+  /* older tablets and phones: smaller, lighter take pictures */
+  var LOWMEM = !!((navigator.deviceMemory && navigator.deviceMemory <= 4) || (/iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || /Android/.test(navigator.userAgent));
   var RV_FAIL = "Couldn't make the picture on this device. Try “In parts” or “Save as a picture” for the part on screen.";
   /* The whole take as rows, like sheet music: about 20 seconds per row, stacked down the page. */
   function rvRows() {
     $("rv-parts").hidden = true; $("rv-parts").innerHTML = "";
     if ($("rv-wide-mode").value === "parts" && rv.dur > 70) { rvParts(); return; }
+    var btn = $("rv-wide"), old = btn.textContent; btn.disabled = true; btn.textContent = "Making the picture…";
+    setTimeout(function () { try { rvRowsNow(); } finally { setTimeout(function () { btn.disabled = false; btn.textContent = old; }, 300); } }, 40);
+  }
+  function rvRowsNow() {
     var cv = rvRowsCanvas(0, rv.dur, 0);
     if (!cv) { $("rv-foot").textContent = RV_FAIL; return; }
     $("rv-img").style.width = "100%"; $("rv-img").style.height = "auto"; $("rv-img").style.maxWidth = "100%";
     safeBlob(cv, function (blob) {
       if (!blob) { $("rv-foot").textContent = RV_FAIL; return; }
       if (rvUrl) { try { URL.revokeObjectURL(rvUrl); } catch (e) {} }
-      rvBlob = blob; rvUrl = URL.createObjectURL(blob);
+      rvBlob = blob; rvUrl = URL.createObjectURL(blob); $("rv-dl").download = fname("pitch-take.jpg");
       $("rv-img").src = rvUrl; $("rv-dl").href = rvUrl; $("rv-out").hidden = false;
       var canShare = false;
-      try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([blob], "pitch-take.png", { type: "image/png" })] })); } catch (e) {}
+      try { canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([blob], "pitch-take.jpg", { type: "image/jpeg" })] })); } catch (e) {}
       $("rv-share").hidden = !canShare;
-    }, "image/png");
+    }, "image/jpeg");
   }
   /* one picture per minute, made one at a time so a tablet only holds one in memory */
   function rvParts() {
@@ -5651,16 +5657,16 @@ body.lay-focus #trace-card { position: relative; }
         if (blob) {
           var u = URL.createObjectURL(blob), d = document.createElement("div"); d.style.cssText = "display:flex;flex-direction:column;gap:6px";
           d.innerHTML = '<img style="width:100%;border-radius:10px;border:2px solid var(--line)"><a class="ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px"></a>';
-          d.querySelector("img").src = u; d.querySelector("img").alt = "Part " + p; var A2 = d.querySelector("a"); A2.href = u; A2.download = fname("pitch-take.png").replace(/\.png$/, "-part" + p + ".png"); A2.textContent = "Download part " + p + " of " + N;
+          d.querySelector("img").src = u; d.querySelector("img").alt = "Part " + p; var A2 = d.querySelector("a"); A2.href = u; A2.download = fname("pitch-take.jpg").replace(/\.jpg$/, "-part" + p + ".jpg"); A2.textContent = "Download part " + p + " of " + N;
           box.appendChild(d);
         } else box.insertAdjacentHTML("beforeend", '<p class="small">Part ' + p + " couldn't be made on this device.</p>");
         setTimeout(next, 60);
-      }, "image/png");
+      }, "image/jpeg");
     })();
   }
   $("rv-share").addEventListener("click", function () {
     if (!rvBlob) return;
-    try { navigator.share({ files: [new File([rvBlob], fname("pitch-take.png"), { type: "image/png" })], title: "Pitch Monitor take" }).then(null, function () {}); } catch (e) {}
+    try { var jp = /jpeg/.test(rvBlob.type); navigator.share({ files: [new File([rvBlob], fname(jp ? "pitch-take.jpg" : "pitch-take.png"), { type: rvBlob.type || "image/png" })], title: "Pitch Monitor take" }).then(null, function () {}); } catch (e) {}
   });
 
   /* ---------- chart zoom ---------- */
