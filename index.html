@@ -263,6 +263,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     <button type="button" data-mode="learn" aria-pressed="false">Compose</button>
     <button type="button" data-mode="rhythm" aria-pressed="false">Rhythm</button>
     <button type="button" data-mode="tune" aria-pressed="false">Tuner</button>
+    <button type="button" data-mode="guitar" aria-pressed="false">Guitar</button>
   </div>
 
   <section class="card" id="card" aria-live="polite">
@@ -318,6 +319,38 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
       <button type="button" class="ghost" id="hear-scale">Hear scale</button>
     </div>
     <p>Each note of the scale lights up once you have held it in tune.</p>
+  </section>
+
+  <section class="panel" id="panel-guitar" hidden>
+    <canvas id="gt-fb" style="width:100%;height:210px;border-radius:12px;display:block;touch-action:manipulation" aria-label="Guitar fretboard"></canvas>
+    <p class="small" id="gt-info" style="margin:4px 0"></p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;align-items:end">
+      <label class="fld">Key<select id="gt-key"></select></label>
+      <label class="fld">Scale<select id="gt-scale"></select></label>
+      <label class="fld">Shape<select id="gt-shape"></select></label>
+      <label class="fld">Show<select id="gt-lab"><option value="note">Note names</option><option value="deg">Scale degrees</option><option value="fing">Fingers</option><option value="none">Dots only</option></select></label>
+      <label class="fld">Tuning<select id="gt-tun"><option value="std">Standard (E A D G B E)</option><option value="dropd">Drop D</option><option value="half">Half step down</option></select></label>
+      <button type="button" class="ghost" id="gt-hear" style="align-self:end">Hear the shape</button>
+    </div>
+    <details class="builder" id="gt-f-prac" open style="margin:6px 0 0"><summary><b>Practice the shape</b></summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;align-items:end;margin-top:8px">
+      <label class="fld">Direction<select id="gt-dir"><option value="ud">Up and down</option><option value="u">Up</option><option value="d">Down</option></select></label>
+      <label class="fld">Timing<select id="gt-time"><option value="wait">Wait for me</option><option value="click">With the click</option></select></label>
+      <label class="fld">BPM<input type="number" id="gt-bpm" min="30" max="220" value="70"></label>
+      <button type="button" id="gt-go" style="align-self:end">Start practice</button>
+      <button type="button" class="ghost" id="gt-conn" style="align-self:end">Connect all shapes</button>
+    </div><p class="small" id="gt-pmsg" style="margin:6px 0 0">The app listens and lights each note green when you play it. Start listening first (or tap Start practice).</p></details>
+    <details class="builder fold" id="gt-f-solo" style="margin:6px 0 0"><summary><b>Solo practice</b></summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;align-items:end;margin-top:8px">
+      <label class="fld">Groove<select id="gt-sty"><option value="rock">Rock</option><option value="blues">Blues shuffle</option><option value="ballad">Ballad</option><option value="cumbia">Cumbia</option><option value="funk">Funk</option></select></label>
+      <label class="fld">Chords<select id="gt-prog"></select></label>
+      <label class="fld">BPM<input type="number" id="gt-sbpm" min="50" max="200" value="90"></label>
+      <button type="button" id="gt-solo" style="align-self:end">Start the jam</button>
+    </div><p class="small" id="gt-smsg" style="margin:6px 0 0">The scale stays lit, the chord of the moment is circled, and notes you play glow (green = in the scale). Your solo draws on the chart.</p></details>
+    <details class="builder fold" id="gt-f-lick" style="margin:6px 0 0"><summary><b>Lick library</b></summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;align-items:end;margin-top:8px">
+      <label class="fld" style="grid-column:span 2">Lick<select id="gt-lick"></select></label>
+      <button type="button" class="ghost" id="gt-lhear" style="align-self:end">Hear it</button>
+      <button type="button" id="gt-lgo" style="align-self:end">Practice it</button>
+      <label class="check" style="margin:0;align-self:end"><input type="checkbox" id="gt-loop"> Loop and speed up 5% each time</label>
+    </div><p class="small" id="gt-lmsg" style="margin:6px 0 0">Original licks, shown as numbered dots on the fretboard in this key.</p></details>
   </section>
 
   <section class="panel" id="panel-tune" hidden>
@@ -5482,7 +5515,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
   /* ---------- chart zoom ---------- */
   var ZOOMS = [13, 25, 37, 73], ZOOM_NAMES = ["1 octave", "2 octaves", "3 octaves", "All notes"];
   var zi = prefs.zoom == null ? 1 : clamp(prefs.zoom, 0, 3), fcen = 60, fgoal = 60;
-  function fullMode(m) { return m === "free" || m === "key" || m === "range" || m === "song" || m === "jam" || m === "exercise"; }
+  function fullMode(m) { return m === "guitar" || m === "free" || m === "key" || m === "range" || m === "song" || m === "jam" || m === "exercise"; }
   function sizeChart() {
     var full = fullMode(mode);
     canvas.style.height = !full ? "190px" : ZOOMS[zi] === 73 ? "760px" : mode === "song" ? "340px" : "400px";
@@ -8792,7 +8825,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
   slShow(); plogShow();
   $("sb-name").addEventListener("input", plogShow);
   /* ---------- Compose tab: short lessons, each with a hands-on task ---------- */
-  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", compare: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", build: "write", learn: "write" };
+  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", compare: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", guitar: "play", build: "write", learn: "write" };
   function tgShow(gp) {
     document.querySelectorAll("#tab-groups button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-g") === gp)); });
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.hidden = TG_OF[b.getAttribute("data-mode")] !== gp; });
@@ -11131,6 +11164,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
   /* ---------- modes ---------- */
   function modeRef(now) {
     if (mode === "target") return targetMidi;
+    if (mode === "guitar" && GT.pr) return GT.pr.seq[GT.pr.i] ? GT.pr.seq[GT.pr.i].m : null;
     if (mode === "song" && song.track && song.playing) { var sv = trackAt(songTime() - songLag()); return sv != null && prefs.harmGrade && harmSemi() ? sv + harmSemi() : sv; }
     if (mode === "exercise" && ex.state === "running") {
       if (ex.kind === "glide") return ex.root + glideAt(((now || performance.now()) - ex.gStart) / 1000);
@@ -11149,7 +11183,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     ["target", "key", "range"].forEach(function (p) { $("panel-" + p).hidden = m !== p; });
     $("panel-ex").hidden = m !== "exercise";
-    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
+    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-guitar").hidden = m !== "guitar"; if (m !== "guitar") gtLeave(); else setTimeout(gtDraw, 0); $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
     if (m === "jam") setTimeout(function () { gvGridIdle(); jmDraw(); }, 0);
     if (m === "build") {
       if (GV.on && !GV.song) gvStop();
@@ -11161,7 +11195,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     /* in the Jam tab the song form stays off unless you turned it on there yourself */
     if (m === "jam" && SF.on !== !!prefs.sfJam) { if (GV.on || GV.ending) gvStop(); SF.on = !!prefs.sfJam; $("sf-on").checked = SF.on; $("sf-body").hidden = !SF.on; $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; setTimeout(gvWho, 0); }
     document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "chords" || m === "ear"; card.hidden = m === "play" || m === "charts" || m === "chords" || m === "ear"; toggle.hidden = (m === "play" || m === "charts" || m === "chords" || m === "ear") && !running;
-    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || !sw("kb");
+    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || !sw("kb");
     if (m === "exercise") { setFlats(); renderChips(); }
     kbHint();
     $("panel-song").hidden = m !== "song";
@@ -11872,7 +11906,7 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
         if (prefs.band) bandTick(now, lvl, blv);
         if (f > 0) f = glitchGuard(now, f);
         if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
-        ghostTick(now); duckTick(now); leakShow(now); lvTick(now, dt, f > 0);
+        ghostTick(now); duckTick(now); leakShow(now); lvTick(now, dt, f > 0); if (mode === "guitar") gtTick(now, dt, f > 0);
       }
       if (daysDirty && now - lastSave > 5000) saveDays();
     }
@@ -12107,6 +12141,8 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     LVK.forEach(function (k) { var l = document.createElement("label"); l.className = "check"; l.style.margin = "0"; l.innerHTML = '<input type="checkbox"> '; l.appendChild(document.createTextNode(k[1])); var cb = l.querySelector("input"); cb.checked = lvOn(k[0]);
       cb.addEventListener("change", function () { prefs.lv = prefs.lv || {}; prefs.lv[k[0]] = this.checked; savePrefs(); lvApply(); if (k[0] === "spirit" && this.checked) ensureContext().then(function () { loadSamples("tenorsax").then(null, function () {}); }); });
       box.appendChild(l); });
+    var sl = document.createElement("label"); sl.className = "fld"; sl.style.gridColumn = "1 / -1"; sl.innerHTML = 'Sax spirit plays<select id="lv-sp"><option value="echo">Echo (the same melody)</option><option value="mirror">Mirror (upside-down melody)</option><option value="harm3">Echo + harmony a 3rd above</option><option value="harm6">Echo + harmony below</option><option value="next">Next chord (moved up to the IV)</option><option value="answer">Answer (a reply phrase that lands home)</option><option value="mix">Surprise me (a different one each time)</option></select>';
+    box.appendChild(sl); $("lv-sp").value = prefs.lvSp || "echo"; $("lv-sp").addEventListener("change", function () { prefs.lvSp = this.value; savePrefs(); });
     lvApply();
   }
   function lvApply() { document.body.classList.toggle("chill", lvOn("chill")); }
@@ -12151,12 +12187,31 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     pts.forEach(function (p) { var r = Math.round(p.m); if (cur && r === cur.m && p.t - cur.t1 < 120) cur.t1 = p.t; else { if (cur) notes.push(cur); cur = { m: r, a: p.t, t1: p.t }; } });
     if (cur) notes.push(cur);
     notes = notes.filter(function (n) { return n.t1 - n.a >= 80; }); if (!notes.length) return;
+    var md = prefs.lvSp || "echo"; if (md === "mix") md = ["echo", "mirror", "harm3", "harm6", "next", "answer"][Math.floor(Math.random() * 6)];
+    var lines = lvSpirit(notes, md);
     var inst = SAMPLED.tenorsax && loaded[SAMPLED.tenorsax] ? "tenorsax" : curInst(), g = ac.createGain(); g.gain.value = 0.55; g.connect(master());
     var start = ac.currentTime + 0.25, startP = now + 250;
-    notes.forEach(function (n) { try { synth(ac, g, inst, n.m, start + (n.a - t0) / 1000, Math.max(0.12, (n.t1 - n.a) / 1000 + 0.06)); } catch (e) {} });
-    var len = pts[pts.length - 1].t - t0;
-    LV.echo = { pts: pts.map(function (p) { return { t: startP + p.t - t0, m: p.m }; }), start: startP, end: startP + len + 300 };
+    lines.forEach(function (ln) { ln.forEach(function (n) { try { synth(ac, g, inst, n.m, start + (n.a - t0) / 1000, Math.max(0.12, (n.t1 - n.a) / 1000 + 0.06)); } catch (e) {} }); });
+    var len = pts[pts.length - 1].t - t0, main = lines[lines.length - 1];
+    /* the gold line follows what the sax plays: each sung moment moved by its note's change */
+    var shiftAt = function (t) { for (var i = 0; i < notes.length; i++) if (t <= notes[i].t1 + 60) return main[i].m - notes[i].m; return main[main.length - 1].m - notes[notes.length - 1].m; };
+    LV.echo = { pts: pts.map(function (p) { return { t: startP + p.t - t0, m: p.m + shiftAt(p.t) }; }), start: startP, end: startP + len + 300, md: md };
     ignoreUntil = Math.max(ignoreUntil, startP + len + 350);
+  }
+  /* sax spirit modes: find the key of the phrase, then move notes by scale steps (so harmonies stay in key) */
+  var LV_MAJ = [0, 2, 4, 5, 7, 9, 11];
+  function lvSpirit(notes, md) {
+    var best = 0, bs = -1, r;
+    for (r = 0; r < 12; r++) { var sc = 0; notes.forEach(function (n) { var pc = ((n.m - r) % 12 + 12) % 12, d = n.t1 - n.a + 60; if (LV_MAJ.indexOf(pc) >= 0) sc += d; if (pc === 0) sc += d * 0.3; }); var last = notes[notes.length - 1]; if (((last.m - r) % 12 + 12) % 12 === 0) sc += 300; if (sc > bs) { bs = sc; best = r; } }
+    var deg = function (m) { var rel = m - best, oc = Math.floor(rel / 12), pc = rel - oc * 12, i = 0; while (i < 6 && LV_MAJ[i + 1] <= pc) i++; return { d: oc * 7 + i, c: pc - LV_MAJ[i] }; };
+    var fromD = function (d, c) { var oc = Math.floor(d / 7), i = d - oc * 7; return best + oc * 12 + LV_MAJ[i] + (c || 0); };
+    var D = notes.map(function (n) { return deg(n.m); }), mv = function (f) { return notes.map(function (n, i) { return { m: f(D[i], i), a: n.a, t1: n.t1 }; }); };
+    if (md === "mirror") return [mv(function (x) { return fromD(2 * D[0].d - x.d, -x.c); })];
+    if (md === "harm3") return [notes, mv(function (x) { return fromD(x.d + 2, x.c); })];
+    if (md === "harm6") return [notes, mv(function (x) { return fromD(x.d - 5, x.c); })];
+    if (md === "next") return [mv(function (x) { return fromD(x.d + 3, x.c); })];
+    if (md === "answer") { var dl = D[D.length - 1].d, inv = D.map(function (x) { return dl - (x.d - D[0].d); }), endT = Math.round(inv[inv.length - 1] / 7) * 7, off = endT - inv[inv.length - 1]; return [notes.map(function (n, i) { return { m: fromD(inv[i] + off, 0), a: n.a, t1: n.t1 }; })]; }
+    return [notes];
   }
   function lv2Draw(c, w, h, now, xOf, yOf, tipX, v) {
     var i, k, j, chill = lvOn("chill"), A = chill ? 0.6 : 1, tipY = yOf(curSm), col = noteCol(curSm);
@@ -12321,6 +12376,254 @@ body.chill #readout, body.chill #ss-line, body.chill #ss-hist { visibility: hidd
     $("band-in").addEventListener("change", function () { prefs.bandIn = this.value; savePrefs(); });
     $("band-snd").addEventListener("change", function () { prefs.bandSnd = this.checked; savePrefs(); msg(); });
     msg();
+  })();
+
+  /* ---------- Guitar tab: live fretboard, scale shapes in any key, practice with listening, connect shapes, solo jam, lick library ---------- */
+  var GT_TUN = { std: [40, 45, 50, 55, 59, 64], dropd: [38, 45, 50, 55, 59, 64], half: [39, 44, 49, 54, 58, 63] };
+  var GT_SC = [
+    ["minpent", "Minor pentatonic", [0, 3, 5, 7, 10]], ["majpent", "Major pentatonic", [0, 2, 4, 7, 9]], ["blues", "Blues scale", [0, 3, 5, 6, 7, 10], "minpent"],
+    ["majblues", "Major blues", [0, 2, 3, 4, 7, 9], "majpent"], ["major", "Major scale", [0, 2, 4, 5, 7, 9, 11]], ["minor", "Natural minor", [0, 2, 3, 5, 7, 8, 10]],
+    ["dorian", "Dorian (minor, bright)", [0, 2, 3, 5, 7, 9, 10]], ["mixo", "Mixolydian (rock, blues)", [0, 2, 4, 5, 7, 9, 10]], ["harm", "Harmonic minor", [0, 2, 3, 5, 7, 8, 11]],
+    ["phryg", "Spanish / flamenco (Phrygian dominant)", [0, 1, 4, 5, 7, 8, 10]], ["egypt", "Egyptian pentatonic", [0, 2, 5, 7, 10]]
+  ];
+  var GT_DEG = ["1", "♭2", "2", "♭3", "3", "4", "♭5", "5", "♭6", "6", "♭7", "7"];
+  var GT = { pr: null, flash: {}, solo: null, hits: [], lastNote: null, noteMs: 0, inS: 0, outS: 0 };
+  function gtTun() { return GT_TUN[prefs.gtTun] || GT_TUN.std; }
+  function gtScale() { for (var i = 0; i < GT_SC.length; i++) if (GT_SC[i][0] === (prefs.gtScale || "minpent")) return GT_SC[i]; return GT_SC[0]; }
+  function gtKey() { return prefs.gtKey == null ? 9 : +prefs.gtKey; }
+  function gtInScale(m) { var sc = gtScale()[2], pc = ((m - gtKey()) % 12 + 12) % 12; return sc.indexOf(pc) >= 0; }
+  /* shapes: 2 notes per string for 5-note scales, 3 for 7-note scales, starting from each scale note on the low string;
+     6-note scales use their pentatonic's boxes plus the extra notes inside each box */
+  function gtShapes() {
+    var S = gtScale(), tun = gtTun(), key = gtKey(), base = S[3] ? GT_SC.filter(function (x) { return x[0] === S[3]; })[0][2] : S[2], nps = base.length >= 7 ? 3 : 2, out = [];
+    for (var k = 0; k < base.length; k++) {
+      var f0 = ((key + base[k] - tun[0]) % 12 + 12) % 12, p = tun[0] + f0, di = k, notes = [];
+      for (var st = 0; st < 6; st++) for (var j = 0; j < nps; j++) {
+        if (notes.length) { di++; var oct = Math.floor(di / base.length); p = key + base[di % base.length] + 12 * oct; while (p <= notes[notes.length - 1].m) p += 12; while (p - 12 > notes[notes.length - 1].m) p -= 12; }
+        notes.push({ s: st, f: p - tun[st], m: p });
+      }
+      var mn = Math.min.apply(null, notes.map(function (n) { return n.f; }));
+      if (mn < 0) notes.forEach(function (n) { n.f += 12; n.m += 12; });
+      if (S[3]) { /* add the extra (blue) notes inside the box */
+        var lo = Math.min.apply(null, notes.map(function (n) { return n.f; })), hi = Math.max.apply(null, notes.map(function (n) { return n.f; }));
+        for (st = 0; st < 6; st++) for (var f = lo; f <= hi; f++) { var mm = tun[st] + f, pc = ((mm - key) % 12 + 12) % 12; if (S[2].indexOf(pc) >= 0 && base.indexOf(pc) < 0) notes.push({ s: st, f: f, m: mm, x: 1 }); }
+      }
+      var lo2 = Math.min.apply(null, notes.map(function (n) { return n.f; }));
+      notes.forEach(function (n) { n.fing = clamp(n.f - lo2 + 1, 1, 4); });
+      notes.sort(function (a, b) { return a.m - b.m; });
+      out.push(notes);
+    }
+    return out; /* shape 1 starts on the root, then each next scale note up the neck */
+  }
+  function gtCurShape() { var sh = gtShapes(), i = prefs.gtShape == null ? 0 : +prefs.gtShape; return i < 0 ? null : sh[Math.min(i, sh.length - 1)]; }
+  function gtFill() {
+    var k = $("gt-key"); k.innerHTML = ""; for (var i = 0; i < 12; i++) { var o = document.createElement("option"); o.value = i; o.textContent = nm(i); k.appendChild(o); } k.value = gtKey();
+    var sc = $("gt-scale"); sc.innerHTML = ""; GT_SC.forEach(function (x) { var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; sc.appendChild(o); }); sc.value = gtScale()[0];
+    gtShapeFill(); $("gt-lab").value = prefs.gtLab || "note"; $("gt-tun").value = prefs.gtTun || "std";
+    var pg = $("gt-prog"); pg.innerHTML = ""; GT_PROG.forEach(function (x, i) { var o = document.createElement("option"); o.value = i; o.textContent = x[0]; pg.appendChild(o); }); pg.value = prefs.gtProg || 0;
+    var lk = $("gt-lick"); lk.innerHTML = ""; GT_LICKS.forEach(function (x, i) { var o = document.createElement("option"); o.value = i; o.textContent = x.st + ": " + x.name; lk.appendChild(o); });
+  }
+  function gtShapeFill() {
+    var sh = gtShapes(), s2 = $("gt-shape"); s2.innerHTML = '<option value="-1">Whole neck</option>';
+    sh.forEach(function (x, i) { var o = document.createElement("option"); o.value = i; var lo = Math.min.apply(null, x.map(function (n) { return n.f; })); o.textContent = "Shape " + (i + 1) + " (fret " + lo + ")"; s2.appendChild(o); });
+    var v = prefs.gtShape == null ? 0 : +prefs.gtShape; if (v >= sh.length) v = 0; s2.value = v; prefs.gtShape = v;
+  }
+  function gtInfo() {
+    var S = gtScale(), sh = gtCurShape();
+    $("gt-info").textContent = nm(gtKey()) + " " + S[1] + " · notes: " + S[2].map(function (iv) { return nm((gtKey() + iv) % 12); }).join(" ") + (sh ? " · Shape " + (+prefs.gtShape + 1) + " of " + gtShapes().length : " · whole neck") + ". Root notes are the big dots.";
+  }
+  /* ---------- fretboard drawing ---------- */
+  function gtDraw() {
+    var cv = $("gt-fb"); if (!cv || $("panel-guitar").hidden) return;
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var tun = gtTun(), key = gtKey(), S = gtScale(), NF = 15, L = 26, Rm = 8, T = 16, B = 28, fw = (W - L - Rm) / (NF + 0.6), sh = (H - T - B) / 5, now = performance.now();
+    var X = function (f) { return f === 0 ? L + fw * 0.3 : L + fw * 0.6 + (f - 0.5) * fw; }, Y = function (st) { return T + (5 - st) * sh; };
+    g.clearRect(0, 0, W, H); g.fillStyle = mix(TH.chart, "#3e2723", 0.35); g.fillRect(0, 0, W, H);
+    g.fillStyle = rgba(TH.text, 0.07); [3, 5, 7, 9, 15].forEach(function (f) { g.beginPath(); g.arc(L + fw * 0.6 + (f - 0.5) * fw, H / 2, 5, 0, 6.283); g.fill(); }); [Y(1) + sh / 2, Y(4) + sh / 2].forEach(function (yy) { g.beginPath(); g.arc(L + fw * 0.6 + 11.5 * fw, yy, 5, 0, 6.283); g.fill(); });
+    g.fillStyle = rgba(TH.text, 0.85); g.fillRect(L + fw * 0.6 - 2, T - 2, 4, H - T - B + 4);
+    g.strokeStyle = rgba(TH.text, 0.35); g.lineWidth = 1; for (var f = 1; f <= NF; f++) { var xf = L + fw * 0.6 + f * fw; g.beginPath(); g.moveTo(xf, T - 2); g.lineTo(xf, H - B + 2); g.stroke(); }
+    g.fillStyle = TH.muted; g.font = "10px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "top"; [3, 5, 7, 9, 12, 15].forEach(function (f) { g.fillText(f, L + fw * 0.6 + (f - 0.5) * fw, H - 13); });
+    for (var st = 0; st < 6; st++) { g.strokeStyle = rgba(TH.text, 0.5); g.lineWidth = 0.8 + (5 - st) * 0.35; g.beginPath(); g.moveTo(L, Y(st)); g.lineTo(W - Rm, Y(st)); g.stroke(); g.fillStyle = TH.muted; g.textAlign = "right"; g.textBaseline = "middle"; g.fillText(nm(tun[st] % 12), L - 6, Y(st)); }
+    var shp = gtCurShape(), lab = prefs.gtLab || "note", inShape = {};
+    var pr = GT.pr, path = pr && pr.pos ? pr.seq : (!pr && GT.lickView && $("gt-f-lick").open ? GT.lickView : null);
+    if (path) path.forEach(function (n) { inShape[n.s + ":" + n.f] = n; });
+    else if (shp) shp.forEach(function (n) { inShape[n.s + ":" + n.f] = n; });
+    var chordPcs = GT.solo && GT.solo.chord ? GT.solo.chord.pcs : null, rr = Math.min(sh * 0.36, fw * 0.36, 11);
+    for (st = 0; st < 6; st++) for (f = 0; f <= NF; f++) {
+      var m = tun[st] + f, pc = ((m - key) % 12 + 12) % 12, ok = S[2].indexOf(pc) >= 0, n = inShape[st + ":" + f];
+      if (!ok && !n) continue;
+      var dim = (shp || path) && !n, x = X(f), y = Y(st), root = pc === 0, col = noteCol(m);
+      g.globalAlpha = dim ? 0.22 : 1;
+      g.fillStyle = root ? col : mix(col, TH.chart, 0.25); g.beginPath(); g.arc(x, y, root ? rr * 1.15 : rr, 0, 6.283); g.fill();
+      if (n && n.x) { g.strokeStyle = "#ffffff"; g.lineWidth = 1.5; g.setLineDash([2, 2]); g.stroke(); g.setLineDash([]); }
+      if (chordPcs && chordPcs.indexOf(((m % 12) + 12) % 12) >= 0) { g.strokeStyle = TH.text; g.lineWidth = 2.2; g.beginPath(); g.arc(x, y, rr + 3, 0, 6.283); g.stroke(); }
+      var t = lab === "note" ? nm(m % 12) : lab === "deg" ? GT_DEG[pc] : lab === "fing" ? (n ? String(n.fing || "") : "") : "";
+      if (path && n && n.ix != null) t = String(n.ix + 1);
+      if (t) { g.fillStyle = "#000"; g.font = "700 " + Math.round(rr * 0.95) + "px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y + 0.5); }
+      g.globalAlpha = 1;
+    }
+    /* practice: the target note pulses; hit notes flash green */
+    if (pr && pr.seq[pr.i]) { var tg = pr.seq[pr.i], pu = 0.5 + 0.5 * Math.sin(now / 160); g.strokeStyle = GOOD; g.lineWidth = 3; g.beginPath(); g.arc(X(tg.f), Y(tg.s), rr + 4 + pu * 3, 0, 6.283); g.stroke(); }
+    Object.keys(GT.flash).forEach(function (k) { var a = 1 - (now - GT.flash[k].t) / 500; if (a <= 0) { delete GT.flash[k]; return; } var p2 = k.split(":"); g.fillStyle = rgba(GT.flash[k].c, a * 0.85); g.beginPath(); g.arc(X(+p2[1]), Y(+p2[0]), rr + 2 + (1 - a) * 8, 0, 6.283); g.fill(); });
+    /* live: the note you're playing lights up everywhere on the neck */
+    if (running && hasPitch && now - lastVoice < 150) {
+      var rn = Math.round(curSm), inS = gtInScale(rn), lc = inS ? GOOD : WARN;
+      for (st = 0; st < 6; st++) { var ff = rn - tun[st]; if (ff < 0 || ff > NF) continue; var on = inShape[st + ":" + ff]; g.strokeStyle = lc; g.lineWidth = on ? 3.5 : 2; g.shadowColor = lc; g.shadowBlur = on ? 14 : 6; g.beginPath(); g.arc(X(ff), Y(st), rr + 2, 0, 6.283); g.stroke(); g.shadowBlur = 0; }
+    }
+  }
+  /* ---------- practice engine (shapes, connected shapes, licks) ---------- */
+  function gtSeqFor(notes, dir) { var up = notes.slice().sort(function (a, b) { return a.m - b.m; }); var dn = up.slice().reverse(); return dir === "u" ? up : dir === "d" ? dn : up.concat(dn.slice(1)); }
+  function gtStartPractice(seq, label, pos, opts) {
+    gtStopPractice(true);
+    var go = function () {
+      GT.pr = { seq: seq, i: 0, ok: 0, hit: 0, miss: 0, wrongMs: 0, label: label, pos: !!pos, t0: performance.now(), click: $("gt-time").value === "click", bpm: clamp(+$("gt-bpm").value || 70, 30, 220), beatAt: 0, beatHit: false };
+      if (pos) seq.forEach(function (n, i) { n.ix = i; });
+      if (opts) for (var ok2 in opts) GT.pr[ok2] = opts[ok2];
+      if (GT.pr.click) { GT.pr.beatAt = performance.now() + 60000 / GT.pr.bpm * 2; for (var k = 0; k < 2; k++) metClick(ac.currentTime + k * 60 / GT.pr.bpm, k === 0); }
+      $("gt-go").textContent = "Stop practice"; gtPMsg(); gtDraw();
+    };
+    if (!running) startMic().then(function (ok) { if (ok) go(); }); else go();
+  }
+  function gtStopPractice(quiet) {
+    var pr = GT.pr; GT.pr = null; $("gt-go").textContent = "Start practice";
+    if ($("gt-lgo")) $("gt-lgo").textContent = "Practice it";
+    if (pr && !quiet) { var n = pr.hit + pr.miss, sec = (performance.now() - pr.t0) / 1000; $(pr.pos ? "gt-lmsg" : "gt-pmsg").textContent = pr.label + ": played " + pr.hit + " of " + pr.seq.length + " notes" + (pr.click ? " on the beat" : "") + " in " + Math.round(sec) + " s" + (pr.fumble ? " · " + pr.fumble + " slips" : "") + "."; }
+    gtDraw();
+  }
+  function gtPMsg() { var pr = GT.pr; if (!pr) return; var tg = pr.seq[pr.i]; $(pr.pos ? "gt-lmsg" : "gt-pmsg").textContent = pr.label + " · note " + (pr.i + 1) + " of " + pr.seq.length + (tg ? ": play " + noteLabel(tg.m) + " (string " + (6 - tg.s) + ", fret " + tg.f + ")" : ""); }
+  function gtAdvance(hit) {
+    var pr = GT.pr, tg = pr.seq[pr.i]; if (hit) { pr.hit++; GT.flash[tg.s + ":" + tg.f] = { t: performance.now(), c: GOOD }; } else pr.miss++;
+    pr.i++; pr.ok = 0; pr.wrongMs = 0;
+    if (pr.i >= pr.seq.length) {
+      if (pr.loop) { pr.loops = (pr.loops || 0) + 1; pr.i = 0; pr.bpm = Math.round(pr.bpm * 1.05); $("gt-bpm").value = pr.bpm; if (pr.onLoop) pr.onLoop(pr); gtPMsg(); return; }
+      gtStopPractice(); return;
+    }
+    if (pr.onStep) pr.onStep(pr);
+    gtPMsg();
+  }
+  function gtTick(now, dt, v) {
+    var pr = GT.pr;
+    if (v) { var rn = Math.round(curSm); if (rn !== GT.lastNote) { GT.lastNote = rn; GT.noteMs = 0; GT.counted = false; } GT.noteMs += dt; if (GT.solo && GT.noteMs > 90 && !GT.counted) { GT.counted = true; if (gtInScale(rn)) GT.inS++; else GT.outS++; } }
+    else { GT.lastNote = null; }
+    if (!pr) return;
+    var tg = pr.seq[pr.i]; if (!tg) return;
+    var near = v && Math.abs(curSm - tg.m) < 0.45;
+    if (pr.click) {
+      if (near) pr.beatHit = true;
+      if (now >= pr.beatAt) { var P = 60000 / pr.bpm; metClick(ac.currentTime + 0.01, pr.i % 4 === 0); var h = pr.beatHit; pr.beatHit = false; pr.beatAt += P; if (pr.started) gtAdvance(h); else pr.started = true; }
+    } else {
+      if (near) { pr.ok += dt; if (pr.ok > 90) gtAdvance(true); }
+      else if (v && Math.round(curSm) !== tg.m && Math.abs(curSm - tg.m) > 0.6) { pr.wrongMs += dt; if (pr.wrongMs > 300) { pr.fumble = (pr.fumble || 0) + 1; pr.wrongMs = -100000; } }
+      else pr.ok = 0;
+    }
+  }
+  function gtHear(seq, bpm) {
+    ensureContext().then(function () { return loadSamples("guitar"); }).then(function () {
+      var t0 = ac.currentTime + 0.05, P = 60 / (bpm || 100);
+      seq.forEach(function (n, i) { synth(ac, output(), "guitar", n.m, t0 + (n.at != null ? n.at : i) * P, Math.max(0.25, (n.d || 1) * P * 1.1)); });
+      var dur = (seq.length ? (seq[seq.length - 1].at != null ? seq[seq.length - 1].at + (seq[seq.length - 1].d || 1) : seq.length) : 0) * P;
+      ignoreUntil = Math.max(ignoreUntil, performance.now() + dur * 1000 + 300);
+    });
+  }
+  /* ---------- solo jam: drums + bass + chords in your key, scale lit, chord tones circled ---------- */
+  var GT_PROG = [
+    ["Minor: i – VI – III – VII", "m", [[0, "m"], [8, ""], [3, ""], [10, ""]]], ["Minor: i – iv – v", "m", [[0, "m"], [5, "m"], [7, "m"], [0, "m"]]],
+    ["Minor: i – VII – VI – VII", "m", [[0, "m"], [10, ""], [8, ""], [10, ""]]], ["12-bar blues", "7", [[0, "7"], [0, "7"], [0, "7"], [0, "7"], [5, "7"], [5, "7"], [0, "7"], [0, "7"], [7, "7"], [5, "7"], [0, "7"], [7, "7"]]],
+    ["Major: I – V – vi – IV", "M", [[0, ""], [7, ""], [9, "m"], [5, ""]]], ["Major: I – IV – V – IV", "M", [[0, ""], [5, ""], [7, ""], [5, ""]]],
+    ["One chord vamp (minor)", "m", [[0, "m"], [0, "m"]]], ["Spanish: i – VII – VI – V", "m", [[0, "m"], [10, ""], [8, ""], [7, ""]]]
+  ];
+  function gtSoloStart() {
+    if (GT.solo) { gtSoloStop(); return; }
+    var go = function () {
+      var P = GT_PROG[+$("gt-prog").value || 0], key = gtKey(), bpm = clamp(+$("gt-sbpm").value || 90, 50, 200), bus = ac.createGain(); bus.gain.value = 0.6; bus.connect(master());
+      ["bass", "rhodes", "nylon"].forEach(function (x) { loadSamples(x).then(null, function () {}); });
+      GT.inS = GT.outS = 0;
+      GT.solo = { P: P, key: key, bpm: bpm, bus: bus, sty: $("gt-sty").value, next: ac.currentTime + 0.15, beat: 0, chord: null, iv: null };
+      GT.solo.iv = setInterval(gtSoloSched, 30); $("gt-solo").textContent = "Stop the jam";
+      var S = gtScale()[0], fits = P[1] === "m" ? /minpent|blues|minor|dorian|harm|phryg|egypt/.test(S) : P[1] === "7" ? /minpent|blues|majblues|mixo|majpent/.test(S) : /majpent|major|majblues|mixo/.test(S);
+      $("gt-smsg").textContent = "Jamming in " + nm(key) + " (" + P[0] + "). " + (fits ? "" : "Tip: " + (P[1] === "M" ? "Major pentatonic" : "Minor pentatonic") + " fits these chords best. ") + "Solo over it!";
+    };
+    ensureContext().then(function () { if (!running) startMic().then(function (ok) { if (ok) go(); }); else go(); });
+  }
+  function gtSoloStop() { var S2 = GT.solo; if (!S2) return; clearInterval(S2.iv); try { S2.bus.gain.setTargetAtTime(0, ac.currentTime, 0.1); } catch (e) {} GT.solo = null; $("gt-solo").textContent = "Start the jam"; var n = GT.inS + GT.outS; $("gt-smsg").textContent = n ? "Nice jam! " + n + " notes · " + Math.round(GT.inS / n * 100) + "% inside the scale." : "Jam stopped."; gtDraw(); }
+  function gtSoloSched() {
+    var S2 = GT.solo; if (!S2) return; var P = 60 / S2.bpm, ct = ac.currentTime, sw2 = S2.sty === "blues" ? 0.66 : 0.5;
+    while (S2.next < ct + 0.15) {
+      var t = S2.next, b = S2.beat, bar = Math.floor(b / 4), bt = b % 4, ch = S2.P[2][bar % S2.P[2].length], root = (S2.key + ch[0]) % 12, q = ch[1], ivs = q === "m" ? [0, 3, 7] : q === "7" ? [0, 4, 7, 10] : [0, 4, 7], bus = S2.bus, sty = S2.sty;
+      if (bt === 0) {
+        (function (rt, iv2, at) { setTimeout(function () { if (GT.solo) { GT.solo.chord = { pcs: iv2.map(function (x) { return (rt + x) % 12; }), name: nm(rt) + (q === "m" ? "m" : q === "7" ? "7" : "") }; $("gt-smsg").textContent = "Now: " + GT.solo.chord.name + " · next: " + (function () { var c2 = S2.P[2][(bar + 1) % S2.P[2].length]; return nm((S2.key + c2[0]) % 12) + (c2[1] === "m" ? "m" : c2[1] === "7" ? "7" : ""); })(); } }, Math.max(0, (at - ac.currentTime) * 1000)); })(root, ivs, t);
+        try { ivs.forEach(function (x) { synth(ac, bus, sty === "cumbia" || sty === "ballad" ? "nylon" : "rhodes", 52 + ((root + x - 4 + 24) % 12), t, P * (sty === "ballad" ? 4 : 1.8)); }); } catch (e) {}
+      }
+      try {
+        var bn = 28 + ((root - 4 + 12) % 12);
+        if (sty === "cumbia") { if (bt === 0 || bt === 2) synth(ac, bus, "bass", bn + (bt === 2 ? 7 : 0), t, P * 0.8); dKick(t, bt % 2 === 0 ? 0.7 : 0.3); dShake(t, 0.5); dShake(t + P / 2, 0.6); if (bt % 2 === 1) dRim(t + P / 2, 0.4); }
+        else if (sty === "ballad") { if (bt === 0 || bt === 2) synth(ac, bus, "bass", bn, t, P * 1.8); if (bt === 0) dKick(t, 0.5); if (bt === 2) dRim(t, 0.35); dHat(t, 0.2); }
+        else if (sty === "funk") { synth(ac, bus, "bass", bn + (bt === 3 ? 12 : 0), t, P * 0.4); if (bt === 0 || bt === 2) dKick(t, 0.8); if (bt === 1 || bt === 3) dSnare(t, 0.6); dHat(t, 0.4); dHat(t + P / 4, 0.25); dHat(t + P / 2, 0.35); dHat(t + P * 0.75, 0.25); }
+        else { synth(ac, bus, "bass", bn, t, P * 0.9); if (bt === 0 || bt === 2) dKick(t, 0.8); if (bt === 1 || bt === 3) dSnare(t, 0.6); dHat(t, 0.4); dHat(t + P * sw2, 0.3); }
+      } catch (e) {}
+      S2.beat++; S2.next += P;
+    }
+  }
+  /* ---------- original licks (written in A minor / G major positions, moved to your key) ---------- */
+  /* each note: [string 0=low E .. 5=high E, fret, start beat, length in beats] */
+  var GT_LICKS = [
+    { st: "Blues", name: "Slow bend-style turnaround", k: 9, n: [[3, 7, 0, 1], [2, 7, 1, 0.5], [2, 5, 1.5, 0.5], [1, 7, 2, 0.5], [1, 5, 2.5, 0.5], [0, 8, 3, 0.5], [0, 5, 3.5, 1.5]] },
+    { st: "Blues", name: "Blue note slide", k: 9, n: [[2, 5, 0, 0.5], [2, 6, 0.5, 0.25], [2, 7, 0.75, 1], [3, 5, 2, 0.5], [3, 7, 2.5, 0.5], [4, 5, 3, 1]] },
+    { st: "Rock", name: "Box 1 run up", k: 9, n: [[0, 5, 0, 0.5], [0, 8, 0.5, 0.5], [1, 5, 1, 0.5], [1, 7, 1.5, 0.5], [2, 5, 2, 0.5], [2, 7, 2.5, 0.5], [3, 5, 3, 0.5], [3, 7, 3.5, 0.5], [4, 5, 4, 0.5], [4, 8, 4.5, 0.5], [5, 5, 5, 1]] },
+    { st: "Rock", name: "Repeating triplet", k: 9, n: [[5, 8, 0, 0.33], [5, 5, 0.33, 0.33], [4, 8, 0.67, 0.33], [5, 8, 1, 0.33], [5, 5, 1.33, 0.33], [4, 8, 1.67, 0.33], [5, 8, 2, 0.33], [5, 5, 2.33, 0.33], [4, 8, 2.67, 0.33], [4, 5, 3, 1]] },
+    { st: "Minor ballad", name: "Sad falling phrase", k: 9, n: [[4, 8, 0, 1.5], [4, 5, 1.5, 0.5], [3, 7, 2, 1], [3, 5, 3, 0.5], [2, 7, 3.5, 0.5], [2, 5, 4, 2]] },
+    { st: "Cumbia", name: "Bouncy minor riff", k: 9, n: [[2, 7, 0, 0.5], [2, 7, 0.5, 0.5], [3, 5, 1, 0.5], [3, 7, 1.5, 0.5], [2, 7, 2, 0.5], [2, 5, 2.5, 0.5], [1, 7, 3, 1]] },
+    { st: "Spanish", name: "Flamenco cadence", k: 9, n: [[3, 5, 0, 0.5], [3, 3, 0.5, 0.5], [3, 2, 1, 0.5], [2, 5, 1.5, 0.5], [2, 3, 2, 0.5], [2, 2, 2.5, 0.5], [1, 5, 3, 0.5], [1, 4, 3.5, 1.5]] },
+    { st: "Worship / pop", name: "Major pentatonic climb", k: 7, n: [[0, 3, 0, 0.5], [0, 5, 0.5, 0.5], [1, 2, 1, 0.5], [1, 5, 1.5, 0.5], [2, 2, 2, 0.5], [2, 5, 2.5, 0.5], [3, 2, 3, 0.5], [3, 4, 3.5, 1.5]] },
+    { st: "Worship / pop", name: "Sweet hook", k: 7, n: [[4, 3, 0, 0.5], [4, 5, 0.5, 0.5], [5, 3, 1, 1], [4, 5, 2, 0.5], [4, 3, 2.5, 0.5], [3, 4, 3, 1]] },
+    { st: "Country / folk", name: "Major run down", k: 7, n: [[5, 5, 0, 0.5], [5, 3, 0.5, 0.5], [4, 5, 1, 0.5], [4, 3, 1.5, 0.5], [3, 4, 2, 0.5], [3, 2, 2.5, 0.5], [2, 5, 3, 0.5], [2, 2, 3.5, 0.5], [1, 5, 4, 1]] },
+    { st: "Funk", name: "Muted sixteenth groove", k: 9, n: [[2, 7, 0, 0.25], [2, 7, 0.5, 0.25], [2, 5, 0.75, 0.25], [1, 7, 1, 0.5], [2, 7, 2, 0.25], [2, 7, 2.5, 0.25], [3, 5, 2.75, 0.25], [2, 7, 3, 0.5]] },
+    { st: "Ballad", name: "Long-note melody", k: 7, n: [[3, 4, 0, 2], [3, 2, 2, 1], [2, 5, 3, 1], [3, 2, 4, 3]] }
+  ];
+  function gtLickNotes(i) {
+    var L2 = GT_LICKS[i], tun = gtTun(), sh = ((gtKey() - L2.k) % 12 + 12) % 12; if (sh > 7) sh -= 12;
+    var notes = L2.n.map(function (x) { return { s: x[0], f: x[1] + sh, at: x[2], d: x[3] }; });
+    var mn = Math.min.apply(null, notes.map(function (n) { return n.f; })); if (mn < 0) notes.forEach(function (n) { n.f += 12; });
+    var mx = Math.max.apply(null, notes.map(function (n) { return n.f; })); if (mx > 15) notes.forEach(function (n) { n.f -= 12; });
+    notes.forEach(function (n) { n.m = tun[n.s] + n.f; });
+    return notes;
+  }
+  function gtLeave() { gtStopPractice(true); gtSoloStop(); }
+  (function () {
+    gtFill(); gtInfo();
+    var redo = function () { gtShapeFill(); gtInfo(); gtDraw(); };
+    $("gt-key").addEventListener("change", function () { prefs.gtKey = +this.value; savePrefs(); gtStopPractice(true); redo(); });
+    $("gt-scale").addEventListener("change", function () { prefs.gtScale = this.value; savePrefs(); gtStopPractice(true); redo(); });
+    $("gt-shape").addEventListener("change", function () { prefs.gtShape = +this.value; savePrefs(); gtStopPractice(true); gtInfo(); gtDraw(); });
+    $("gt-lab").addEventListener("change", function () { prefs.gtLab = this.value; savePrefs(); gtDraw(); });
+    $("gt-tun").addEventListener("change", function () { prefs.gtTun = this.value; savePrefs(); redo(); });
+    $("gt-hear").addEventListener("click", function () { var sh = gtCurShape() || gtShapes()[0]; gtHear(gtSeqFor(sh, $("gt-dir").value), +$("gt-bpm").value * 2 || 140); });
+    $("gt-go").addEventListener("click", function () {
+      if (GT.pr) { gtStopPractice(); return; }
+      if (prefs.gtShape < 0) { prefs.gtShape = 0; $("gt-shape").value = 0; gtInfo(); }
+      gtStartPractice(gtSeqFor(gtCurShape(), $("gt-dir").value), "Shape " + (+prefs.gtShape + 1));
+    });
+    $("gt-conn").addEventListener("click", function () {
+      var sh = gtShapes(), seq = [], marks = [];
+      sh.forEach(function (x, i) { marks.push(seq.length); gtSeqFor(x, "ud").forEach(function (n) { seq.push({ s: n.s, f: n.f, m: n.m, box: i }); }); });
+      gtStartPractice(seq, "All shapes, 1 → " + sh.length, false, { onStep: function (pr) { var b = pr.seq[pr.i].box; if (b !== +prefs.gtShape) { prefs.gtShape = b; $("gt-shape").value = b; gtInfo(); } } });
+      prefs.gtShape = 0; $("gt-shape").value = 0; gtInfo();
+    });
+    $("gt-solo").addEventListener("click", gtSoloStart);
+    $("gt-prog").addEventListener("change", function () { prefs.gtProg = +this.value; savePrefs(); });
+    var showLick = function () { var notes = gtLickNotes(+$("gt-lick").value); notes.forEach(function (n, i) { n.ix = i; }); gtStopPractice(true); GT.lickView = notes; $("gt-lmsg").textContent = GT_LICKS[+$("gt-lick").value].name + " in " + nm(gtKey()) + " · " + notes.length + " notes. Tap Hear it, then Practice it."; gtDraw(); };
+    $("gt-lick").addEventListener("change", showLick); $("gt-f-lick").addEventListener("toggle", function () { if ($("gt-f-lick").open) showLick(); else gtDraw(); });
+    $("gt-lhear").addEventListener("click", function () { gtHear(gtLickNotes(+$("gt-lick").value), +$("gt-bpm").value || 70); });
+    $("gt-lgo").addEventListener("click", function () {
+      if (GT.pr && GT.pr.pos) { gtStopPractice(); $("gt-lgo").textContent = "Practice it"; return; }
+      var notes = gtLickNotes(+$("gt-lick").value);
+      gtStartPractice(notes, GT_LICKS[+$("gt-lick").value].name, true, $("gt-loop").checked ? { loop: true, onLoop: function (pr) { $("gt-lmsg").textContent = "Round " + (pr.loops + 1) + " at " + pr.bpm + " BPM"; } } : null);
+      $("gt-lgo").textContent = "Stop";
+    });
+    window.addEventListener("resize", gtDraw);
+    (function loop() { if (!$("panel-guitar").hidden) gtDraw(); requestAnimationFrame(loop); })();
   })();
 
   /* ---------- 2D note effects at the arrow tip: sparkles, lasers, fire ---------- */
