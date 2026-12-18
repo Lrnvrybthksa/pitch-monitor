@@ -418,7 +418,7 @@ body.lay-focus #trace-card { position: relative; }
       <label class="filebtn" style="flex:1">1. Original vocals<input type="file" id="cp-f1" accept="audio/*"></label>
       <label class="filebtn" style="flex:1">2. My cover<input type="file" id="cp-f2" accept="audio/*"></label>
     </div>
-      <p class="small" style="margin:4px 0 0;opacity:.8">Recent files: tap to load as the original (first row) or your cover (second row). The app keeps a copy of your last 10 files on this device.</p>
+      <p class="small" style="margin:4px 0 0;opacity:.8">Recent files: tap to load as the original (first row) or your cover (second row). The app keeps a copy of your last 15 files on this device. Tap Organize… to label them (vocals, backing, mix, my take) or ⭐ keep one. Files you opened before load instantly (⚡).</p>
       <div id="rc-cp1" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
       <div id="rc-cp2" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
       <details class="mini" id="cps-box"><summary><b>Saved comparisons</b></summary>
@@ -3521,7 +3521,7 @@ body.lay-focus #trace-card { position: relative; }
       .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
       .then(function (b) {
         if (b.duration > 600) { st.textContent = "That file is over 10 minutes. Try a shorter one."; return null; }
-        return analyzeBuffer(b, function (p) { st.textContent = "Finding the notes… " + Math.round(p * 100) + "%"; }).then(function (r) {
+        return analyzeCached(file, b, function (p) { st.textContent = p >= 1 ? "Opening…" : "Finding the notes… " + Math.round(p * 100) + "%"; }).then(function (r) {
           song.buf = b; song.track = r.track; song.hop = r.hop; song.conf = r.conf; $("pm-box").hidden = false; $("pm-out").hidden = true; song.dur = b.duration; song.offset = 0;
           var pts = [], voicedN = 0;
           r.track.forEach(function (m, i) { pts.push({ t: i * r.hop * 1000 + 40, m: m, g: true, r: null }); if (m != null) voicedN++; });
@@ -3600,7 +3600,7 @@ body.lay-focus #trace-card { position: relative; }
     return ensureContext().then(function () { return file.arrayBuffer(); })
       .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
       .then(function (buf) {
-        return analyzeBuffer(buf, function (f) { $("cp-msg").textContent = "Finding the pitches in " + (which === "a" ? "the original" : "your cover") + "… " + Math.round(f * 100) + "%"; })
+        return analyzeCached(file, buf, function (f) { $("cp-msg").textContent = "Finding the pitches in " + (which === "a" ? "the original" : "your cover") + "… " + Math.round(f * 100) + "%"; })
           .then(function (r) { if (which === "a") CP.beat = null; CP.segCache = {}; CP.loop = null; CP[which] = { buf: buf, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), file: file }; CP["t" + which] = r.track; CP.hop = r.hop; });
       })
       .then(function () {
@@ -4044,7 +4044,7 @@ body.lay-focus #trace-card { position: relative; }
       if (i >= files.length) return finish();
       $("bt-msg").textContent = "Reading " + files[i].name + (files.length > 1 ? " (" + (i + 1) + " of " + files.length + ")" : "") + "…";
       files[i].arrayBuffer().then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
-        .then(function (b) { var t = { buf: b, playBuf: null, node: null, gain: null, name: files[i].name.replace(/\.[^.]+$/, "").slice(0, 40), vol: 100, mute: false }; BKT.tracks.push(t); added.push(t); next(i + 1); })
+        .then(function (b) { var t = { buf: b, playBuf: null, node: null, gain: null, name: files[i].name.replace(/\.[^.]+$/, "").slice(0, 40), vol: 100, mute: false, file: files[i] }; BKT.tracks.push(t); added.push(t); next(i + 1); })
         .catch(function () { bad++; next(i + 1); });
     }
     function finish() {
@@ -5192,7 +5192,7 @@ body.lay-focus #trace-card { position: relative; }
     };
     if (t.track) { use(); return; }
     swMsg("Finding the notes in " + t.name + "… 0%");
-    analyzeBuffer(t.buf, function (p) { swMsg("Finding the notes in " + t.name + "… " + Math.round(p * 100) + "%"); }).then(function (r) { t.track = r.track; t.hop = r.hop; if (sel.value === v) use(); }, function () { swMsg("Couldn't read that track."); sel.value = "main"; });
+    analyzeCached(t.file, t.buf, function (p) { swMsg("Finding the notes in " + t.name + "… " + Math.round(p * 100) + "%"); }).then(function (r) { t.track = r.track; t.hop = r.hop; if (sel.value === v) use(); }, function () { swMsg("Couldn't read that track."); sel.value = "main"; });
   });
   $("sw-bleed").value = String(prefs.bleed == null ? 1 : prefs.bleed); $("sw-bleed").addEventListener("change", function () { prefs.bleed = +this.value; savePrefs(); BL.q = []; BL.lv = []; BL.cap = 0; BL.R = null; BL.show = 0; });
   $("sw-cin").value = String(prefs.swCin || 0); $("sw-cin").addEventListener("change", function () { prefs.swCin = +this.value; savePrefs(); });
@@ -12954,7 +12954,7 @@ body.lay-focus #trace-card { position: relative; }
     if (AP.busy) return; var t = BKT.tracks.filter(function (x) { return !x.env || !x.track; })[0]; if (!t) { apFill(true); return; }
     AP.busy = true; if (!t.env) apEnv(t);
     var nm2 = t.name; $("ap-msg").textContent = "Mapping " + nm2 + "… 0%";
-    analyzeBuffer(t.buf, function (p) { $("ap-msg").textContent = "Mapping " + nm2 + "… " + Math.round(p * 100) + "%"; }).then(function (r) {
+    analyzeCached(t.file, t.buf, function (p) { $("ap-msg").textContent = "Mapping " + nm2 + "… " + Math.round(p * 100) + "%"; }).then(function (r) {
       t.track = r.track; t.hop = r.hop; var v = 0, act = 0; for (var i = 0; i < t.track.length; i++) if (t.track[i] != null) v++; for (i = 0; i < t.env.length; i++) if (t.env[i] > 0.15) act++;
       t.voiced = act ? v * t.hop / (act * t.envHop) : 0; if (!t.view) t.view = t.voiced > 0.6 ? "line" : "lane";
       AP.busy = false; $("ap-msg").textContent = "Done mapping " + nm2 + "."; apMap();
@@ -14106,14 +14106,14 @@ body.lay-focus #trace-card { position: relative; }
   if (prefs.ghost == null) prefs.ghost = true; if (prefs.vVib == null) prefs.vVib = true;
   visUI(); hmPaint();
 
-  /* ======================= Files kept on this device: last 10 files + saved comparisons (IndexedDB) ======================= */
+  /* ======================= Files kept on this device: last 15 files + saved comparisons (IndexedDB) ======================= */
   var FDB = { db: null };
   function fdb() {
     if (FDB.db) return Promise.resolve(FDB.db);
     return new Promise(function (res, rej) {
       if (!window.indexedDB) return rej(new Error("no indexedDB"));
-      var rq = indexedDB.open("pitchy-files", 1);
-      rq.onupgradeneeded = function () { var d = rq.result; if (!d.objectStoreNames.contains("recent")) d.createObjectStore("recent", { keyPath: "id" }); if (!d.objectStoreNames.contains("cmp")) d.createObjectStore("cmp", { keyPath: "id" }); };
+      var rq = indexedDB.open("pitchy-files", 2);
+      rq.onupgradeneeded = function () { var d = rq.result; if (!d.objectStoreNames.contains("an")) d.createObjectStore("an", { keyPath: "id" }); if (!d.objectStoreNames.contains("recent")) d.createObjectStore("recent", { keyPath: "id" }); if (!d.objectStoreNames.contains("cmp")) d.createObjectStore("cmp", { keyPath: "id" }); };
       rq.onsuccess = function () { FDB.db = rq.result; res(FDB.db); }; rq.onerror = function () { rej(rq.error); };
     });
   }
@@ -14122,36 +14122,109 @@ body.lay-focus #trace-card { position: relative; }
   function fdbDel(store, id) { return fdb().then(function (d) { return new Promise(function (res) { var tx = d.transaction(store, "readwrite"); tx.objectStore(store).delete(id); tx.oncomplete = function () { res(); }; tx.onerror = function () { res(); }; }); }); }
   function fdbGet(store, id) { return fdb().then(function (d) { return new Promise(function (res) { var r = d.transaction(store).objectStore(store).get(id); r.onsuccess = function () { res(r.result); }; r.onerror = function () { res(null); }; }); }); }
   function mb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
-  /* remember a picked file (keeps a copy of it on this device; the 10 most recent stay) */
+  /* remember a picked file (keeps a copy of it on this device; the 15 most recent stay, plus ⭐ kept ones) */
   function recentRemember(file) {
     if (!file || !file.size) return;
     var id = file.name + "|" + file.size;
     if (navigator.storage && navigator.storage.persist && !FDB.asked) { FDB.asked = true; try { navigator.storage.persist(); } catch (e) {} }
-    fdbPut("recent", { id: id, name: file.name, size: file.size, type: file.type, at: Date.now(), blob: file }).then(function () {
-      return fdbAll("recent").then(function (all) { all.sort(function (a, b) { return b.at - a.at; }); return Promise.all(all.slice(10).map(function (r) { return fdbDel("recent", r.id); })); });
+    fdbGet("recent", id).then(function (old) {
+      var rec = { id: id, name: file.name, size: file.size, type: file.type, at: Date.now(), blob: file, kind: old && old.kind, kindAuto: old ? old.kindAuto : null, label: old && old.label, pin: old && old.pin };
+      if (!rec.kind && !rec.kindAuto) rec.kindAuto = fileKindByName(file.name);
+      return fdbPut("recent", rec);
+    }).then(function () {
+      return fdbAll("recent").then(function (all) { all.sort(function (a, b) { return b.at - a.at; }); var un = all.filter(function (r) { return !r.pin; }); return Promise.all(un.slice(15).map(function (r) { fdbDel("an", r.id + "|" + AN_V); return fdbDel("recent", r.id); })); });
     }).then(recentRender, function () {});
   }
   function recentFile(id) { return fdbGet("recent", id).then(function (r) { if (!r) throw new Error("gone"); fdbPut("recent", Object.assign({}, r, { at: Date.now() })).then(recentRender); return new File([r.blob], r.name, { type: r.type || r.blob.type }); }); }
-  var RECENT_SLOTS = [["rc-song", function (f) { songLoadFile(f); }], ["rc-bt", function (f) { btAdd([f]); }], ["rc-cp1", function (f) { cpStop(); cpLoad("a", f); }], ["rc-cp2", function (f) { cpStop(); cpLoad("b", f); }]];
+  var RECENT_SLOTS = [["rc-song", function (f) { songLoadFile(f); }, ["vocals", "mix"]], ["rc-bt", function (f) { btAdd([f]); }, ["backing", "stem"]], ["rc-cp1", function (f) { cpStop(); cpLoad("a", f); }, ["vocals", "mix"]], ["rc-cp2", function (f) { cpStop(); cpLoad("b", f); }, ["take"]]];
+  var FKIND = { vocals: ["🎤", "Vocals"], backing: ["🎸", "Backing / instrumental"], mix: ["🎵", "Full mix"], take: ["🙋", "My take"], stem: ["🥁", "Stem (bass, drums…)"], other: ["📄", "Other"] };
+  /* guess what a file is from its name */
+  function fileKindByName(n) {
+    n = n.toLowerCase();
+    if (/my take|mi toma|\btake\b|cover|_cover|grabaci|recording|\bmine\b/.test(n)) return "take";
+    if (/instrumental|karaoke|backing|pista|no[ _-]?vocals?|sin voz|minus|accompan|music only|_inst\b|beat/.test(n)) return "backing";
+    if (/vocals?|\bvoc|voc\d|voz|acapella|a cappella|\bvox\b|singer|lead/.test(n)) return "vocals";
+    if (/\b(bass|bajo|drums?|bater|piano|guitar|guitarra|keys|strings|other)\b/.test(n)) return "stem";
+    return null;
+  }
+  /* guess from the sound after analysis: lots of silence between sung phrases = vocals; little singing-like pitch = backing; otherwise a full mix */
+  function fileKindBySound(buf, track) {
+    var d = buf.getChannelData(0), step = 2048, q = 0, n = 0, i, k, frames = [];
+    for (i = 0; i + step <= d.length; i += step * 4) { var s2 = 0; for (k = 0; k < step; k += 8) s2 += d[i + k] * d[i + k]; frames.push(Math.sqrt(s2 / (step / 8))); }
+    var srt = frames.slice().sort(function (a, b) { return a - b; }), top = srt[Math.floor(srt.length * 0.95)] || 1; frames.forEach(function (e) { if (e < top * 0.03) q++; n++; });
+    var quiet = n ? q / n : 0, v = 0; track.forEach(function (m) { if (m != null) v++; }); var vf = track.length ? v / track.length : 0;
+    if (vf < 0.18) return "backing";
+    if (quiet > 0.22 && vf / Math.max(0.05, 1 - quiet) > 0.55) return "vocals";
+    return "mix";
+  }
+  function fileId(f) { return f && f.name ? f.name + "|" + f.size : null; }
+  function recKind(r) { return r.kind || r.kindAuto || "other"; }
   function recentRender() {
     fdbAll("recent").then(function (all) {
-      all.sort(function (a, b) { return b.at - a.at; });
+      all.sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at; });
       RECENT_SLOTS.forEach(function (sl) {
         var box = $(sl[0]); if (!box) return;
         box.innerHTML = ""; box.hidden = !all.length;
         if (!all.length) return;
+        var pref = sl[2], list = all.slice().sort(function (a, b) { var pa = pref.indexOf(recKind(a)) >= 0 ? 0 : 1, pb = pref.indexOf(recKind(b)) >= 0 ? 0 : 1; return pa - pb || (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at; });
         var cap = document.createElement("span"); cap.className = "small"; cap.style.opacity = ".8"; cap.textContent = "Recent:"; box.appendChild(cap);
-        all.forEach(function (r) {
-          var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-          b.textContent = r.name.replace(/\.[^.]+$/, "").slice(0, 28); b.title = r.name + " · " + mb(r.size) + " · " + new Date(r.at).toLocaleString();
+        list.forEach(function (r) {
+          var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" + (pref.indexOf(recKind(r)) < 0 ? ";opacity:.6" : "");
+          b.textContent = FKIND[recKind(r)][0] + " " + (r.pin ? "⭐" : "") + (r.label || r.name.replace(/\.[^.]+$/, "")).slice(0, 28); b.title = FKIND[recKind(r)][1] + " · " + r.name + " · " + mb(r.size) + " · " + new Date(r.at).toLocaleString();
           b.addEventListener("click", function () { recentFile(r.id).then(sl[1], function () { recentRender(); }); });
           box.appendChild(b);
         });
-        var cl = document.createElement("button"); cl.type = "button"; cl.className = "ghost"; cl.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px;opacity:.7"; cl.textContent = "Clear";
-        cl.addEventListener("click", function () { Promise.all(all.map(function (r) { return fdbDel("recent", r.id); })).then(recentRender); });
-        box.appendChild(cl);
+        var og = document.createElement("button"); og.type = "button"; og.className = "ghost"; og.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px"; og.textContent = "Organize…";
+        og.addEventListener("click", function () { recentOrganize(box, all); });
+        box.appendChild(og);
       });
     }, function () { RECENT_SLOTS.forEach(function (sl) { var b = $(sl[0]); if (b) b.hidden = true; }); });
+  }
+  function recentOrganize(box, all) {
+    var ex = box.querySelector(".rc-org"); if (ex) { ex.remove(); return; }
+    var pnl = document.createElement("div"); pnl.className = "rc-org"; pnl.style.cssText = "flex:1 1 100%;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:4px";
+    pnl.innerHTML = '<p class="small" style="margin:0">Your last 15 files (⭐ ones are kept even when older). Set what each file is, rename it, or remove it. ⚡ = notes already found (opens instantly).</p>';
+    fdbAll("an").then(function (an) {
+      var have = {}; an.forEach(function (x) { have[x.fid] = 1; });
+      all.forEach(function (r) {
+        var row = document.createElement("div"); row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px;align-items:center";
+        var nmI = document.createElement("input"); nmI.type = "text"; nmI.value = r.label || r.name.replace(/\.[^.]+$/, ""); nmI.title = r.name; nmI.style.cssText = "min-width:0;font-size:13px;padding:4px 6px";
+        nmI.addEventListener("change", function () { r.label = this.value.trim() || null; fdbPut("recent", r).then(recentRender); });
+        var ks = document.createElement("select"); ks.style.cssText = "font-size:12px;padding:3px"; Object.keys(FKIND).forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = FKIND[k][0] + " " + FKIND[k][1]; ks.appendChild(o); }); ks.value = recKind(r);
+        ks.addEventListener("change", function () { r.kind = this.value; fdbPut("recent", r).then(recentRender); });
+        var pin = document.createElement("button"); pin.type = "button"; pin.className = "ghost"; pin.style.cssText = "padding:3px 7px;min-height:0;font-size:13px"; pin.textContent = (r.pin ? "⭐" : "☆") + (have[r.id] ? "⚡" : ""); pin.title = "Keep this file";
+        pin.addEventListener("click", function () { r.pin = !r.pin; fdbPut("recent", r).then(function () { recentRender(); }); this.textContent = (r.pin ? "⭐" : "☆") + (have[r.id] ? "⚡" : ""); });
+        var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.style.cssText = "padding:3px 7px;min-height:0;font-size:13px"; del.textContent = "✕";
+        del.addEventListener("click", function () { fdbDel("an", r.id + "|" + AN_V); fdbDel("recent", r.id).then(function () { row.remove(); recentRender(); }); });
+        row.appendChild(nmI); row.appendChild(ks); row.appendChild(pin); row.appendChild(del); pnl.appendChild(row);
+      });
+      var cl = document.createElement("button"); cl.type = "button"; cl.className = "ghost"; cl.style.cssText = "align-self:flex-start;padding:4px 10px;font-size:12px"; cl.textContent = "Clear all (keeps ⭐)";
+      cl.addEventListener("click", function () { Promise.all(all.filter(function (r) { return !r.pin; }).map(function (r) { fdbDel("an", r.id + "|" + AN_V); return fdbDel("recent", r.id); })).then(recentRender); });
+      pnl.appendChild(cl); box.appendChild(pnl);
+    });
+  }
+  /* ---------- analysis cache: the notes found in a file are kept, so picking it again opens instantly ---------- */
+  var AN_V = "a1";
+  function analyzeCached(file, buf, onProgress) {
+    var fid = fileId(file); if (!fid) return analyzeBuffer(buf, onProgress);
+    var key = fid + "|" + AN_V;
+    return fdbGet("an", key).then(function (c) {
+      if (c && c.n && Math.abs(c.dur - buf.duration) < 0.05) {
+        var tr = new Array(c.n), cf = c.cf ? new Array(c.n) : null; for (var i = 0; i < c.n; i++) { var v = c.tr[i]; tr[i] = v !== v ? null : v; if (cf) cf[i] = c.cf[i]; }
+        if (onProgress) onProgress(1); return { track: tr, hop: c.hop, conf: cf, cached: true };
+      }
+      throw 0;
+    }).then(null, function () {
+      return analyzeBuffer(buf, onProgress).then(function (r) {
+        try {
+          var n = r.track.length, tr = new Float32Array(n), cf = new Float32Array(n); for (var i = 0; i < n; i++) { tr[i] = r.track[i] == null ? NaN : r.track[i]; cf[i] = r.conf ? r.conf[i] || 0 : 0; }
+          fdbPut("an", { id: key, fid: fid, n: n, hop: r.hop, dur: buf.duration, tr: tr, cf: r.conf ? cf : null, at: Date.now() });
+          var kd = fileKindBySound(buf, r.track);
+          fdbGet("recent", fid).then(function (rec) { if (rec && !rec.kind && (!rec.kindAuto || rec.kindAuto === "other")) { rec.kindAuto = kd; fdbPut("recent", rec).then(recentRender); } });
+        } catch (e) {}
+        return r;
+      });
+    });
   }
 
   /* ---------- Compare: saved comparisons (both files + timing + settings) ---------- */
