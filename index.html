@@ -1595,6 +1595,7 @@ body.lay-focus #trace-card { position: relative; }
         
         <input type="search" id="skin-q" placeholder="Search skins (red, blue, light…)" style="width:100%;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--text);font-size:15px"><div id="theme-grid"></div>
         <label class="fld">On pitch / off pitch colors<select id="pcol-sel"><option value="">Match the skin</option><option value="green">Green / white</option><option value="blue">Blue / white</option><option value="red">Red / white</option><option value="teal">Teal / white</option><option value="classic">Classic green / yellow</option></select></label>
+        <label class="fld">Off pitch color<select id="offc-sel"><option value="">Match the skin's colors</option><option value="white">White (old look)</option><option value="skin">Skin's original</option></select></label>
         <details class="dsub"><summary>Your own colors</summary>
         <label class="pick">Background<input type="color" id="c-bg"></label>
         <label class="pick">Text<input type="color" id="c-text"></label>
@@ -1762,6 +1763,23 @@ body.lay-focus #trace-card { position: relative; }
   function mix(a, b, t) { var x = rgbOf(a), y = rgbOf(b); return hexOf([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]); }
   function lum(h) { var c = rgbOf(h); return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; }
   function inkFor(h) { return lum(h) > 0.55 ? "#0a0a0a" : "#ffffff"; }
+  /* off-pitch color that fits the skin: colorful (not white), clearly different from the on-pitch color, the chart and the song line */
+  function satOf(c) { var x = rgbOf(c); return (Math.max(x[0], x[1], x[2]) - Math.min(x[0], x[1], x[2])) / 255; }
+  function hueRot(c, deg, L, S) {
+    var x = rgbOf(c), r = x[0] / 255, g = x[1] / 255, b = x[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), h = 0, d = mx - mn;
+    if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+    h = ((h + deg) % 360 + 360) % 360;
+    var C = (1 - Math.abs(2 * L - 1)) * S, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m = L - C / 2, rr = [0, 0, 0], k = Math.floor(h / 60);
+    rr = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][k] || [C, X, 0];
+    return hexOf([(rr[0] + m) * 255, (rr[1] + m) * 255, (rr[2] + m) * 255]);
+  }
+  function offTheme(t, good, chart, dark, skinOff) {
+    var guide = mix(good, t.bg, 0.45), L = dark ? 0.64 : 0.42;
+    var cands = [skinOff, t.accent, t.note, hueRot(good, 150, L, 0.9), hueRot(good, -150, L, 0.9), hueRot(good, 180, L, 0.9), hueRot(good, 120, L, 0.95), hueRot(good, -110, L, 0.95)];
+    for (var i = 0; i < cands.length; i++) { var c = cands[i]; if (!c || c.charAt(0) !== "#" || c.length !== 7) continue;
+      if (satOf(c) > 0.38 && dist(c, good) > 140 && dist(c, chart) > 130 && dist(c, guide) > 110 && dist(c, t.text) > 60) return c; }
+    return hueRot(good, 180, L, 1);
+  }
   function dist(a, b) { var x = rgbOf(a), y = rgbOf(b); return Math.sqrt(Math.pow(x[0] - y[0], 2) + Math.pow(x[1] - y[1], 2) + Math.pow(x[2] - y[2], 2)); }
   function rgba(h, a) { var c = rgbOf(h); return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
   function curTheme() {
@@ -1786,6 +1804,8 @@ body.lay-focus #trace-card { position: relative; }
     GOOD = t.good || "#2fd27a"; WARN = t.off || (dark ? "#ffffff" : "#c2410c");
     var PC = { green: ["#22c55e", dark ? "#ffffff" : "#111111"], blue: ["#3b82f6", dark ? "#ffffff" : "#111111"], red: ["#ff2e2e", dark ? "#ffffff" : "#111111"], teal: ["#2dd4bf", dark ? "#ffffff" : "#111111"], classic: ["#2fd27a", "#f5c518"] }[prefs.pcol];
     if (PC) { GOOD = PC[0]; WARN = PC[1]; }
+    if (prefs.offc === "white") WARN = dark ? "#ffffff" : "#111111";
+    else if (prefs.offc !== "skin") WARN = offTheme(t, GOOD, chart, dark, WARN);
     st.setProperty("--good", GOOD); st.setProperty("--good-ink", inkFor(GOOD)); st.setProperty("--warn", WARN); st.setProperty("--warn-ink", inkFor(WARN));
     var cur = null;
     [t.text, t.accent, inkFor(t.note), GOOD].forEach(function (c) { if (!cur && dist(c, t.note) > 90 && dist(c, chart) > 90) cur = c; });
@@ -12397,6 +12417,7 @@ body.lay-focus #trace-card { position: relative; }
     $("ds-open").addEventListener("click", function () { all().forEach(function (d) { d.open = true; }); });
     $("ds-close").addEventListener("click", function () { all().forEach(function (d) { d.open = false; }); });
   })();
+  $("offc-sel").value = prefs.offc || ""; $("offc-sel").addEventListener("change", function () { prefs.offc = this.value; savePrefs(); applyTheme(); });
   $("pcol-sel").value = prefs.pcol || ""; $("pcol-sel").addEventListener("change", function () { prefs.pcol = this.value; savePrefs(); applyTheme(); });
   $("c-reset").addEventListener("click", function () { prefs.theme = { id: "midnight" }; savePrefs(); applyTheme(); });
   var SWITCHES = [
