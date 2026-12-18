@@ -543,7 +543,7 @@ body.lay-focus #trace-card { position: relative; }
       <label class="fld">Speed (same pitch)<select id="sp-speed"><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>100% (normal)</option><option value="1.1">110%</option><option value="1.25">125%</option></select></label>
       <label class="fld">Loop<select id="sp-loop"><option value="0">Off</option><option value="5">5 s from here</option><option value="10">10 s from here</option><option value="15">15 s from here</option><option value="30">30 s from here</option><option value="ab">My A–B</option></select></label>
       <label class="fld">Match within<select id="sp-tol"><option value="0">Auto (±35¢)</option><option value="10">±10¢</option><option value="25">±25¢</option><option value="50">±50¢</option><option value="100">±100¢</option></select></label>
-      <label class="fld">Song line<select id="sp-line"><option value="real">Real pitch (like Compare)</option><option value="notes">Note blocks</option></select></label>
+      <label class="fld">Song line<select id="sp-line"><option value="real">Real pitch (like Compare)</option><option value="center">Center (vibrato smoothed out)</option><option value="notes">Note blocks</option></select></label>
       <label class="fld">Metronome<select id="sp-met"><option value="0">Off</option><option value="1">On</option><option value="0.5">Half time</option><option value="2">Double time</option></select></label>
       <label class="fld">BPM<input type="number" id="sp-bpm" min="40" max="240" step="0.5" placeholder="auto"></label>
       <label class="fld">Hear the melody<select id="sp-hear"><option value="orig">As recorded</option><option value="both">Recording + instrument</option><option value="notes">Instrument only</option></select></label>
@@ -3338,9 +3338,17 @@ body.lay-focus #trace-card { position: relative; }
     function at(ix) { return sc[((ix % n) + n) % n] + 12 * Math.floor(ix / n); }
     return r - pc + at(best + d);
   }
+  /* the singer's line with the vibrato averaged out (0.36 s window, about two wobbles): keeps slides and phrasing */
+  var SCEN = { tr: null, c: null };
+  function songCenter() {
+    if (SCEN.tr === song.track && SCEN.c) return SCEN.c;
+    var tr = song.track, n = tr.length, half = Math.max(2, Math.round(0.18 / song.hop)), c = new Array(n), i, j;
+    for (i = 0; i < n; i++) { if (tr[i] == null) { c[i] = null; continue; } var s0 = 0, k = 0; for (j = i - 1; j >= i - half && j >= 0 && tr[j] != null; j--) { s0 += tr[j]; k++; } for (j = i; j <= i + half && j < n && tr[j] != null; j++) { s0 += tr[j]; k++; } c[i] = s0 / k; }
+    SCEN.tr = tr; SCEN.c = c; return c;
+  }
   function trackAt(sec, raw) {
     if (!song.track || sec < 0 || sec > song.dur) return null;
-    var v = prefs.songLine === "notes" && NM.on && !$("nm-box").hidden ? nmNoteAt(sec) : song.track[Math.round((sec - 0.04) / song.hop)];
+    var v = prefs.songLine === "notes" && NM.on && !$("nm-box").hidden ? nmNoteAt(sec) : (prefs.songLine === "center" ? songCenter() : song.track)[Math.round((sec - 0.04) / song.hop)];
     if (v == null) return null;
     return song.duet && !raw ? duetNote(v + song.shift, song.duet) : v + song.shift;
   }
