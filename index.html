@@ -1637,6 +1637,10 @@ body.lay-focus #trace-card { position: relative; }
       <p class="dgrp">Practice</p>
       <div id="drawer-slot" style="display:flex;flex-direction:column;gap:10px"></div>
       <p class="dgrp">App</p>
+      <details class="dsec" id="ds-mic"><summary>Microphone</summary><div class="dsec-body">
+        <label class="fld">Listen with<select id="mic-sel"><option value="auto">Auto (built-in mic when Bluetooth is connected)</option></select></label>
+        <p class="small" id="mic-msg" style="margin:4px 0 0">Bluetooth headphones switch to phone-call sound (quieter, flatter music) when their own mic is used. Auto listens with your phone or tablet's built-in mic instead, so the music keeps its normal sound.</p>
+      </div></details>
       <details class="dsec" id="ds-fn"><summary>File names</summary><div class="dsec-body">
         <p class="small" style="margin:0">Used for every take, MP3/WAV, and picture you save. The same box also shows next to the take and Compare downloads.</p>
         <div class="fn-box" style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:10px;padding:8px">
@@ -12215,18 +12219,40 @@ body.lay-focus #trace-card { position: relative; }
     else if (name === "NotFoundError") msg.textContent = "No microphone found on this device.";
     else msg.textContent = "Couldn't start the microphone. Open the page in Chrome or Safari, or use Analyze a recording in Settings.";
   }
+  /* which mic: a chosen one, or (Auto) the built-in mic whenever the default is a Bluetooth headset, so headphones stay in music mode */
+  var MIC_BT = /bluetooth|headset|hands-?free|airpods|buds|beats|bose|sony wh|jbl|\bhfp\b|\bbt\b/i;
+  function micConstraints(id) { var c = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }; if (id) c.deviceId = { exact: id }; return { audio: c }; }
+  function micFill(list, curLabel) {
+    var sel = $("mic-sel"), v = prefs.micId || "auto"; sel.innerHTML = '<option value="auto">Auto (built-in mic when Bluetooth is connected)</option>';
+    list.forEach(function (d, i) { var o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || "Microphone " + (i + 1); sel.appendChild(o); });
+    sel.value = [].some.call(sel.options, function (o) { return o.value === v; }) ? v : "auto";
+    if (curLabel) $("mic-msg").textContent = "Listening with: " + curLabel + ". Bluetooth headphones switch to phone-call sound when their own mic is used; Auto picks the built-in mic instead.";
+  }
+  function micPick(s) {
+    if (!navigator.mediaDevices.enumerateDevices) return Promise.resolve(s);
+    return navigator.mediaDevices.enumerateDevices().then(function (ds) {
+      var ins = ds.filter(function (d) { return d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications"; }), tr = s.getAudioTracks()[0], lab = tr ? tr.label : "";
+      micFill(ins, lab);
+      if ((prefs.micId || "auto") !== "auto" || !MIC_BT.test(lab)) return s;
+      var built = ins.filter(function (d) { return d.label && !MIC_BT.test(d.label); })[0]; if (!built) return s;
+      s.getTracks().forEach(function (t) { t.stop(); });
+      return navigator.mediaDevices.getUserMedia(micConstraints(built.deviceId)).then(function (s2) { micFill(ins, (s2.getAudioTracks()[0] || {}).label || built.label); msg.textContent = "Using the built-in mic so your Bluetooth headphones keep their music sound."; return s2; }, function () { return navigator.mediaDevices.getUserMedia(micConstraints(null)); });
+    }, function () { return s; });
+  }
   function startMic() {
     msg.textContent = "";
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micError({ name: "SecurityError" }); return Promise.resolve(false); }
     audioMode("play-and-record");
     return ensureContext().then(function () {
-      return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    }).then(function (s) {
+      var id = prefs.micId && prefs.micId !== "auto" ? prefs.micId : null;
+      return navigator.mediaDevices.getUserMedia(micConstraints(id)).then(null, function (e) { if (id) return navigator.mediaDevices.getUserMedia(micConstraints(null)); throw e; });
+    }).then(micPick).then(function (s) {
       stream = s; srcNode = ac.createMediaStreamSource(s); srcNode.connect(analyser);
       begin(); recStart(s); return true;
     }).then(null, function (e) { micError(e); return false; });
   }
   toggle.addEventListener("click", function () { if (running) stopAll(); else startMic(); });
+  $("mic-sel").addEventListener("change", function () { prefs.micId = this.value; savePrefs(); if (running) { stopAll(); setTimeout(startMic, 150); } });
 
   $("file").addEventListener("change", function (e) {
     var file = e.target.files && e.target.files[0];
