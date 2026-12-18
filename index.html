@@ -866,7 +866,15 @@ body.lay-focus #trace-card { position: relative; }
       <button type="button" class="ghost" id="ex-skip">Skip note</button>
     </div>
     <p>Headphones keep the played notes and the metronome out of the mic.</p>
-  </section>
+    <details class="builder" id="vc-box" style="margin:8px 0 0"><summary><b>Vibrato and dynamics coach</b> · vibrato, loudness and intensity drills</summary><div style="margin-top:8px">
+      <label class="fld">Drill<select id="vc-drill"></select></label>
+      <p class="small" id="vc-info" style="margin:4px 0"></p>
+      <div class="row"><button type="button" id="vc-go">Start the drill</button><button type="button" class="ghost" id="vc-hear">Hear the target vibrato</button></div>
+      <p class="small" style="margin:4px 0">Uses the root note above as your note. Follow the gold ghost wave on the chart; the loudness lane at the bottom shows your loudness (green) and the target (gold dashes).</p>
+      <p class="small" id="vc-now" style="margin:4px 0;min-height:1.2em;font-weight:600"></p>
+      <p class="small" id="vc-sum" style="margin:4px 0"></p>
+    </div></details>
+</section>
 
   <section class="panel" id="panel-jam" hidden>
     <label class="fld">Shelf (which grooves to browse)<select id="gv-shelf"></select></label>
@@ -11384,6 +11392,7 @@ body.lay-focus #trace-card { position: relative; }
 
   /* ---------- modes ---------- */
   function modeRef(now) {
+    if (VC.on) return vcRef(now);
     if (mode === "target") return targetMidi;
     if (mode === "guitar" && GT.pr) return GT.pr.seq[GT.pr.i] ? GT.pr.seq[GT.pr.i].m : null;
     if (mode === "song" && song.track && song.playing) { var sv = trackAt(songTime() - songLag()); return sv != null && prefs.harmGrade && harmSemi() ? sv + harmSemi() : sv; }
@@ -11781,6 +11790,7 @@ body.lay-focus #trace-card { position: relative; }
     ctx2d.lineWidth = 4;
     ncDraw(ctx2d, xOf, yOf, w, h / (hi2 - lo2), now);
     vibDraw(ctx2d, xOf, yOf, w, now);
+    if (VC.on) try { vcDraw(ctx2d, w, h, now, xOf, yOf); } catch (e) {}
     if (bandKind()) band2Draw(ctx2d, w, h, now);
     if (lvAny()) lv2Draw(ctx2d, w, h, now, xOf, yOf, nowFrac < 1 ? xOf(now) : w - 4, hasPitch && now - lastVoice < 120);
     if (hasPitch || FX2.p.length) fx2Draw(ctx2d, nowFrac < 1 ? xOf(now) : w - 4, yOf(curSm), w, h, now, prefs.lcm && prefs.lcm !== "pitch" ? noteCol(curSm) : lineCol(curSm, curGood), hasPitch && now - lastVoice < 120);
@@ -12152,7 +12162,7 @@ body.lay-focus #trace-card { position: relative; }
         if (prefs.band) bandTick(now, lvl, blv);
         if (f > 0) f = glitchGuard(now, f);
         if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
-        ghostTick(now); duckTick(now); leakShow(now); lvTick(now, dt, f > 0); if (mode === "guitar") gtTick(now, dt, f > 0);
+        ghostTick(now); duckTick(now); leakShow(now); lvTick(now, dt, f > 0); vcTick(now, dt, f > 0); if (mode === "guitar") gtTick(now, dt, f > 0);
       }
       if (daysDirty && now - lastSave > 5000) saveDays();
     }
@@ -13518,6 +13528,143 @@ body.lay-focus #trace-card { position: relative; }
     (function loop() { requestAnimationFrame(loop); if (!$("panel-studio").hidden) { try { stMixDraw(); stEqDraw(); stSndDraw(); } catch (e) {} var nw = SWP.on ? swNow() : null; $("st-now").textContent = nw && nw.c ? "▶ " + SWS.secs[nw.si].t + " · bar " + (nw.bar + 1) + " · " + nw.c.name : ""; } })();
   })();
   function stLeave() { if (SWP.on && mode !== "songw") swStop(); }
+
+  /* ---------- Vibrato & dynamics coach (Exercises tab): guided drills with a ghost vibrato wave and a loudness lane on the chart ---------- */
+  var VC_DRILLS = [
+    ["find", "Vibrato: find your vibrato", "Hold the note and let it wobble gently. Aim for the green zone: 4.5–7 wobbles a second, ±20–60¢."],
+    ["ladder", "Vibrato: speed ladder 4 → 5 → 6 per second", "Wobble with the clicks: slow, then a bit faster, then like most singers (~6/s)."],
+    ["onoff", "Vibrato: straight ↔ vibrato", "2 s straight (no wobble), then 2 s vibrato. Control means turning it on and off."],
+    ["width", "Vibrato: narrow ↔ wide", "First a small wobble (±20¢), then a big one (±60¢), same speed."],
+    ["slide", "Vibrato: keep it while sliding down", "Slide down a third slowly and keep the vibrato going the whole way, like in the songs you study."],
+    ["match", "Vibrato: match the song's vibrato", "Matches the vibrato measured from the song you loaded (or a classic ballad vibrato: 5.8/s ±41¢)."],
+    ["swell", "Dynamics: swell soft → loud → soft", "Messa di voce: start soft, grow to strong, come back soft — keep the pitch steady."],
+    ["steps", "Dynamics: soft / loud steps", "Alternate soft and loud every 2 seconds on the same note."],
+    ["build", "Intensity: build in 4 steps", "Get a little stronger every 2 seconds: soft, medium-soft, medium-strong, strong."],
+    ["strong", "Intensity: strong steady hold", "Hold a strong, full sound for 5 seconds without going sharp or shaky."],
+    ["accent", "Intensity: accents on the click", "Short strong pushes on each click, softer in between (like emphasis on key words)."]
+  ];
+  var VC = { on: false, d: null, t0: 0, root: 60, segs: [], log: [], loudRef: null, soft: null, song: null, lastClick: 0, osc: null };
+  function vcSongVib() {
+    if (!song.track || !song.track.length) return null;
+    if (VC.song && VC.song.tr === song.track) return VC.song;
+    var tr = song.track, hop = song.hop, k = Math.max(3, Math.round(0.3 / hop) | 1), w = Math.round(0.6 / hop), rates = [], amps = [], i, j;
+    var run = []; var flush = function () {
+      if (run.length * hop < 0.8) { run = []; return; }
+      var tre = run.map(function (x, q) { var s = 0, n = 0; for (var z = Math.max(0, q - (k >> 1)); z <= Math.min(run.length - 1, q + (k >> 1)); z++) { s += run[z]; n++; } return s / n; });
+      for (var s0 = k; s0 + w < run.length - k; s0 += w >> 1) { var zc = 0, sq = 0; for (j = s0; j < s0 + w; j++) { var d = run[j] - tre[j], d0 = run[j - 1] - tre[j - 1]; if ((d > 0) !== (d0 > 0)) zc++; sq += d * d; } var rate = zc / 2 / (w * hop), amp = Math.sqrt(sq / w) * 141; if (rate >= 4 && rate <= 8.5 && amp >= 20) { rates.push(rate); amps.push(amp); } }
+      run = [];
+    };
+    for (i = 0; i < tr.length; i++) { if (tr[i] == null) flush(); else run.push(tr[i] * 1); } flush();
+    if (rates.length < 6) return null;
+    var med = function (a) { a = a.slice().sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+    VC.song = { tr: song.track, rate: med(rates), w: med(amps), n: rates.length }; return VC.song;
+  }
+  /* segments: from (s) to (s), pitch offset from the root at start/end, vibrato target, loudness target 0..1 at start/end */
+  function vcPlan(id) {
+    var V = function (r, w) { return { on: true, r: r, w: w }; }, S = { on: false }, A = null, segs = [];
+    var add = function (dur, cue, o0, o1, vib, l0, l1, clk) { var a = segs.length ? segs[segs.length - 1].b : 0; segs.push({ a: a, b: a + dur, cue: cue, o0: o0 || 0, o1: o1 == null ? (o0 || 0) : o1, vib: vib, l0: l0, l1: l1 == null ? l0 : l1, clk: clk || 0 }); };
+    if (id === "find") add(12, "Hold it and let it wobble", 0, 0, { on: true, r: 5.8, w: 40, zone: true }, null);
+    else if (id === "ladder") { add(4, "Wobble 4 per second", 0, 0, V(4, 40), null, null, 4); add(4, "5 per second", 0, 0, V(5, 40), null, null, 5); add(4, "6 per second", 0, 0, V(6, 40), null, null, 6); }
+    else if (id === "onoff") { for (var i = 0; i < 4; i++) { add(2, "Straight — no wobble", 0, 0, S, null); add(2, "Vibrato!", 0, 0, V(5.8, 40), null); } }
+    else if (id === "width") { add(4, "Narrow wobble (±20¢)", 0, 0, V(5.8, 20), null); add(4, "Wide wobble (±60¢)", 0, 0, V(5.8, 60), null); add(4, "Narrow again", 0, 0, V(5.8, 20), null); }
+    else if (id === "slide") { add(1.5, "Start with vibrato", 0, 0, V(5.8, 40), null); add(4, "Slide down slowly — keep wobbling", 0, -4, V(5.8, 40), null); add(1.5, "Land and keep it", -4, -4, V(5.8, 40), null); add(4, "And back up", -4, 0, V(5.8, 40), null); }
+    else if (id === "match") { var sv = vcSongVib(), r = sv ? sv.rate : 5.8, w = sv ? sv.w : 41; add(3, "Hold with vibrato " + r.toFixed(1) + "/s ±" + Math.round(w) + "¢", 0, 0, V(r, w), null); add(3, "Slide down, same vibrato", 0, -2, V(r, w), null); add(3, "Hold", -2, -2, V(r, w), null); add(3, "Back up", -2, 0, V(r, w), null); }
+    else if (id === "swell") { add(3, "Start soft…", 0, 0, A, 0.15, 0.9); add(1, "Strong!", 0, 0, A, 0.9); add(3, "…and back to soft", 0, 0, A, 0.9, 0.15); add(3, "Again: grow", 0, 0, A, 0.15, 0.9); add(3, "and soften", 0, 0, A, 0.9, 0.15); }
+    else if (id === "steps") { for (var j = 0; j < 3; j++) { add(2, "Soft", 0, 0, A, 0.2); add(2, "Loud", 0, 0, A, 0.9); } }
+    else if (id === "build") { add(2, "Soft", 0, 0, A, 0.2); add(2, "Medium-soft", 0, 0, A, 0.45); add(2, "Medium-strong", 0, 0, A, 0.7); add(2, "Strong", 0, 0, A, 0.92); }
+    else if (id === "strong") add(5, "Strong and steady", 0, 0, S, 0.85);
+    else if (id === "accent") { for (var k = 0; k < 8; k++) { add(0.25, "Push!", 0, 0, A, 0.95, null, 1); add(0.75, "softer", 0, 0, A, 0.35); } }
+    return segs;
+  }
+  function vcSeg(t) { for (var i = 0; i < VC.segs.length; i++) if (t < VC.segs[i].b) return VC.segs[i]; return null; }
+  function vcRef(now) { var t = (now - VC.t0) / 1000; if (t < 0) return VC.root; var g = vcSeg(t); if (!g) return null; var f = (t - g.a) / (g.b - g.a); return VC.root + g.o0 + (g.o1 - g.o0) * f; }
+  function vcLoudTarget(t) { var g = vcSeg(t); if (!g || g.l0 == null) return null; var f = (t - g.a) / (g.b - g.a); return g.l0 + (g.l1 - g.l0) * f; }
+  /* your vibrato over the last 0.9 s: wobble around a straight-line trend (works while sliding) */
+  function vcVib(now) {
+    var pts = raw.filter(function (p) { return now - p.t <= 900; }); if (pts.length < 14 || pts[pts.length - 1].t - pts[0].t < 600) return null;
+    var n = pts.length, mt = 0, mm = 0, i; pts.forEach(function (p) { mt += p.t; mm += p.m; }); mt /= n; mm /= n; var sxy = 0, sxx = 0; pts.forEach(function (p) { sxy += (p.t - mt) * (p.m - mm); sxx += (p.t - mt) * (p.t - mt); }); var sl = sxx ? sxy / sxx : 0;
+    var d = pts.map(function (p) { return (p.m - (mm + sl * (p.t - mt))) * 100; }), zc = 0; for (i = 1; i < n; i++) if ((d[i] > 0) !== (d[i - 1] > 0)) zc++;
+    var s = d.slice().sort(function (a, b) { return a - b; }), amp = (s[Math.floor(n * 0.9)] - s[Math.floor(n * 0.1)]) / 1.9, rate = zc / 2 / ((pts[n - 1].t - pts[0].t) / 1000);
+    return { rate: rate, w: amp, on: amp >= 12 && rate >= 3.5 && rate <= 9 };
+  }
+  function vcLoud() { if (VC.loudRef == null) return null; return clamp((curDb - VC.soft) / (VC.loudRef - VC.soft), 0, 1.15); }
+  function vcTick(now, dt, v) {
+    if (!VC.on) return; var t = (now - VC.t0) / 1000;
+    if (v) { VC.dbs.push(curDb); if (VC.dbs.length > 600) VC.dbs.shift(); if (VC.dbs.length > 30) { var s = VC.dbs.slice().sort(function (a, b) { return a - b; }); VC.loudRef = Math.max(VC.loudRef || -60, s[Math.floor(s.length * 0.95)]); VC.soft = VC.loudRef - 20; } }
+    if (t < 0) { if (now - VC.lastClick > 600 && t < -0.2) { VC.lastClick = now; try { metClick(ac.currentTime + 0.01, false); } catch (e) {} } return; }
+    var g = vcSeg(t); if (!g) { vcStop(true); return; }
+    if (g.clk && now - VC.lastClick >= 1000 / g.clk - 8) { VC.lastClick = now; try { metClick(ac.currentTime + 0.01, false); } catch (e) {} }
+    var vb = v ? vcVib(now) : null, ld = v ? vcLoud() : null, okV = null, okL = null;
+    if (g.vib && vb) { if (!g.vib.on) okV = !vb.on || vb.w < 15; else if (g.vib.zone) okV = vb.on && vb.rate >= 4.5 && vb.rate <= 7 && vb.w >= 20 && vb.w <= 65; else okV = vb.on && Math.abs(vb.rate - g.vib.r) <= 0.9 && Math.abs(vb.w - g.vib.w) <= Math.max(12, g.vib.w * 0.4); }
+    var lt = vcLoudTarget(t); if (lt != null && ld != null) okL = Math.abs(ld - lt) <= 0.18;
+    VC.log.push({ t: t, v: v, vb: vb, ld: ld, okV: okV, okL: okL, pitchOk: v && curGood });
+    VC.cur = { g: g, vb: vb, ld: ld, okV: okV, okL: okL, lt: lt };
+    if (now - (VC.uiAt || 0) > 150) { VC.uiAt = now; var parts = [g.cue]; if (g.vib) parts.push(vb && vb.on ? "your vibrato " + vb.rate.toFixed(1) + "/s ±" + Math.round(vb.w) + "¢" + (okV ? " ✓" : "") : v ? "no wobble yet" + (g.vib.on ? "" : " ✓") : "…"); if (lt != null) parts.push("loudness " + (ld == null ? "—" : Math.round(ld * 100) + "%") + " (aim " + Math.round(lt * 100) + "%)" + (okL ? " ✓" : "")); $("vc-now").textContent = parts.join(" · "); }
+  }
+  function vcStart() {
+    var id = $("vc-drill").value, root = +rootSel.value || 57;
+    var go = function () {
+      VC.d = id; VC.root = root; VC.segs = vcPlan(id); VC.log = []; VC.dbs = []; VC.t0 = performance.now() + 2400; VC.on = true; VC.lastClick = 0;
+      $("vc-go").textContent = "Stop"; $("vc-sum").textContent = "";
+      try { ensureContext().then(function () { synth(ac, output(), curInst(), root, ac.currentTime + 0.05, 1.2); }); } catch (e) {}
+      $("vc-now").textContent = "Your note: " + noteLabel(root) + ". Get ready… (count-in)";
+    };
+    if (!running) startMic().then(function (ok) { if (ok) go(); }); else go();
+  }
+  function vcStop(done) {
+    if (!VC.on) return; VC.on = false; $("vc-go").textContent = "Start the drill";
+    var L = VC.log.filter(function (x) { return x.v; }), sum = [];
+    if (done && L.length) {
+      var fr = function (k) { var a = L.filter(function (x) { return x[k] != null; }); return a.length ? Math.round(a.filter(function (x) { return x[k]; }).length / a.length * 100) : null; };
+      var pv = fr("okV"), pl = fr("okL"), pp = fr("pitchOk"), vbs = L.filter(function (x) { return x.vb && x.vb.on; });
+      if (pv != null) sum.push("vibrato on target " + pv + "% of the time");
+      if (vbs.length) { var mr = vbs.reduce(function (z, x) { return z + x.vb.rate; }, 0) / vbs.length, mw = vbs.reduce(function (z, x) { return z + x.vb.w; }, 0) / vbs.length; sum.push("your average vibrato " + mr.toFixed(1) + "/s ±" + Math.round(mw) + "¢"); }
+      if (pl != null) sum.push("loudness on target " + pl + "%");
+      if (pp != null) sum.push("pitch in tune " + pp + "%");
+      $("vc-sum").textContent = "Done! " + sum.join(" · ") + ".";
+    }
+    $("vc-now").textContent = done ? "" : "Stopped.";
+  }
+  function vcHear() {
+    var g = vcPlan($("vc-drill").value).filter(function (x) { return x.vib && x.vib.on; })[0]; if (!g) { $("vc-now").textContent = "This drill is about loudness — no vibrato demo."; return; }
+    ensureContext().then(function () {
+      var f = a4 * Math.pow(2, ((+rootSel.value || 57) - 69) / 12), o = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), gg = ac.createGain(), t0 = ac.currentTime + 0.05;
+      o.type = "triangle"; o.frequency.value = f; l.frequency.value = g.vib.r; lg.gain.value = g.vib.w; l.connect(lg); lg.connect(o.detune); o.connect(gg); gg.connect(output());
+      gg.gain.setValueAtTime(0.0001, t0); gg.gain.exponentialRampToValueAtTime(0.25, t0 + 0.1); gg.gain.setTargetAtTime(0.0001, t0 + 2.6, 0.15);
+      o.start(t0); l.start(t0); o.stop(t0 + 3.2); l.stop(t0 + 3.2); ignoreUntil = Math.max(ignoreUntil, performance.now() + 3300);
+      $("vc-now").textContent = "Demo: " + g.vib.r.toFixed(1) + " wobbles/s, ±" + Math.round(g.vib.w) + "¢.";
+    });
+  }
+  /* chart overlay: ghost vibrato wave on the target ahead of you, a loudness lane at the bottom, the current cue */
+  function vcDraw(c, w, h, now, xOf, yOf) {
+    var t = (now - VC.t0) / 1000, i, x, y; c.save();
+    var x0 = Math.max(34, xOf(now - 1500)), x1 = w;
+    c.strokeStyle = rgba("#ffd54f", 0.75); c.lineWidth = 2; c.setLineDash([]); c.beginPath(); var pen = false;
+    for (x = x0; x <= x1; x += 2) {
+      var tm = now + (x - xOf(now)) / (xOf(now + 1000) - xOf(now)) * 1000, tt = (tm - VC.t0) / 1000, g = tt < 0 ? VC.segs[0] : vcSeg(tt); if (!g) { pen = false; continue; }
+      var f = (Math.max(0, tt) - g.a) / (g.b - g.a), base = VC.root + g.o0 + (g.o1 - g.o0) * clamp(f, 0, 1), wob = g.vib && g.vib.on ? Math.sin(tt * 2 * Math.PI * g.vib.r) * g.vib.w / 100 : 0;
+      y = yOf(base + wob); if (!pen) { c.moveTo(x, y); pen = true; } else c.lineTo(x, y);
+    }
+    c.stroke();
+    /* loudness lane */
+    var ly = h - 58, lh = 36; c.fillStyle = rgba(TH.chart, 0.6); c.fillRect(34, ly, w - 34, lh); c.fillStyle = TH.muted; c.font = "10px system-ui, sans-serif"; c.textAlign = "left"; c.fillText("loudness", 38, ly + 10);
+    var any = VC.segs.some(function (g) { return g.l0 != null; });
+    if (any) { c.strokeStyle = rgba("#ffd54f", 0.9); c.setLineDash([5, 4]); c.beginPath(); pen = false; for (x = x0; x <= x1; x += 3) { var tm2 = now + (x - xOf(now)) / (xOf(now + 1000) - xOf(now)) * 1000, lt = vcLoudTarget((tm2 - VC.t0) / 1000); if (lt == null) { pen = false; continue; } y = ly + lh - lt * (lh - 4); if (!pen) { c.moveTo(x, y); pen = true; } else c.lineTo(x, y); } c.stroke(); c.setLineDash([]); }
+    c.strokeStyle = GOOD; c.lineWidth = 2.5; c.beginPath(); pen = false;
+    VC.log.forEach(function (p) { var xx = xOf(VC.t0 + p.t * 1000); if (xx < 34 || p.ld == null) { pen = false; return; } var yy = ly + lh - Math.min(1, p.ld) * (lh - 4); if (!pen) { c.moveTo(xx, yy); pen = true; } else c.lineTo(xx, yy); }); c.stroke();
+    /* cue */
+    var cur = VC.cur, txt = t < 0 ? "Get ready… " + Math.ceil(-t) : cur ? cur.g.cue : "";
+    if (txt) { c.font = "700 18px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "top"; var tw = c.measureText(txt).width; c.fillStyle = rgba(TH.chart, 0.8); c.fillRect((w + 34) / 2 - tw / 2 - 10, 34, tw + 20, 28); c.fillStyle = cur && (cur.okV || cur.okL) ? GOOD : TH.text; c.fillText(txt, (w + 34) / 2, 39); }
+    if (cur && cur.vb && cur.vb.on) { c.font = "600 12px system-ui, sans-serif"; c.fillStyle = cur.okV ? GOOD : TH.muted; c.fillText("〰 " + cur.vb.rate.toFixed(1) + "/s ±" + Math.round(cur.vb.w) + "¢", (w + 34) / 2, 66); }
+    c.restore();
+  }
+  (function () {
+    var sel = $("vc-drill"); VC_DRILLS.forEach(function (d) { var o = document.createElement("option"); o.value = d[0]; o.textContent = d[1]; sel.appendChild(o); });
+    var info = function () { var d = VC_DRILLS.filter(function (x) { return x[0] === sel.value; })[0]; var sv = sel.value === "match" ? vcSongVib() : null; $("vc-info").textContent = d[2] + (sel.value === "match" ? (sv ? " From your song: " + sv.rate.toFixed(1) + "/s ±" + Math.round(sv.w) + "¢." : " (Load a song in the Song tab to match its vibrato.)") : ""); };
+    sel.addEventListener("change", info); info();
+    $("vc-go").addEventListener("click", function () { if (VC.on) vcStop(false); else vcStart(); });
+    $("vc-hear").addEventListener("click", vcHear);
+  })();
 
   /* ---------- Guitar tab: live fretboard, scale shapes in any key, practice with listening, connect shapes, solo jam, lick library ---------- */
   var GT_TUN = { std: [40, 45, 50, 55, 59, 64], dropd: [38, 45, 50, 55, 59, 64], half: [39, 44, 49, 54, 58, 63] };
