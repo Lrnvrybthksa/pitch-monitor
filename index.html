@@ -14016,11 +14016,11 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- Compare: my timestamps (pasted or marked), all spots as text, data saved inside the picture ---------- */
   CP.marks = CP.marks || [];
   function cpParseStamps(txt) {
-    var out = [], tre = /(\d{1,2}):(\d{2})(?:[.,](\d+))?(?:\s*(?:-|–|—|to|a|hasta)\s*(\d{1,2}):(\d{2}))?/, sre = /\b(\d{1,4}(?:\.\d+)?)\s*(?:s|sec|secs|seconds|segundos)\b(?:\s*(?:-|–|to)\s*(\d{1,4}(?:\.\d+)?)\s*(?:s|sec|secs|seconds|segundos)?)?/i;
-    txt.split(/\r?\n|;|•/).forEach(function (ln) {
+    var out = [], tre = /(\d{1,2}):(\d{2})(?:[.,](\d+))?(?:\s*(?:-|–|—|to|a|hasta)\s*(\d{1,2}):(\d{2}))?/, sre = /^\s*(?:[-*•>]+\s*|\d+[.)]\s+)?(?:at|@|around|en|a los|al)?\s*(\d{1,4}(?:\.\d+)?)\s*(?:s|sec|secs|seconds|segundos)\b(?:\s*(?:-|–|to)\s*(\d{1,4}(?:\.\d+)?)\s*(?:s|sec|secs|seconds|segundos)?)?/i;
+    txt.split(/\r?\n|;|•/).forEach(function (ln) { ln = ln.replace(/\t+/g, " ");
       var m = tre.exec(ln), t, e = null, rest;
       if (m) { t = +m[1] * 60 + +m[2] + (m[3] ? +("0." + m[3]) : 0); if (m[4] != null) e = +m[4] * 60 + +m[5]; rest = ln.replace(m[0], " "); }
-      else { m = sre.exec(ln); if (!m) return; t = +m[1]; if (m[2] != null) e = +m[2]; rest = ln.replace(m[0], " "); }
+      else { m = sre.exec(ln); if (!m) { /* a line with no time (table cells copied one per line): add it to the timestamp above */ var lt = out[out.length - 1], extra = ln.replace(/\t+/g, " ").replace(/\s+/g, " ").trim(); if (lt && extra && !/^(timestamp|time|note|observation|tiempo|nota)s?$/i.test(extra)) lt.note = (lt.note ? lt.note + " " : "") + extra; if (lt) lt.note = lt.note.slice(0, 160); return; } t = +m[1]; if (m[2] != null) e = +m[2]; rest = ln.replace(m[0], " "); }
       rest = rest.replace(/\b(?:at|around|en|a los|al)\s+(?=\s|$)/ig, " "); var note = rest.replace(/^[\s\-–—:*·•>#\d.)]+/, "").replace(/^(?:at|around|en|a los|al)\b\s*/i, "").replace(/^\s*(?:at|around|en)\s*$/i, "").replace(/\s+/g, " ").trim().slice(0, 120);
       out.push({ t: t, len: e != null && e > t ? e - t : cpSpotLen(), note: note, src: "paste" });
     });
