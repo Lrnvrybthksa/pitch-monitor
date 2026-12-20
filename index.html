@@ -534,6 +534,7 @@ body.lay-focus #trace-card { position: relative; }
     <p id="yt-msg">The video plays here and your voice is drawn on the chart underneath. Wear headphones so the mic doesn't hear the song.</p>
     <div class="ytlist" id="yt-list" hidden></div>
     <label class="filebtn">Or chart an audio file<input type="file" id="song-file" accept="audio/*"></label>
+    <label class="check" style="margin:2px 0"><input type="checkbox" id="an-vox"> Focus on the lead vocal (full songs with music)</label>
     <div id="rc-song" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
     <p id="song-status">A voice-only recording works best. The app maps its notes onto the chart, plays it back, and you can sing along.</p>
     <div class="row" id="song-player" hidden>
@@ -3474,7 +3475,24 @@ body.lay-focus #trace-card { position: relative; }
   /* Pitch-track a whole file: mix to mono, thin to about 16 kHz, then YIN every 32 ms. */
   /* ---------- file pitch tracking (upgraded): clean downsample, rumble filter, several pitch guesses per frame,
      then the most likely path through them (fixes octave mistakes), confidence per frame ---------- */
-  function yinCands(x, sr, fmin, fmax) {
+  /* Overtone score for a pitch: a voice's harmonics (f, 2f, 3f...) are all strong, so add up the spectrum at each one and
+     subtract what sits half way between them (which keeps it from preferring a note an octave too low). */
+  var VX = { re: new Float64Array(1024), im: new Float64Array(1024), mag: new Float32Array(513), win: null };
+  function vxSpectrum(x) {
+    var n = 1024, i, m = Math.min(n, x.length), re = VX.re, im = VX.im;
+    if (!VX.win) { VX.win = new Float32Array(n); for (i = 0; i < n; i++) VX.win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n); }
+    for (i = 0; i < n; i++) { re[i] = i < m ? x[i] * VX.win[i] : 0; im[i] = 0; }
+    yinFFT(re, im, false);
+    for (i = 0; i <= 512; i++) VX.mag[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+    return VX.mag;
+  }
+  function vxSal(mag, f, sr) {
+    var bin = 1024 / sr, s = 0, w = 1, h, top = 0.45 * sr;
+    function at(fq) { var b = fq * bin, b0 = Math.floor(b), fr = b - b0; return b0 + 1 > 512 ? 0 : mag[b0] * (1 - fr) + mag[b0 + 1] * fr; }
+    for (h = 1; h <= 10 && h * f < top; h++) { s += w * (at(h * f) - 0.5 * at((h - 0.5) * f)); w *= 0.82; }
+    return s;
+  }
+  function yinCands(x, sr, fmin, fmax, vox) {
     var W = x.length >> 1, tMin = Math.max(2, Math.floor(sr / fmax)), tMax = Math.min(W - 2, Math.ceil(sr / fmin)), d = yinDiff(x, tMax + 1), c = new Float32Array(tMax + 2), t, run = 0, out = [];
     for (t = 1; t <= tMax + 1; t++) { var s = d[t]; run += s; c[t] = run ? s * t / run : 1; }
     for (t = tMin; t <= tMax; t++) {
@@ -3487,8 +3505,65 @@ body.lay-focus #trace-card { position: relative; }
        ghost an octave or more below; clearly shallower dips get no such head start, so overtones of a smeared voice can't win */
     var minD = 9, rg = 0; out.forEach(function (o) { if (o.d < minD) minD = o.d; });
     out.forEach(function (o) { if (o.d <= minD + 0.12) o.d = o.d + 0.1 * rg++; else o.d = o.d + 0.12; });
+    if (vox) {
+      /* lead vocal focus: favour the pitch whose overtones carry the most sound in the singing range, and add the strongest
+         such pitch as a guess when YIN missed it (a voice buried under chords often gives no clean YIN dip) */
+      var mag = vxSpectrum(x), smax = 0, peaks = [], f, sv, prev = -1, prev2 = -1;
+      for (f = 75; f < 1150; f *= 1.0072) {
+        sv = vxSal(mag, f, sr); if (sv > smax) smax = sv;
+        if (prev > prev2 && prev >= sv && prev > 0) peaks.push({ f: f / 1.0072, s: prev });
+        prev2 = prev; prev = sv;
+      }
+      if (smax > 0) {
+        peaks.sort(function (p, q) { return q.s - p.s; });
+        peaks.slice(0, 2).forEach(function (pk) {
+          if (pk.s < 0.6 * smax || out.some(function (o) { return Math.abs(1200 * Math.log2(o.f / pk.f)) < 60; })) return;
+          var tt = Math.round(sr / pk.f); if (tt < 2 || tt > tMax) return;
+          out.push({ f: pk.f, d: c[tt] + 0.12 });
+        });
+        out.forEach(function (o) {
+          var rel = Math.max(0, vxSal(mag, o.f, sr)) / smax;
+          o.d += 0.55 * (1 - rel) + (o.f < 80 ? 0.2 : 0);
+        });
+      }
+    }
     out.sort(function (p, q) { return p.d - q.d; });
     return out.slice(0, 6);
+  }
+  /* Center-channel focus for full songs. Lead vocals are almost always mixed dead center, while guitars, keys, pads and
+     reverb are spread left and right. For each slice of time and each frequency, sound that is equally loud and in step on
+     both sides is kept; sound leaning to one side is turned down. Returns null for a mono or near-mono file (a voice memo,
+     a split-out vocal), so those are analysed exactly as before. */
+  function centerOnly(L, R) {
+    var n = L.length, i, k, el = 0, es = 0;
+    for (i = 0; i < n; i++) { var m = L[i] + R[i], sd = L[i] - R[i]; el += m * m; es += sd * sd; }
+    if (es < 0.003 * el) return null;
+    /* two mics a few cm apart (a phone or camera recording the room) hear the same sound a fraction of a millisecond apart,
+       so the sides line up best at a small offset. That is not a studio mix with a middle to pick out: leave it alone. */
+    var lim = Math.min(n, 16000 * 12), bestL = 0, bestV = -Infinity;
+    for (var lag = -24; lag <= 24; lag++) {
+      var acc2 = 0; for (i = Math.max(0, -lag); i < lim - Math.max(0, lag); i += 2) acc2 += L[i] * R[i + lag];
+      if (acc2 > bestV) { bestV = acc2; bestL = lag; }
+    }
+    if (bestL !== 0) return null;
+    var Nw = 1024, hop = 256, win = new Float32Array(Nw), out = new Float32Array(n), wsum = new Float32Array(n);
+    for (i = 0; i < Nw; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / Nw);
+    var lr = new Float64Array(Nw), li = new Float64Array(Nw), rr = new Float64Array(Nw), ri = new Float64Array(Nw);
+    for (var st = -Nw + hop; st < n; st += hop) {
+      for (i = 0; i < Nw; i++) { var q = st + i, w = q >= 0 && q < n ? win[i] : 0; lr[i] = w ? L[q] * w : 0; rr[i] = w ? R[q] * w : 0; li[i] = 0; ri[i] = 0; }
+      yinFFT(lr, li, false); yinFFT(rr, ri, false);
+      for (k = 0; k < Nw; k++) {
+        var cr = lr[k] * rr[k] + li[k] * ri[k], pl = lr[k] * lr[k] + li[k] * li[k], pr = rr[k] * rr[k] + ri[k] * ri[k];
+        var sim = pl + pr > 1e-12 ? 2 * cr / (pl + pr) : 0, g = sim > 0 ? sim * sim * sim * sim : 0;
+        lr[k] = 0.5 * g * (lr[k] + rr[k]); li[k] = 0.5 * g * (li[k] + ri[k]);
+      }
+      yinFFT(lr, li, true);
+      for (i = 0; i < Nw; i++) { var q2 = st + i; if (q2 >= 0 && q2 < n) { out[q2] += lr[i] / Nw * win[i]; wsum[q2] += win[i] * win[i]; } }
+    }
+    var ec = 0; for (i = 0; i < n; i++) { if (wsum[i] > 1e-6) out[i] /= wsum[i]; ec += out[i] * out[i]; }
+    /* nothing much in the middle (an unusual mix with the voice off to one side): use the normal mix */
+    if (ec < 0.04 * el / 4) return null;
+    return out;
   }
   function analyzeBuffer(b, onProgress) {
     var sr0 = b.sampleRate, D = Math.max(1, Math.round(sr0 / 16000)), sr2 = sr0 / D;
@@ -3497,12 +3572,19 @@ body.lay-focus #trace-card { position: relative; }
     var taps = D > 1 ? 31 : 1, h = new Float32Array(taps), fc = 0.45 / D, hs = 0;
     for (j = 0; j < taps; j++) { var k = j - (taps - 1) / 2, sinc = k === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * k) / (Math.PI * k), wn = 0.54 - 0.46 * Math.cos(2 * Math.PI * j / Math.max(1, taps - 1)); h[j] = sinc * wn; hs += h[j]; }
     for (j = 0; j < taps; j++) h[j] /= hs || 1;
-    var n2 = Math.floor(N / D), x = new Float32Array(n2), half = (taps - 1) >> 1;
-    for (i = 0; i < n2; i++) {
-      var c0 = i * D, acc = 0;
-      for (j = 0; j < taps; j++) { var q = c0 + j - half; if (q < 0 || q >= N) continue; acc += h[j] * (ch1 ? (ch0[q] + ch1[q]) * 0.5 : ch0[q]); }
-      x[i] = acc;
+    var n2 = Math.floor(N / D), half = (taps - 1) >> 1;
+    function thin(A, B) {
+      var y = new Float32Array(n2);
+      for (var ii = 0; ii < n2; ii++) {
+        var c0 = ii * D, acc = 0;
+        for (var jj = 0; jj < taps; jj++) { var q = c0 + jj - half; if (q < 0 || q >= N) continue; acc += h[jj] * (B ? (A[q] + B[q]) * 0.5 : A[q]); }
+        y[ii] = acc;
+      }
+      return y;
     }
+    /* lead vocal focus: in a stereo song the lead voice sits in the middle, so keep the sound that is the same on both sides */
+    var x = ch1 && prefs.anVox !== false ? centerOnly(thin(ch0, null), thin(ch1, null)) : null;
+    if (!x) x = thin(ch0, ch1);
     /* rumble filter (~65 Hz high-pass) */
     var rc = 1 / (2 * Math.PI * 65), al = rc / (rc + 1 / sr2), px = 0, py = 0;
     for (i = 0; i < n2; i++) { var xv = x[i]; py = al * (py + xv - px); px = xv; x[i] = py; }
@@ -3518,7 +3600,7 @@ body.lay-focus #trace-card { position: relative; }
       (function chunk() {
         var stop = Math.min(frames, at + 200);
         for (; at < stop; at++) {
-          var gate = gates[at], cs = level[at] > gate ? yinCands(x.subarray(at * hop, at * hop + win), sr2, 60, 4200) : [];
+          var gate = gates[at], cs = level[at] > gate ? yinCands(x.subarray(at * hop, at * hop + win), sr2, 60, 4200, prefs.anVox !== false) : [];
           /* very high notes (above about C#6): re-check at the file's full quality, the 16 kHz copy is too coarse up there */
           if (level[at] > gates[at] && D > 1 && cs.length && cs[0].f > 1100) {
             var cc = Math.round((at * hop + win / 2) * D), hw = 1024, a0 = Math.max(0, cc - hw / 2), seg = new Float32Array(hw);
@@ -5122,6 +5204,8 @@ body.lay-focus #trace-card { position: relative; }
   $("sp-inst").addEventListener("change", function () { prefs.spInst = this.value; savePrefs(); $("nm-snd").value = this.value; if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
   $("sp-follow").value = prefs.spFollow || "voice";
   $("sp-dyn").checked = prefs.spDyn !== false;
+  $("an-vox").checked = prefs.anVox !== false;
+  $("an-vox").addEventListener("change", function () { prefs.anVox = this.checked; savePrefs(); $("song-status").textContent = this.checked ? "Lead vocal focus is on: the app listens for the singer in the middle of the mix and the voice's overtones, not the band. Open the file again to re-map it." : "Lead vocal focus is off: the whole mix is analysed as it is (the old way). Open the file again to re-map it."; });
   /* separate mix: vocals (the uploaded recording) and the instrument playing the melody */
   function spIV() { return (prefs.spIV == null ? 90 : prefs.spIV) / 100; }
   function spMixUI() { var vv = mxP().vol, iv = Math.round(spIV() * 100); $("sp-vvol").value = vv; $("sp-vv").textContent = vv ? vv + "%" : "muted"; $("sp-ivol").value = iv; $("sp-iv").textContent = iv ? iv + "%" : "muted"; }
@@ -14421,10 +14505,10 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   /* ---------- analysis cache: the notes found in a file are kept, so picking it again opens instantly ---------- */
-  var AN_V = "a1";
+  var AN_V = "a2";
   function analyzeCached(file, buf, onProgress) {
     var fid = fileId(file); if (!fid) return analyzeBuffer(buf, onProgress);
-    var key = fid + "|" + AN_V;
+    var key = fid + "|" + AN_V + (prefs.anVox === false ? "-mix" : "");
     return fdbGet("an", key).then(function (c) {
       if (c && c.n && Math.abs(c.dur - buf.duration) < 0.05) {
         var tr = new Array(c.n), cf = c.cf ? new Array(c.n) : null; for (var i = 0; i < c.n; i++) { var v = c.tr[i]; tr[i] = v !== v ? null : v; if (cf) cf[i] = c.cf[i]; }
