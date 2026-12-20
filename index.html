@@ -1847,18 +1847,54 @@ body.lay-focus #trace-card { position: relative; }
   function rms(x) { var s = 0; for (var i = 0; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / x.length); }
 
   /* ---------- YIN pitch detection ---------- */
+  /* The YIN difference d[tau] = sum over the first half of (x[i] - x[i+tau])^2, worked out with an FFT
+     (same numbers as the plain double loop, several times faster: the live loop runs this 30-45 times a second).
+     d = energy of the first half + energy of the shifted half - 2 * correlation, and the correlation comes from one FFT. */
+  var YD = {};
+  function yinFFT(re, im, inv) {
+    var n = re.length, P = YD[n], i, j, k, len, half, step, p, q, tr, ti, wr, wi;
+    if (!P) {
+      P = YD[n] = { rev: new Uint32Array(n), cos: new Float64Array(n >> 1), sin: new Float64Array(n >> 1) };
+      for (i = 0, j = 0; i < n; i++) { P.rev[i] = j; var b = n >> 1; while (j & b) { j ^= b; b >>= 1; } j |= b; }
+      for (i = 0; i < n >> 1; i++) { P.cos[i] = Math.cos(2 * Math.PI * i / n); P.sin[i] = -Math.sin(2 * Math.PI * i / n); }
+    }
+    for (i = 0; i < n; i++) { j = P.rev[i]; if (i < j) { tr = re[i]; re[i] = re[j]; re[j] = tr; tr = im[i]; im[i] = im[j]; im[j] = tr; } }
+    for (len = 2; len <= n; len <<= 1) {
+      half = len >> 1; step = n / len;
+      for (i = 0; i < n; i += len) for (k = 0; k < half; k++) {
+        wr = P.cos[k * step]; wi = inv ? -P.sin[k * step] : P.sin[k * step]; p = i + k; q = p + half;
+        tr = re[q] * wr - im[q] * wi; ti = re[q] * wi + im[q] * wr;
+        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+      }
+    }
+  }
+  function yinDiff(x, tauMax) {
+    var L = x.length, W = L >> 1, M = 1, i, t;
+    while (M < W + tauMax + 1) M <<= 1;
+    var B = YD["b" + M] || (YD["b" + M] = { ar: new Float64Array(M), ai: new Float64Array(M), br: new Float64Array(M), bi: new Float64Array(M) });
+    var ar = B.ar, ai = B.ai, br = B.br, bi = B.bi, n = Math.min(L, M);
+    ar.fill(0); ai.fill(0); br.fill(0); bi.fill(0);
+    for (i = 0; i < n; i++) ar[i] = x[i];
+    for (i = 0; i < W; i++) br[i] = x[i];
+    yinFFT(ar, ai, false); yinFFT(br, bi, false);
+    for (i = 0; i < M; i++) { var r = ar[i] * br[i] + ai[i] * bi[i]; ai[i] = ai[i] * br[i] - ar[i] * bi[i]; ar[i] = r; }
+    yinFFT(ar, ai, true);
+    var d = new Float32Array(tauMax + 1), e0 = 0, et;
+    for (i = 0; i < W; i++) e0 += x[i] * x[i];
+    et = e0;
+    for (t = 1; t <= tauMax; t++) {
+      var a = x[t - 1], z = x[t + W - 1]; et += z * z - a * a;
+      var v = e0 + et - 2 * ar[t] / M; d[t] = v > 0 ? v : 0;
+    }
+    return d;
+  }
   var yinConf = 0;
   function yin(x, sr, thr, loose) {
     thr = thr || 0.15;
     var W = x.length >> 1;
     var tauMin = Math.floor(sr / 4300);
     var tauMax = Math.min(W - 1, Math.floor(sr / 40));
-    var d = new Float32Array(tauMax + 1);
-    for (var tau = 1; tau <= tauMax; tau++) {
-      var s = 0;
-      for (var i = 0; i < W; i++) { var v = x[i] - x[i + tau]; s += v * v; }
-      d[tau] = s;
-    }
+    var d = yinDiff(x, tauMax), tau;
     var c = new Float32Array(tauMax + 1), run = 0; c[0] = 1;
     for (tau = 1; tau <= tauMax; tau++) { run += d[tau]; c[tau] = run === 0 ? 1 : d[tau] * tau / run; }
     var t = -1;
@@ -3439,8 +3475,8 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- file pitch tracking (upgraded): clean downsample, rumble filter, several pitch guesses per frame,
      then the most likely path through them (fixes octave mistakes), confidence per frame ---------- */
   function yinCands(x, sr, fmin, fmax) {
-    var W = x.length >> 1, tMin = Math.max(2, Math.floor(sr / fmax)), tMax = Math.min(W - 2, Math.ceil(sr / fmin)), d = new Float32Array(tMax + 2), c = new Float32Array(tMax + 2), t, i, run = 0, out = [];
-    for (t = 1; t <= tMax + 1; t++) { var s = 0; for (i = 0; i < W; i++) { var df = x[i] - x[i + t]; s += df * df; } d[t] = s; run += s; c[t] = run ? s * t / run : 1; }
+    var W = x.length >> 1, tMin = Math.max(2, Math.floor(sr / fmax)), tMax = Math.min(W - 2, Math.ceil(sr / fmin)), d = yinDiff(x, tMax + 1), c = new Float32Array(tMax + 2), t, run = 0, out = [];
+    for (t = 1; t <= tMax + 1; t++) { var s = d[t]; run += s; c[t] = run ? s * t / run : 1; }
     for (t = tMin; t <= tMax; t++) {
       if (c[t] < c[t - 1] && c[t] <= c[t + 1] && c[t] < 0.75) {
         var a = c[t - 1], b = c[t], g = c[t + 1], den = a - 2 * b + g, sh = den ? 0.5 * (a - g) / den : 0;
@@ -11740,12 +11776,30 @@ body.lay-focus #trace-card { position: relative; }
   }
   /* whole-song mini map: the song's shape, my on/off per moment, playhead; tap to jump */
   var SMINI = { frame: 0, img: null, for: null };
+  /* Canvas sizes without a layout every frame: reading clientWidth right after moving the arrow forced the browser to lay out
+     the page again each frame. A ResizeObserver remembers the size and updates it only when it really changes. */
+  var SZ = typeof ResizeObserver === "function" ? new ResizeObserver(function (es) { es.forEach(function (e) { var t = e.target; t._sz = { w: t.clientWidth, h: t.clientHeight }; }); }) : null;
+  function cvSize(el) {
+    if (!SZ) return { w: el.clientWidth, h: el.clientHeight };
+    if (!el._sz) { el._sz = { w: el.clientWidth, h: el.clientHeight }; SZ.observe(el); }
+    return el._sz;
+  }
+  /* Run fn every frame only while a panel is showing. The loop stops when the panel is hidden and starts again
+     (watched with a MutationObserver) when it is shown, instead of waking up 60 times a second just to check. */
+  function panelLoop(id, fn) {
+    var el = $(id), on = false;
+    function loop() { if (el.hidden) { on = false; return; } requestAnimationFrame(loop); fn(); }
+    function wake() { if (!on && !el.hidden) { on = true; requestAnimationFrame(loop); } }
+    if (typeof MutationObserver === "function") new MutationObserver(wake).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+    else setInterval(wake, 500);
+    wake();
+  }
   function songMiniDraw() {
     var wrap = $("song-mini-w"), on = songPath();
     if (wrap.hidden === on) { wrap.hidden = !on; $("tz-ctl").hidden = !on; $("tc-play").hidden = !on; $("trace-note").style.display = on ? "none" : ""; }
     if (on) { var pl = song.playing ? "❚❚ Pause" : "▶ Play"; if ($("tc-play").textContent !== pl) $("tc-play").textContent = pl; }
     if (!on || (SMINI.frame++ % 4)) return;
-    var cv = $("song-mini"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+    var cv = $("song-mini"), dpr = window.devicePixelRatio || 1, cz = cvSize(cv), W = cz.w, H = cz.h; if (!W) return;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); SMINI.for = null; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     var key = (song.shift || 0) + "|" + W + "|" + TH.bg + "|" + guideCents();
@@ -11778,7 +11832,7 @@ body.lay-focus #trace-card { position: relative; }
     cv.addEventListener("pointerup", function () { dn = false; clearTimeout(hold); });
   })();
   function drawTrace() {
-    var dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    var dpr = window.devicePixelRatio || 1, csz = cvSize(canvas), w = csz.w, h = csz.h;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }
@@ -13459,7 +13513,7 @@ body.lay-focus #trace-card { position: relative; }
     $("swr-midi").addEventListener("click", swMidi);
     $("swr-f-next").addEventListener("toggle", swNextDraw);
     window.addEventListener("resize", function () { swDraw(); swNextDraw(); });
-    (function loop() { if (!$("panel-songw").hidden) { if (SWP.on) swDraw(); if ($("swr-f-next").open) swNextDraw(); capTick(performance.now()); } requestAnimationFrame(loop); })();
+    panelLoop("panel-songw", function () { if (SWP.on) swDraw(); if ($("swr-f-next").open) swNextDraw(); capTick(performance.now()); });
   })();
   function swEnter() { swAll(); }
   function swLeave() { swStop(); if (CAP.on) swCap(); }
@@ -13667,7 +13721,7 @@ body.lay-focus #trace-card { position: relative; }
     });
     $("st-vr").checked = !!prefs.stVr; $("st-vr").addEventListener("change", function () { prefs.stVr = this.checked; if (this.checked && !prefs.band) { prefs.band = "band"; if ($("band-kind")) $("band-kind").value = "band"; } savePrefs(); });
     window.addEventListener("resize", function () { stMixDraw(); stEqDraw(); });
-    (function loop() { requestAnimationFrame(loop); if (!$("panel-studio").hidden) { try { stMixDraw(); stEqDraw(); stSndDraw(); } catch (e) {} var nw = SWP.on ? swNow() : null; $("st-now").textContent = nw && nw.c ? "▶ " + SWS.secs[nw.si].t + " · bar " + (nw.bar + 1) + " · " + nw.c.name : ""; } })();
+    panelLoop("panel-studio", function () { try { stMixDraw(); stEqDraw(); stSndDraw(); } catch (e) {} var nw = SWP.on ? swNow() : null; $("st-now").textContent = nw && nw.c ? "▶ " + SWS.secs[nw.si].t + " · bar " + (nw.bar + 1) + " · " + nw.c.name : ""; });
   })();
   function stLeave() { if (SWP.on && mode !== "songw") swStop(); }
 
@@ -14108,7 +14162,7 @@ body.lay-focus #trace-card { position: relative; }
       $("gt-lgo").textContent = "Stop";
     });
     window.addEventListener("resize", gtDraw);
-    (function loop() { if (!$("panel-guitar").hidden) gtDraw(); requestAnimationFrame(loop); })();
+    panelLoop("panel-guitar", gtDraw);
   })();
 
   /* ---------- 2D note effects at the arrow tip: sparkles, lasers, fire ---------- */
