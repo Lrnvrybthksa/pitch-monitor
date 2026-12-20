@@ -866,6 +866,11 @@ body.lay-focus #trace-card { position: relative; }
       <button type="button" class="ghost" id="ex-skip">Skip note</button>
     </div>
     <p>Headphones keep the played notes and the metronome out of the mic.</p>
+    <details class="builder" id="tip-box" style="margin:8px 0 0"><summary><b>High notes and coordination tips</b> · how to go higher without straining, and connect chest to head voice</summary><div style="margin-top:8px">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small">Start note for the ▶ patterns:</span><button type="button" class="ghost" id="tip-dn" style="width:auto;min-height:0;padding:4px 10px">−½</button><b id="tip-note">C4</b><button type="button" class="ghost" id="tip-up" style="width:auto;min-height:0;padding:4px 10px">+½</button><span class="small" style="opacity:.75">Move up ½ step each round while it stays easy. Start listening to see your line.</span></div>
+      <div id="tip-list" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
+      <p class="small" style="margin:6px 0 0;opacity:.8">Stop if it hurts, tickles into a cough or your voice gets hoarse. Short sessions (10–15 min) every day beat one long push. Drink water, and warm up low and easy first.</p>
+    </div></details>
     <details class="builder" id="vc-box" style="margin:8px 0 0"><summary><b>Vibrato and dynamics coach</b> · vibrato, loudness and intensity drills</summary><div style="margin-top:8px">
       <label class="fld">Drill<select id="vc-drill"></select></label>
       <p class="small" id="vc-info" style="margin:4px 0"></p>
@@ -13740,6 +13745,61 @@ body.lay-focus #trace-card { position: relative; }
     }
     $("vc-now").textContent = done ? "" : "Stopped.";
   }
+
+  /* ---------- High notes and coordination tips, with ▶ patterns to sing along ---------- */
+  var TIP = { m: 60 };
+  var TIPS = [
+    ["High notes", [
+      ["Lighter as you go up", "Sing quieter as you climb. Higher notes need less push, not more. If the top gets louder and tighter, back off the volume and let it get thinner.", "siren"],
+      ["Narrow the vowel", "Wide vowels get harder up high. Shade them: “ah” toward “uh”, “eh” toward “ih”, “ee” toward “ih”. It keeps the throat relaxed and the note steadier.", "158"],
+      ["Start on oo or ng", "Practice the high part on “oo” or a hummed “ng” (like the end of “sing”) first, then open to the real vowel. These keep the voice light and connected.", "158"],
+      ["Chin level, neck loose", "Don’t reach up with your chin or tighten your neck for high notes. Look straight ahead; think of the note coming forward, not up.", null],
+      ["Steady air, not a push", "Breathe low (belly and sides expand), then let the air out steady like a slow leak. A sudden burst of air for the top note makes it crack or go sharp.", "swell"],
+      ["Come in from the top", "Start a phrase on the high note and slide down. Coming from above teaches the light setting first, so the note feels easier when you sing it going up.", "down"],
+      ["Short holds first", "Touch the high note for half a second, then come down. Build to 1 s, then 2 s. Singers like Luis Miguel often only stay up there about a second.", "octave"]
+    ]],
+    ["Vocal coordination (chest, mix, head)", [
+      ["Lip trills and straw", "Lip trill (“brrr”) or hum through a straw while sliding up and down. It balances air and voice so the break gets smoother without strain.", "siren"],
+      ["Sirens through the break", "Slide smoothly from low to high and back on “oo” or “ng”. Let the voice change on its own where it flips — the goal is no big jump in volume or tone.", "siren"],
+      ["Same volume across the flip", "Around E4–A4 (where your voice changes) keep the loudness even. Watch the chart: the line should stay smooth with no jump or gap at the switch.", "135"],
+      ["Bratty “nay”", "Sing “nay nay nay” a bit nasal and bratty on 1-3-5-8-5-3-1. It helps the voice stay connected (mix) as you go higher instead of flipping to airy falsetto.", "135"],
+      ["“Goog” for cracking", "If your voice cracks or gets too light, try “goog” or “gug” on 1-5-8-5-1. The dark vowel keeps the throat open and stops the flip.", "158"],
+      ["Quick octave hops", "Bounce between a low note and its octave on short “ha” or “wee”. Short and light teaches the voice to switch setting fast and land on pitch.", "octave"],
+      ["Grow and shrink one note", "Hold a comfortable note, get slowly louder then quieter without the pitch moving. It trains control of air and the voice together.", "swell"]
+    ]]
+  ];
+  var TIP_PAT = { siren: "▶ Siren", "158": "▶ 1-5-8-5-1", "135": "▶ 1-3-5-8-5-3-1", octave: "▶ Octave hops", swell: "▶ Grow and shrink", down: "▶ From the top" };
+  function tipNote() { $("tip-note").textContent = tipNm(TIP.m); }
+  function tipNm(m) { var n = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]; return n[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+  function tipPlay(kind) {
+    ensureContext().then(function () {
+      var r = TIP.m, t0 = ac.currentTime + 0.08, hz = function (m) { return a4 * Math.pow(2, (m - 69) / 12); }, end = t0;
+      function tone(fn, dur) { var o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.connect(g); g.connect(output()); fn(o, g); o.start(t0); o.stop(t0 + dur + 0.3); end = Math.max(end, t0 + dur + 0.3); }
+      if (kind === "siren") tone(function (o, g) { o.frequency.setValueAtTime(hz(r), t0); o.frequency.exponentialRampToValueAtTime(hz(r + 12), t0 + 2); o.frequency.exponentialRampToValueAtTime(hz(r), t0 + 4); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.2, t0 + 0.1); g.gain.setValueAtTime(0.2, t0 + 3.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 4.2); }, 4.2);
+      else if (kind === "swell") tone(function (o, g) { o.frequency.value = hz(r + 4); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 2.5); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 5); }, 5);
+      else {
+        var seq = kind === "158" ? [0, 7, 12, 7, 0] : kind === "135" ? [0, 4, 7, 12, 7, 4, 0] : kind === "octave" ? [0, 12, 0, 12, 0, 12, 0] : [12, 11, 9, 7, 5, 4, 2, 0], d = kind === "octave" ? 0.35 : 0.55;
+        seq.forEach(function (x, i) { synth(ac, master(), "piano", r + x, t0 + i * d, kind === "octave" ? 0.25 : d * 0.95); }); end = t0 + seq.length * d + 0.3;
+      }
+      ignoreUntil = Math.max(ignoreUntil, performance.now() + (end - ac.currentTime) * 1000);
+    });
+  }
+  (function () {
+    var box = $("tip-list");
+    TIPS.forEach(function (grp) {
+      var h = document.createElement("b"); h.textContent = grp[0]; h.style.marginTop = "4px"; box.appendChild(h);
+      grp[1].forEach(function (tp) {
+        var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--line);border-radius:10px;padding:7px 9px";
+        d.innerHTML = '<div class="small"><b></b> <span></span></div>';
+        d.querySelector("b").textContent = tp[0]; d.querySelector("span").textContent = tp[1];
+        if (tp[2]) { var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin-top:5px"; b.textContent = TIP_PAT[tp[2]]; b.addEventListener("click", function () { tipPlay(tp[2]); }); d.appendChild(b); }
+        box.appendChild(d);
+      });
+    });
+    $("tip-up").addEventListener("click", function () { TIP.m = Math.min(76, TIP.m + 1); tipNote(); });
+    $("tip-dn").addEventListener("click", function () { TIP.m = Math.max(40, TIP.m - 1); tipNote(); });
+    tipNote();
+  })();
   function vcHear() {
     var g = vcPlan($("vc-drill").value).filter(function (x) { return x.vib && x.vib.on; })[0]; if (!g) { $("vc-now").textContent = "This drill is about loudness — no vibrato demo."; return; }
     ensureContext().then(function () {
