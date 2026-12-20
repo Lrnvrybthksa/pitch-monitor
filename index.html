@@ -534,7 +534,7 @@ body.lay-focus #trace-card { position: relative; }
     <p id="yt-msg">The video plays here and your voice is drawn on the chart underneath. Wear headphones so the mic doesn't hear the song.</p>
     <div class="ytlist" id="yt-list" hidden></div>
     <label class="filebtn">Or chart an audio file<input type="file" id="song-file" accept="audio/*"></label>
-    <label class="check" style="margin:2px 0"><input type="checkbox" id="an-vox"> Focus on the lead vocal (full songs with music)</label>
+    <label class="fld" style="margin:2px 0">Finding the singer in a full song<select id="an-vox"><option value="quick">Quick vocal focus (middle of the mix + voice overtones)</option><option value="ai">AI vocal splitter (most accurate; 26 MB download the first time)</option><option value="off">Off: analyse the whole mix as it is</option></select></label>
     <div id="rc-song" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
     <p id="song-status">A voice-only recording works best. The app maps its notes onto the chart, plays it back, and you can sing along.</p>
     <div class="row" id="song-player" hidden>
@@ -3565,7 +3565,103 @@ body.lay-focus #trace-card { position: relative; }
     if (ec < 0.04 * el / 4) return null;
     return out;
   }
+  /* ---------- AI vocal splitter (optional) ----------
+     Spleeter (Deezer, MIT licence), 2-stem vocals model converted to ONNX by the sherpa-onnx project, run in the browser
+     with onnxruntime-web. Downloaded once (about 26 MB) the first time it is used, then kept by the browser.
+     The model looks at 4096-sample slices (hop 1024) of 44.1 kHz stereo, 512 slices at a time (about 12 s), and estimates
+     how loud the voice is at each of the lowest 1024 frequencies. The voice share of each frequency then keeps that much
+     of the original sound, and the kept sound is turned back into audio: a voice-only copy for the pitch finder. */
+  var AIS = { url: "https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems-int8/resolve/main/vocals.int8.onnx",
+    ort: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs", sess: null, loading: null };
+  function aisSession(onMsg) {
+    if (AIS.sess) return Promise.resolve(AIS.sess);
+    if (AIS.loading) return AIS.loading;
+    AIS.loading = import(AIS.ort).then(function (ort) {
+      AIS.T = ort; ort.env.wasm.numThreads = 1;
+      var get = typeof caches !== "undefined" ? caches.open("pm-models").then(function (c) {
+        return c.match(AIS.url).then(function (hit) {
+          if (hit) return hit.arrayBuffer();
+          if (onMsg) onMsg("Downloading the AI vocal splitter (about 26 MB, only the first time)…");
+          return fetch(AIS.url).then(function (r) { if (!r.ok) throw new Error("download " + r.status); var r2 = r.clone(); return c.put(AIS.url, r2).then(function () { return r.arrayBuffer(); }, function () { return r.arrayBuffer(); }); });
+        });
+      }, function () { return fetch(AIS.url).then(function (r) { return r.arrayBuffer(); }); }) : fetch(AIS.url).then(function (r) { return r.arrayBuffer(); });
+      return get.then(function (ab) { return ort.InferenceSession.create(new Uint8Array(ab)); });
+    }).then(function (s) { AIS.sess = s; AIS.loading = null; return s; }, function (e) { AIS.loading = null; throw e; });
+    return AIS.loading;
+  }
+  /* L, R: 44.1 kHz channels. run(Float32Array of 2*512*1024 magnitudes) -> Promise of the voice magnitudes, same layout.
+     Returns a Promise of the voice-only mono signal (same length). */
+  function aisSplit(L, R, run, onProgress) {
+    var NF = 4096, HOP = 1024, BINS = 1024, CH = 512, n = L.length, i, k, t;
+    var frames = n >= NF ? 1 + Math.floor((n - NF) / HOP) : 0, chunks = Math.ceil(frames / CH), out = new Float32Array(n), wsum = new Float32Array(n);
+    var win = new Float32Array(NF); for (i = 0; i < NF; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / NF);
+    var re = new Float64Array(NF), im = new Float64Array(NF);
+    var X = [new Float32Array(CH * BINS * 2), new Float32Array(CH * BINS * 2)], mag = new Float32Array(2 * CH * BINS);
+    function chunk(ci) {
+      if (ci >= chunks) {
+        for (i = 0; i < n; i++) if (wsum[i] > 1e-3) out[i] /= wsum[i]; else out[i] = 0;
+        return Promise.resolve(out);
+      }
+      var f0 = ci * CH, nfr = Math.min(CH, frames - f0);
+      mag.fill(0);
+      [L, R].forEach(function (A, c) {
+        var Xc = X[c];
+        for (t = 0; t < nfr; t++) {
+          var st = (f0 + t) * HOP;
+          for (i = 0; i < NF; i++) { re[i] = A[st + i] * win[i]; im[i] = 0; }
+          yinFFT(re, im, false);
+          for (k = 0; k < BINS; k++) { Xc[(t * BINS + k) * 2] = re[k]; Xc[(t * BINS + k) * 2 + 1] = im[k]; mag[c * CH * BINS + t * BINS + k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]); }
+        }
+      });
+      return run(mag).then(function (v) {
+        for (t = 0; t < nfr; t++) {
+          re.fill(0); im.fill(0);
+          for (var c = 0; c < 2; c++) {
+            var Xc = X[c], base = c * CH * BINS + t * BINS;
+            for (k = 0; k < BINS; k++) {
+              /* voice share of this frequency: voice estimate against what is left over (a soft, Wiener-style mask) */
+              var vm = v[base + k], xm = mag[base + k], am = xm - vm; if (am < 0) am = 0; if (vm < 0) vm = 0;
+              var g = vm * vm / (vm * vm + am * am + 1e-10);
+              re[k] += 0.5 * g * Xc[(t * BINS + k) * 2]; im[k] += 0.5 * g * Xc[(t * BINS + k) * 2 + 1];
+            }
+          }
+          for (k = 1; k < BINS; k++) { re[NF - k] = re[k]; im[NF - k] = -im[k]; }
+          yinFFT(re, im, true);
+          var st2 = (f0 + t) * HOP;
+          for (i = 0; i < NF; i++) { out[st2 + i] += re[i] / NF * win[i]; wsum[st2 + i] += win[i] * win[i]; }
+        }
+        if (onProgress) onProgress((ci + 1) / chunks);
+        return new Promise(function (res) { setTimeout(res, 0); }).then(function () { return chunk(ci + 1); });
+      });
+    }
+    return chunk(0);
+  }
+  /* A decoded AudioBuffer -> Promise of a mono voice-only buffer-like object for the pitch finder. */
+  function aisVoiceBuffer(b, onProgress, onMsg) {
+    var to44 = b.sampleRate === 44100 ? Promise.resolve(b) : (function () {
+      var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OAC(2, Math.ceil(b.duration * 44100), 44100), src = oc.createBufferSource();
+      src.buffer = b; src.connect(oc.destination); src.start(); return oc.startRendering();
+    })();
+    return Promise.all([aisSession(onMsg), to44]).then(function (r) {
+      var s = r[0], b4 = r[1], L = b4.getChannelData(0), R = b4.numberOfChannels > 1 ? b4.getChannelData(1) : L, T = AIS.T;
+      if (onMsg) onMsg("Splitting the voice from the music…");
+      return aisSplit(L, R, function (m) { return s.run({ x: new T.Tensor("float32", m, [2, 1, 512, 1024]) }).then(function (o) { return o.y.data; }); }, onProgress).then(function (v) {
+        return { sampleRate: 44100, length: v.length, duration: v.length / 44100, numberOfChannels: 1, getChannelData: function () { return v; } };
+      });
+    });
+  }
   function analyzeBuffer(b, onProgress) {
+    if (prefs.anSep !== "ai" || typeof window === "undefined" || !window.WebAssembly) return analyzeCore(b, onProgress);
+    var st = $("song-status"), say = function (t) { if (st) st.textContent = t; };
+    return aisVoiceBuffer(b, function (p) { onProgress(p * 0.6); }, say).then(function (vb) {
+      return analyzeCore(vb, function (p) { onProgress(0.6 + 0.4 * p); });
+    }, function (e) {
+      try { console.warn("AI vocal splitter unavailable", e); } catch (er) {}
+      AIS.fell = true; say("The AI vocal splitter couldn't load (no internet?), so the quick vocal focus was used this time.");
+      return analyzeCore(b, onProgress);
+    });
+  }
+  function analyzeCore(b, onProgress) {
     var sr0 = b.sampleRate, D = Math.max(1, Math.round(sr0 / 16000)), sr2 = sr0 / D;
     var ch0 = b.getChannelData(0), ch1 = b.numberOfChannels > 1 ? b.getChannelData(1) : null, N = b.length, i, j;
     /* mono mix, low-pass (windowed sinc) then decimate, so high sounds don't fold down into fake low notes */
@@ -3693,7 +3789,7 @@ body.lay-focus #trace-card { position: relative; }
           $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("lr-box").hidden = false; $("ap-box").hidden = false; $("song-oct").hidden = false; SOCT.n = 0; SOCT.cnt = []; SOCT.asked = false; $("soct-lbl").textContent = "As found"; $("ly-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
           if (!voicedN) { st.textContent = "I couldn't find a clear single voice in that file. If it's an instrument or chords, use Notes and chords below."; song.track = null; }
           else {
-            st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones.";
+            st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones." + (AIS.fell ? " (The AI vocal splitter couldn't load, maybe no internet, so the quick vocal focus was used.)" : ""); AIS.fell = false;
             nmShow(label || file.name);
             if (!running) showReview(pts, (label || file.name || "Recording").replace(/\.[^.]+$/, ""), false);
           }
@@ -5204,8 +5300,13 @@ body.lay-focus #trace-card { position: relative; }
   $("sp-inst").addEventListener("change", function () { prefs.spInst = this.value; savePrefs(); $("nm-snd").value = this.value; if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
   $("sp-follow").value = prefs.spFollow || "voice";
   $("sp-dyn").checked = prefs.spDyn !== false;
-  $("an-vox").checked = prefs.anVox !== false;
-  $("an-vox").addEventListener("change", function () { prefs.anVox = this.checked; savePrefs(); $("song-status").textContent = this.checked ? "Lead vocal focus is on: the app listens for the singer in the middle of the mix and the voice's overtones, not the band. Open the file again to re-map it." : "Lead vocal focus is off: the whole mix is analysed as it is (the old way). Open the file again to re-map it."; });
+  $("an-vox").value = prefs.anVox === false ? "off" : prefs.anSep === "ai" ? "ai" : "quick";
+  $("an-vox").addEventListener("change", function () {
+    var v = this.value; prefs.anVox = v !== "off"; prefs.anSep = v === "ai" ? "ai" : ""; savePrefs();
+    $("song-status").textContent = v === "ai" ? "AI vocal splitter is on: it separates the voice from the music before finding the notes (about 26 MB to download once; slower on phones). Open the file again to re-map it."
+      : v === "quick" ? "Quick vocal focus is on: the app listens for the singer in the middle of the mix and the voice's overtones. Open the file again to re-map it."
+      : "Vocal focus is off: the whole mix is analysed as it is (the old way). Open the file again to re-map it.";
+  });
   /* separate mix: vocals (the uploaded recording) and the instrument playing the melody */
   function spIV() { return (prefs.spIV == null ? 90 : prefs.spIV) / 100; }
   function spMixUI() { var vv = mxP().vol, iv = Math.round(spIV() * 100); $("sp-vvol").value = vv; $("sp-vv").textContent = vv ? vv + "%" : "muted"; $("sp-ivol").value = iv; $("sp-iv").textContent = iv ? iv + "%" : "muted"; }
@@ -14508,7 +14609,7 @@ body.lay-focus #trace-card { position: relative; }
   var AN_V = "a2";
   function analyzeCached(file, buf, onProgress) {
     var fid = fileId(file); if (!fid) return analyzeBuffer(buf, onProgress);
-    var key = fid + "|" + AN_V + (prefs.anVox === false ? "-mix" : "");
+    var key = fid + "|" + AN_V + (prefs.anVox === false ? "-mix" : prefs.anSep === "ai" ? "-ai" : "");
     return fdbGet("an", key).then(function (c) {
       if (c && c.n && Math.abs(c.dur - buf.duration) < 0.05) {
         var tr = new Array(c.n), cf = c.cf ? new Array(c.n) : null; for (var i = 0; i < c.n; i++) { var v = c.tr[i]; tr[i] = v !== v ? null : v; if (cf) cf[i] = c.cf[i]; }
