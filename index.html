@@ -52,7 +52,7 @@ h1 small { font-family: var(--mono); font-weight: 400; font-size: 12px; color: v
 .tick-label { position: absolute; top: 54px; transform: translateX(-50%); font-family: var(--mono); font-size: 10px; color: var(--muted); }
 .arrow { position: absolute; top: 4px; left: 50%; width: 0; height: 0; margin-left: -13px;
   border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 26px solid var(--state);
-  filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); transition: border-top-color .12s; }
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); transition: border-top-color .12s; will-change: transform; }
 .flat-lbl, .sharp-lbl { position: absolute; top: -18px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .flat-lbl { left: 0; } .sharp-lbl { right: 0; }
 .exhide { display: none !important; }
@@ -158,7 +158,7 @@ h1 { font-size: 20px; }
 .seg { gap: 8px; border: 0; background: none; padding: 0; border-radius: 0; grid-template-columns: repeat(4, 1fr); }
 .loud { display: flex; align-items: center; gap: 10px; margin: 14px 6px 0; font-size: 12px; color: var(--muted); }
 .loudbar { flex: 1; height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; }
-.loudbar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--accent); }
+.loudbar i { display: block; height: 100%; width: 100%; border-radius: 4px; background: var(--accent); transform: translateX(-100%); will-change: transform; }
 .gv-now { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .gv-now b { font-size: 40px; font-weight: 700; line-height: 1; }
 .gv-now span { font-family: var(--mono); font-size: 13px; color: var(--muted); }
@@ -11791,17 +11791,22 @@ body.lay-focus #trace-card { position: relative; }
     readout.innerHTML = "&nbsp;"; targetCents = 0;
     if (key.cur !== -1) { key.cur = -1; renderKeyChips(); }
   }
+  /* Change a label only when its text really changes: rewriting the same text 30-45 times a second made the browser
+     lay the page out again every time. Reading textContent is cheap (no layout), so this stays right even when
+     other code writes the label directly. */
+  function setTxt(el, t) { if (el.textContent !== t) el.textContent = t; }
+  function setHTML(el, h) { if (el.innerHTML !== h) el.innerHTML = h; }
   function showPitch(sm, cents, good, ref, keyOut) {
     hasPitch = true; targetCents = clamp(cents, -R, R);
     setState(good ? "good" : "warn");
     var n = Math.round(sm) + xp;
-    noteName.innerHTML = nm(pcOf(n)) + '<span class="oct">' + (Math.floor(n / 12) - 1) + "</span>";
-    if (good) statusEl.textContent = mode === "key" ? "On pitch, in the key" : "On pitch";
-    else if (keyOut && Math.abs(cents) <= curTol()) statusEl.textContent = nm(pcOf(n)) + " is not in " + keyName();
-    else if (ref != null && Math.abs(cents) > R) statusEl.textContent = (cents > 0 ? "Too high" : "Too low") + (earActive() ? "" : ", aim for " + noteLabel(ref));
-    else statusEl.textContent = cents > 0 ? "Sharp ↓ ease down" : "Flat ↑ bring it up";
-    readout.textContent = (a4 * Math.pow(2, (sm - 69) / 12)).toFixed(1) + " Hz   " + (cents >= 0 ? "+" : "") + cents.toFixed(0) + "¢" + (xp && sw("concert") ? "   concert " + rawLabel(sm) : "");
-    if (!sw("coach")) statusEl.textContent = "\u00a0";
+    setHTML(noteName, nm(pcOf(n)) + '<span class="oct">' + (Math.floor(n / 12) - 1) + "</span>");
+    if (good) setTxt(statusEl, mode === "key" ? "On pitch, in the key" : "On pitch");
+    else if (keyOut && Math.abs(cents) <= curTol()) setTxt(statusEl, nm(pcOf(n)) + " is not in " + keyName());
+    else if (ref != null && Math.abs(cents) > R) setTxt(statusEl, (cents > 0 ? "Too high" : "Too low") + (earActive() ? "" : ", aim for " + noteLabel(ref)));
+    else setTxt(statusEl, cents > 0 ? "Sharp ↓ ease down" : "Flat ↑ bring it up");
+    setTxt(readout, (a4 * Math.pow(2, (sm - 69) / 12)).toFixed(1) + " Hz   " + (cents >= 0 ? "+" : "") + cents.toFixed(0) + "¢" + (xp && sw("concert") ? "   concert " + rawLabel(sm) : ""));
+    if (!sw("coach")) setTxt(statusEl, "\u00a0");
   }
   function vibratoNow() {
     if (raw.length < 16 || raw[raw.length - 1].t - raw[0].t < 700) return null;
@@ -11819,12 +11824,12 @@ body.lay-focus #trace-card { position: relative; }
     return null;
   }
   function renderStats() {
-    $("st-pct").textContent = voicedMs > 0 ? Math.round(goodMs / voicedMs * 100) + "%" : "--";
-    $("st-hold").textContent = (longest / 1000).toFixed(1) + "s";
-    $("st-lo").textContent = lo == null ? "--" : noteLabel(lo);
-    $("st-hi").textContent = hi == null ? "--" : noteLabel(hi);
+    setTxt($("st-pct"), voicedMs > 0 ? Math.round(goodMs / voicedMs * 100) + "%" : "--");
+    setTxt($("st-hold"), (longest / 1000).toFixed(1) + "s");
+    setTxt($("st-lo"), lo == null ? "--" : noteLabel(lo));
+    setTxt($("st-hi"), hi == null ? "--" : noteLabel(hi));
     var sec = Math.floor(voicedMs / 1000);
-    $("st-time").textContent = Math.floor(sec / 60) + ":" + ("0" + sec % 60).slice(-2);
+    setTxt($("st-time"), Math.floor(sec / 60) + ":" + ("0" + sec % 60).slice(-2));
   }
   $("reset-stats").addEventListener("click", function () {
     voicedMs = goodMs = holdCur = holdGap = longest = 0; lo = hi = null; $("st-vib").textContent = "--"; NC.n = { jump: 0, slide: 0, scoop: 0 }; NC.marks = []; ncSum(); renderStats();
@@ -11842,7 +11847,9 @@ body.lay-focus #trace-card { position: relative; }
   $("smooth-sel").value = String(smLevel()); $("smooth-sel").addEventListener("change", function () { prefs.smooth = +this.value; savePrefs(); psm = null; });
   function frameDraw() {
     shownCents += (targetCents - shownCents) * SMOOTH[smLevel()].arrow;
-    arrow.style.left = (50 + shownCents / (2 * R) * 100) + "%";
+    /* move the arrow with a transform (no page layout); only when it moved at least a tenth of a pixel */
+    var arW = cvSize(arrow.parentNode).w, arX = Math.round(shownCents / (2 * R) * arW * 10) / 10;
+    if (arX !== frameDraw.arX) { frameDraw.arX = arX; arrow.style.transform = "translateX(" + arX + "px)"; }
     if (song.buf) {
       var stt = songTime();
       if (document.activeElement !== $("song-seek")) $("song-seek").value = stt;
@@ -11875,8 +11882,9 @@ body.lay-focus #trace-card { position: relative; }
       }
     }
     kbUpdate(); gvFrame(); rhFrame();
-    $("loud-fill").style.width = (running ? clamp((curDb + 55) / 50, 0, 1) * 100 : 0) + "%";
-    if (running && (frameDraw.n = (frameDraw.n || 0) + 1) % 12 === 0) $("st-db").textContent = curDb < -70 ? "--" : Math.round(curDb) + " dB";
+    var lf = Math.round((running ? clamp((curDb + 55) / 50, 0, 1) : 0) * 200) / 2;
+    if (lf !== frameDraw.lf) { frameDraw.lf = lf; $("loud-fill").style.transform = "translateX(" + (lf - 100) + "%)"; }
+    if (running && (frameDraw.n = (frameDraw.n || 0) + 1) % 12 === 0) setTxt($("st-db"), curDb < -70 ? "--" : Math.round(curDb) + " dB");
     drawTrace();
     requestAnimationFrame(frameDraw);
   }
@@ -12134,18 +12142,29 @@ body.lay-focus #trace-card { position: relative; }
       ctx2d.strokeStyle = "rgba(238,241,246,.5)"; ctx2d.lineWidth = 1;
       ctx2d.beginPath(); ctx2d.moveTo(xOf(now), 0); ctx2d.lineTo(xOf(now), h); ctx2d.stroke();
     }
-    ctx2d.lineWidth = 4; ctx2d.lineCap = "round";
+    /* the sung line: neighbouring pieces with the same colour, width and glow are drawn as one path (one stroke instead of
+       hundreds per frame; the glow blur in particular is costly on tablets). Round joins keep the same look. */
+    var lnJ = ctx2d.lineJoin; ctx2d.lineWidth = 4; ctx2d.lineCap = "round"; ctx2d.lineJoin = "round";
+    var lnS = null, lnW = 0, lnG = false, lnLast = -2;
+    function lnFlush() {
+      if (lnS == null) return;
+      if (lnG) { ctx2d.shadowColor = lnS; ctx2d.shadowBlur = 12; }
+      ctx2d.stroke(); if (lnG) ctx2d.shadowBlur = 0; lnS = null;
+    }
     for (var i = 1; i < history.length; i++) {
       var p = history[i - 1], q = history[i];
       if (p.midi == null || q.midi == null || q.t - p.t > 200 || (q.brk && sw("ncmark"))) continue;
       var x1 = xOf(p.t), x2 = xOf(q.t);
       if (x2 < 34) continue;
-      ctx2d.strokeStyle = q.plain ? TH.note : lineCol(q.midi, q.good); ctx2d.lineWidth = loudW(q.db == null ? -32 : q.db);
-      var glow = prefs.vVib && q.vib; if (glow) { ctx2d.shadowColor = ctx2d.strokeStyle; ctx2d.shadowBlur = 12; }
-      ctx2d.beginPath(); ctx2d.moveTo(x1, yOf(p.midi)); ctx2d.lineTo(x2, yOf(q.midi)); ctx2d.stroke();
-      if (glow) ctx2d.shadowBlur = 0;
+      var sc = q.plain ? TH.note : lineCol(q.midi, q.good), wd = loudW(q.db == null ? -32 : q.db), glow = !!(prefs.vVib && q.vib);
+      if (sc !== lnS || wd !== lnW || glow !== lnG || lnLast !== i - 1) {
+        lnFlush(); lnS = sc; lnW = wd; lnG = glow;
+        ctx2d.strokeStyle = sc; ctx2d.lineWidth = wd; ctx2d.beginPath(); ctx2d.moveTo(x1, yOf(p.midi));
+      }
+      ctx2d.lineTo(x2, yOf(q.midi)); lnLast = i;
     }
-    ctx2d.lineWidth = 4;
+    lnFlush();
+    ctx2d.lineWidth = 4; ctx2d.lineJoin = lnJ;
     ncDraw(ctx2d, xOf, yOf, w, h / (hi2 - lo2), now);
     vibDraw(ctx2d, xOf, yOf, w, now);
     if (VC.on) try { vcDraw(ctx2d, w, h, now, xOf, yOf); } catch (e) {}
