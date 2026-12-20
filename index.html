@@ -2676,7 +2676,21 @@ body.lay-focus #trace-card { position: relative; }
     var PRE = [[/^Corridos? tumbados?:|^Corrido:/, "Corridos"], [/^Ranchera:|^Mariachi:/, "Ranchera and mariachi"], [/^Bolero:/, "Bolero"], [/^Cumbia/, "Cumbia"], [/^Norte|^Banda:/, "Norte\u00F1o and banda"], [/^Grupera:/, "Grupera"], [/^Huapango:|^Son /, "Huapango and son"]];
     EX.forEach(function (e) { if (e.group !== MX) return; for (var i = 0; i < PRE.length; i++) if (PRE[i][0].test(e.name)) { e.group = PRE[i][1]; return; } });
   })();
-  var GROUPS = [INST_GROUP, "Warm-ups", "Vocal workouts", "Melody shapes", "Song guides", "Scales", JZ, XO, MX, "Corridos", "Ranchera and mariachi", "Bolero", "Cumbia", "Norteño and banda", "Grupera", "Huapango and son", BL, "Pop", "Dream pop", "Gospel and worship", "Soul and blues", MT, LK, CH, OR, "Juan Gabriel style", "Camilo Sesto style", "Los Bukis style", "Los Temerarios style", "Lorde style", "The Marías style", "Alvvays style", "Dua Lipa style", "Intervals", "Arpeggios", "Slides", "Range builders", "Ear training", "Your own"];
+  (function () { var G = "High notes and coordination";
+    EX.push(
+      { group: G, name: "Siren through the break (oo / ng)", glide: [[0,0],[0.6,0],[3.2,12],[3.8,12],[6.4,0],[7,0]], tip: "Slide up an octave and back on oo or a hummed ng. Let the voice switch on its own where it flips; keep the line smooth with no jump in volume." },
+      { group: G, name: "Lip trill fifth slide", glide: [[0,0],[0.5,0],[2.3,7],[2.8,7],[4.6,0],[5.1,0]], tip: "Lip trill (brrr) or hum through a straw while you slide up a fifth and back. It balances air and voice so higher notes feel easier." },
+      { group: G, name: "1-5-8-5-1 on goog", steps: [0,7,12,7,0], hold: 0.6, beats: 2, tip: "Sing goog or gug. The dark vowel keeps the throat open and stops cracking at the top. Light, not loud." },
+      { group: G, name: "Bratty nay arpeggio", steps: [0,4,7,12,7,4,0], hold: 0.5, beats: 2, tip: "nay nay nay, a bit nasal and bratty. Helps you stay connected (mix) going up instead of flipping to airy falsetto." },
+      { group: G, name: "Quick octave hops", steps: [0,12,0,12,0,12,0], hold: 0.3, beats: 1, tip: "Short and light on ha or wee. Bounce between the note and its octave; land the top note without pushing." },
+      { group: G, name: "Come in from the top", steps: [12,11,9,7,5,4,2,0], hold: 0.55, beats: 2, tip: "Start on the high note lightly and walk down. Coming from above teaches the easy setting for the top first." },
+      { group: G, name: "Short high holds", steps: [0,7,12,12,7,0], hold: 0.7, beats: 3, tip: "Touch the octave, hold it about a second, then come down. Build up to 2 seconds over days. Quieter at the top." },
+      { group: G, name: "Narrow vowel climb", steps: [0,2,4,5,7,9,11,12,11,9,7,5,4,2,0], hold: 0.35, beats: 1, tip: "Up an octave and back. As you climb, shade ah toward uh and ee toward ih to keep it relaxed." },
+      { group: G, name: "Even volume across the flip", steps: [0,2,4,5,7,5,4,2,0], hold: 0.6, beats: 2, tip: "Start a little under your break (around E4) and keep the loudness the same on every note. Watch for a jump or gap on the chart." },
+      { group: G, name: "Grow and shrink one note", steps: [4], hold: 6, beats: 6, tip: "Hold one comfortable note: slowly louder, then slowly quieter, without the pitch moving. Air and voice working together." }
+    );
+  })();
+  var GROUPS = ["High notes and coordination", INST_GROUP, "Warm-ups", "Vocal workouts", "Melody shapes", "Song guides", "Scales", JZ, XO, MX, "Corridos", "Ranchera and mariachi", "Bolero", "Cumbia", "Norteño and banda", "Grupera", "Huapango and son", BL, "Pop", "Dream pop", "Gospel and worship", "Soul and blues", MT, LK, CH, OR, "Juan Gabriel style", "Camilo Sesto style", "Los Bukis style", "Los Temerarios style", "Lorde style", "The Marías style", "Alvvays style", "Dua Lipa style", "Intervals", "Arpeggios", "Slides", "Range builders", "Ear training", "Your own"];
   var MEX_GROUPS = [MX, "Corridos", "Ranchera and mariachi", "Bolero", "Cumbia", "Norteño and banda", "Grupera", "Huapango and son"];
   var ARTIST_GROUPS = ["Juan Gabriel style", "Camilo Sesto style", "Los Bukis style", "Los Temerarios style", "Lorde style", "The Marías style", "Alvvays style", "Dua Lipa style"];
   var STYLE_GROUPS = [JZ, XO, BL, "Pop", "Dream pop", "Gospel and worship", "Soul and blues", MT, LK, CH, OR], SHAPE_GROUPS = ["Melody shapes"];
@@ -2686,11 +2700,12 @@ body.lay-focus #trace-card { position: relative; }
     if (!curCat || pickerRender.last !== exSel.value) curCat = sel.group;
     pickerRender.last = exSel.value;
     cats.innerHTML = ""; grid.innerHTML = "";
-    var secOf = function (g) { return MEX_GROUPS.indexOf(g) >= 0 ? "mex" : ARTIST_GROUPS.indexOf(g) >= 0 ? "artists" : /^Songs: /.test(g) ? "songs" : STYLE_GROUPS.indexOf(g) >= 0 ? "styles" : SHAPE_GROUPS.indexOf(g) >= 0 ? "shapes" : "basics"; };
+    var secOf = function (g) { return g === "High notes and coordination" ? "high" : MEX_GROUPS.indexOf(g) >= 0 ? "mex" : ARTIST_GROUPS.indexOf(g) >= 0 ? "artists" : /^Songs: /.test(g) ? "songs" : STYLE_GROUPS.indexOf(g) >= 0 ? "styles" : SHAPE_GROUPS.indexOf(g) >= 0 ? "shapes" : "basics"; };
     if (!pickerRender.sec || pickerRender.curWas !== curCat) pickerRender.sec = secOf(curCat);
     pickerRender.curWas = curCat;
     var secs = $("ex-secs"); secs.innerHTML = "";
-    [["basics", "Basics"], ["mex", "Mexican regional"], ["styles", "Genres"], ["artists", "Artist styles"], ["songs", "Song guides"], ["shapes", "Melody shapes"]].forEach(function (sc) {
+    var tb = $("tip-box"); if (tb) { if (pickerRender.sec === "high") { if (tb.previousElementSibling !== grid) grid.parentNode.insertBefore(tb, grid.nextSibling); tb.hidden = false; if (!pickerRender.tipOpened) { tb.open = true; pickerRender.tipOpened = true; } } else tb.hidden = true; }
+    [["basics", "Basics"], ["high", "High notes"], ["mex", "Mexican regional"], ["styles", "Genres"], ["artists", "Artist styles"], ["songs", "Song guides"], ["shapes", "Melody shapes"]].forEach(function (sc) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = sc[1];
       b.setAttribute("aria-pressed", String(sc[0] === pickerRender.sec));
       b.addEventListener("click", function () {
