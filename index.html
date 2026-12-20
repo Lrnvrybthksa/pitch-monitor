@@ -55,6 +55,7 @@ h1 small { font-family: var(--mono); font-weight: 400; font-size: 12px; color: v
   filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); transition: border-top-color .12s; }
 .flat-lbl, .sharp-lbl { position: absolute; top: -18px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .flat-lbl { left: 0; } .sharp-lbl { right: 0; }
+.exhide { display: none !important; }
 .holdbar { margin: 26px 6px 0; height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; }
 .holdbar i { display: block; height: 100%; width: 0; background: var(--good); border-radius: 4px; }
 
@@ -874,8 +875,8 @@ body.lay-focus #trace-card { position: relative; }
     <details class="builder" id="vc-box" style="margin:8px 0 0"><summary><b>Vibrato and dynamics coach</b> · vibrato, loudness and intensity drills</summary><div style="margin-top:8px">
       <label class="fld">Drill<select id="vc-drill"></select></label>
       <p class="small" id="vc-info" style="margin:4px 0"></p>
-      <div class="row"><button type="button" id="vc-go">Start the drill</button><button type="button" class="ghost" id="vc-hear">Hear the target vibrato</button></div>
-      <p class="small" style="margin:4px 0">Uses the root note above as your note. Follow the gold ghost wave on the chart; the loudness lane at the bottom shows your loudness (green) and the target (gold dashes).</p>
+      <div class="row"><button type="button" class="big" id="vc-go" style="min-height:44px;font-size:15px">Start the drill</button><button type="button" class="ghost" id="vc-hear">Hear the target vibrato</button></div>
+      <p class="small" style="margin:4px 0">Uses the Starting note above as your note. Follow the gold ghost wave on the chart; the loudness lane at the bottom shows your loudness (green) and the target (gold dashes).</p>
       <p class="small" id="vc-now" style="margin:4px 0;min-height:1.2em;font-weight:600"></p>
       <p class="small" id="vc-sum" style="margin:4px 0"></p>
     </div></details>
@@ -2704,8 +2705,14 @@ body.lay-focus #trace-card { position: relative; }
     if (!pickerRender.sec || pickerRender.curWas !== curCat) pickerRender.sec = secOf(curCat);
     pickerRender.curWas = curCat;
     var secs = $("ex-secs"); secs.innerHTML = "";
+    if (!pickerRender.ctl) { pickerRender.ctl = []; for (var el = grid.nextElementSibling; el && el.id !== "tip-box" && el.id !== "vc-box"; el = el.nextElementSibling) pickerRender.ctl.push(el); }
+    var vbx = $("vc-box"), vib = pickerRender.sec === "vib";
+    pickerRender.ctl.forEach(function (el) { el.classList.toggle("exhide", vib && !el.querySelector("#root-sel")); });
+    grid.classList.toggle("exhide", vib); cats.classList.toggle("exhide", vib);
+    if (vib && vbx) { var rr = $("root-sel").closest(".row"); if (rr && vbx.previousElementSibling !== rr) grid.parentNode.insertBefore(vbx, rr.nextSibling); }
+    if (vbx) { if (vib) { vbx.hidden = false; if (!pickerRender.vibOpened) { vbx.open = true; pickerRender.vibOpened = true; } } else vbx.hidden = true; }
     var tb = $("tip-box"); if (tb) { if (pickerRender.sec === "high") { if (tb.previousElementSibling !== grid) grid.parentNode.insertBefore(tb, grid.nextSibling); tb.hidden = false; if (!pickerRender.tipOpened) { tb.open = true; pickerRender.tipOpened = true; } } else tb.hidden = true; }
-    [["basics", "Basics"], ["high", "High notes"], ["mex", "Mexican regional"], ["styles", "Genres"], ["artists", "Artist styles"], ["songs", "Song guides"], ["shapes", "Melody shapes"]].forEach(function (sc) {
+    [["basics", "Basics"], ["high", "High notes"], ["vib", "Vibrato and dynamics"], ["mex", "Mexican regional"], ["styles", "Genres"], ["artists", "Artist styles"], ["songs", "Song guides"], ["shapes", "Melody shapes"]].forEach(function (sc) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = sc[1];
       b.setAttribute("aria-pressed", String(sc[0] === pickerRender.sec));
       b.addEventListener("click", function () {
@@ -13740,14 +13747,14 @@ body.lay-focus #trace-card { position: relative; }
     var id = $("vc-drill").value, root = +rootSel.value || 57;
     var go = function () {
       VC.d = id; VC.root = root; VC.segs = vcPlan(id); VC.log = []; VC.dbs = []; VC.t0 = performance.now() + 2400; VC.on = true; VC.lastClick = 0;
-      $("vc-go").textContent = "Stop"; $("vc-sum").textContent = "";
+      $("vc-go").textContent = "Stop"; $("vc-go").classList.add("stop"); $("vc-sum").textContent = "";
       try { ensureContext().then(function () { synth(ac, output(), curInst(), root, ac.currentTime + 0.05, 1.2); }); } catch (e) {}
       $("vc-now").textContent = "Your note: " + noteLabel(root) + ". Get ready… (count-in)";
     };
     if (!running) startMic().then(function (ok) { if (ok) go(); }); else go();
   }
   function vcStop(done) {
-    if (!VC.on) return; VC.on = false; $("vc-go").textContent = "Start the drill";
+    if (!VC.on) return; VC.on = false; $("vc-go").textContent = "Start the drill"; $("vc-go").classList.remove("stop");
     var L = VC.log.filter(function (x) { return x.v; }), sum = [];
     if (done && L.length) {
       var fr = function (k) { var a = L.filter(function (x) { return x[k] != null; }); return a.length ? Math.round(a.filter(function (x) { return x[k]; }).length / a.length * 100) : null; };
