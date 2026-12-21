@@ -1272,9 +1272,21 @@ body.lay-focus #trace-card { position: relative; }
 
     <div class="seg" id="co-tabs" role="group" aria-label="Coach sections" style="margin:12px 0 4px;flex-wrap:wrap"><button type="button" data-cot="over" aria-pressed="true">Overview</button><button type="button" data-cot="chat" aria-pressed="false">💬 Chat</button><button type="button" data-cot="plans" aria-pressed="false">📅 Plans</button><button type="button" data-cot="voice" aria-pressed="false">🎙️ My voice</button><button type="button" data-cot="song" aria-pressed="false">🎵 This song</button></div>
     <div id="cot-chat" hidden>
+      <div id="co-link" style="border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:4px 0 10px;display:flex;flex-direction:column;gap:8px">
+        <b>Talk to my coach in Claude</b>
+        <p class="small" id="cl-how" style="margin:0">Copies your latest report and opens your coach. In Claude, paste it and press send.</p>
+        <a id="cl-go" target="_blank" rel="noopener" href="https://claude.ai/new" style="display:block;text-align:center;text-decoration:none;font:700 16px var(--display);padding:14px;border-radius:16px;background:var(--accent);color:var(--accent-ink)">Copy report and open my coach</a>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="ghost" id="cl-share" style="width:auto;padding:6px 12px" hidden>Share report…</button><button type="button" class="ghost" id="cl-bk" style="width:auto;padding:6px 12px">Save full backup file</button></div>
+        <label class="check"><input type="checkbox" id="cl-ly"> Include the lyrics I pasted for this song</label>
+        <p class="small" id="cl-msg" role="status" style="margin:0"></p>
+        <textarea id="cl-man" rows="5" readonly hidden style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea>
+        <b class="small">Set up (once)</b>
+        <label class="fld">Link to my coach project or chat<input type="url" id="cl-url" placeholder="https://claude.ai/project/…" autocomplete="off"></label>
+        <button type="button" class="ghost" id="cl-ins" style="padding:8px 12px">Copy the coach instructions for my Claude project</button>
+      </div>
       <div id="co-chat-log" style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto;padding:4px 0"></div>
       <div id="co-chat-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"></div>
-      <div style="display:flex;gap:6px;align-items:flex-end"><textarea id="co-chat-in" rows="2" placeholder="Ask your coach anything…" style="flex:1;min-width:0;border-radius:12px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea><button type="button" class="big" id="co-chat-go" style="width:auto;min-height:44px;padding:0 16px">Send</button></div>
+      <div id="co-chat-box" style="display:flex;gap:6px;align-items:flex-end"><textarea id="co-chat-in" rows="2" placeholder="Ask your coach anything…" style="flex:1;min-width:0;border-radius:12px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea><button type="button" class="big" id="co-chat-go" style="width:auto;min-height:44px;padding:0 16px">Send</button></div>
       <p class="small" id="co-chat-note" style="margin:6px 0 0;opacity:.8"></p>
       <button type="button" class="ghost" id="co-chat-clear" style="width:auto;margin-top:4px;padding:4px 10px;min-height:0;font-size:12px">Clear chat</button>
     </div>
@@ -3737,6 +3749,7 @@ body.lay-focus #trace-card { position: relative; }
     var row = document.createElement("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
     if (plan) { var b1 = document.createElement("button"); b1.type = "button"; b1.className = "ghost"; b1.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b1.textContent = "▶ " + plan.n; b1.addEventListener("click", function () { el.remove(); coGo(plan.n); }); row.appendChild(b1); }
     var b2 = document.createElement("button"); b2.type = "button"; b2.className = "ghost"; b2.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b2.textContent = "Open Coach"; b2.addEventListener("click", function () { el.remove(); goTab("coach"); window.scrollTo(0, 0); }); row.appendChild(b2);
+    var b3 = document.createElement("button"); b3.type = "button"; b3.className = "ghost"; b3.style.cssText = b2.style.cssText; b3.textContent = "Talk to coach"; b3.addEventListener("click", function () { el.remove(); goTab("coach"); coTab("chat"); window.scrollTo(0, 0); }); row.appendChild(b3);
     el.appendChild(row); document.body.appendChild(el);
   }
   /* ---------- Coach tab ---------- */
@@ -4187,8 +4200,10 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- Claude chat ---------- */
   function coChatNote() {
     var n = $("co-chat-note"); if (!n) return;
-    n.textContent = CAPS.sample ? "Chat uses Claude. It sees your coach notes, voice details, plans and the loaded song (and lyrics you pasted) — nothing else. The first message asks your permission." : "Chat works when the app is opened inside Claude (your Pitch Monitor artifact on claude.ai). On this website, use Coach settings › Copy my report and paste it into Claude.";
+    n.textContent = CAPS.sample ? "Chat uses Claude. It sees your coach notes, voice details, plans and the loaded song (and lyrics you pasted) — nothing else. The first message asks your permission." : "Chat works when the app is opened inside Claude (your Pitch Monitor artifact on claude.ai). On this website, use the button above to take your report to your coach in Claude.";
     var go = $("co-chat-go"); if (go) go.disabled = !CAPS.sample;
+    /* no Claude here (the website): show only the "talk in Claude" card, not a chat box that can't answer */
+    ["co-chat-log", "co-chat-chips", "co-chat-box", "co-chat-clear", "co-chat-note"].forEach(function (id) { var e = $(id); if (e) e.classList.toggle("exhide", !CAPS.sample); });
   }
   function coContext() {
     var P = CO.p, I = coSongInfo(), ly = ($("ly-text") && $("ly-text").value || "").trim(), plans = coPlanDays(14);
@@ -4232,7 +4247,7 @@ body.lay-focus #trace-card { position: relative; }
   }
   function coChatSend(text) {
     text = String(text || "").trim(); if (!text) return;
-    if (!CAPS.sample) { coChatNote(); return; }
+    if (!CAPS.sample) { coChatNote(); $("cl-msg").textContent = "Tap the button above, then ask your coach in Claude."; return; }
     if (COS.busy) return; COS.busy = true;
     CO.chat.push({ role: "user", content: text }); coChatBubble("user", text); $("co-chat-in").value = "";
     var out = coChatBubble("assistant", "…"), hist = CO.chat.slice(-16), msgs = [{ role: "user", content: coContext() + "\n\nReply to the conversation below as the coach." }, { role: "assistant", content: "Got it — I'm ready to coach." }].concat(hist);
@@ -4243,6 +4258,61 @@ body.lay-focus #trace-card { position: relative; }
       CO.chat.pop();
     }).then(function () { COS.busy = false; });
   }
+  /* ---------- take the report to a coach project/chat in Claude (a link can't carry a file, so: copy, open, paste) ---------- */
+  function clUrl(v) { try { var u = new URL(String(v || "").trim()); return u.protocol === "https:" && u.hostname === "claude.ai" && !u.username ? u.href : null; } catch (e) { return null; } }
+  function clText() {
+    var K = CO.lk || {}, since = K.last || 0, now = new Date(), I = coSongInfo(), plans = coPlanDays(14), L = [], td = days[dKey(now)];
+    L.push("Coach check-in from my singing app, " + now.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + ".");
+    L.push("Please tell me: what's improving, the one or two things to fix first, and what to practice next.");
+    L.push("");
+    if (td && td.sing > 0) L.push("Today: " + Math.round(td.sing / 60000) + " min singing, " + Math.round((td.good || 0) / Math.max(1, td.sing) * 100) + "% on pitch, " + (td.ex || []).length + " exercises.");
+    var nd = CO.db.filter(function (D) { return D.d > since; }), show = (nd.length ? nd : CO.db).slice(-10);
+    if (show.length) { L.push("", nd.length && since ? "New debriefs since my last check-in:" : "Recent debriefs:"); show.forEach(function (D) { L.push("- " + new Date(D.d).toLocaleDateString() + ", " + D.title + ": " + [D.good, D.fix, D.next].filter(Boolean).join(" ")); }); }
+    L.push("", coReport());
+    if (plans.length) { L.push("", "Planned (next 14 days):"); plans.forEach(function (x) { L.push("- " + x.k + (x.p.time ? " " + x.p.time : "") + ": " + x.p.items.map(function (it) { return (it.done ? "[done] " : "") + coItemText(it); }).join(", ")); }); }
+    if (I) L.push("", "Song loaded now: " + I.name + ", melody " + noteLabel(I.lo) + "–" + noteLabel(I.hi) + (I.inR != null ? ", " + Math.round(I.inR * 100) + "% inside my range" : "") + (I.peaks.length ? ", high spots " + I.peaks.map(function (p) { return noteLabel(p.m) + " at " + fmt(p.t0); }).join(", ") : "") + ", longest held note " + I.longest.toFixed(1) + " s" + (I.plays.length ? ", my plays " + I.plays.slice(-8).join("% → ") + "%" : "") + ".");
+    var ly = ($("ly-text").value || "").trim(); if ($("cl-ly").checked && ly) L.push("", "Lyrics I pasted (to talk about meaning and phrasing):", ly.slice(0, 4000));
+    return L.join("\n");
+  }
+  function clInstructions() {
+    var P = CO.p, G = {}; EX.forEach(function (e) { if (!e.ear && !e.call && !e.inst) (G[e.group] = G[e.group] || []).push(e.name); });
+    var tone = { kind: "Kind and encouraging.", hype: "High-energy and hyped, emojis welcome.", straight: "Short and direct.", funny: "Funny and playful, but still useful." }[P.style] || "Kind and encouraging.";
+    return [
+      "You are " + P.name + ", my singing coach. " + tone + (P.quote ? " Your catchphrase: \"" + P.quote + "\"" : ""),
+      "I practice with my own web app (Pitchy App / Pitch Monitor). I paste its report here, or attach its backup file. Coach me from that data and from what I tell you.",
+      "HOW TO ANSWER\n- I'm usually on my phone: keep it short, in plain words, and explain any singing term you use.\n- When I paste a report: say what's improving, the one or two things to fix first and why, then what to practice next (exercise name, start note, minutes).\n- Compare with earlier reports in our chats when you can. If there's little data, say so instead of guessing.\n- Be honest. Don't praise something the numbers don't support.\n- No competition: no ranks, points, or comparing me with other people. Compare me with my past self.\n- If I ask for a plan, give one for the session, week or month, with a warm-up in each session and at least one rest day a week.",
+      "READING THE REPORT\n- On pitch % is how much of my singing on that note was close enough. Around 80%+ is solid, under 60% needs work.\n- Cents (¢): minus is flat, plus is sharp, 100¢ is one half step.\n- Wobble: under about 5 is steady, over about 9 is shaky. Vibrato can raise it.\n- Tone, air, strain signs, scoops and phrase length are estimates from my microphone. My room, mic and headphones change them, so look at trends.\n- The app can't see me or judge emotion or diction. Ask me how it felt.\n- The backup file is JSON; the coach data is under data[\"pm.coach\"], practice days under data[\"pm.days\"]. Ignore settings.",
+      "SAFETY\n- If I mention pain, or hoarseness lasting more than about two weeks, tell me to rest my voice and see a doctor (ENT). Never tell me to push through pain. Don't diagnose.",
+      "SONGS\n- You can talk about a song's themes, feeling and phrasing, and how to sing the hard parts. Don't write out full copyrighted lyrics.",
+      "EXERCISES IN MY APP (use these names)\n" + Object.keys(G).filter(function (g) { return /High notes|Warm|Basics|Scales|Interval|Arpeggio|Agility|Breath/i.test(g); }).map(function (g) { return "- " + g + ": " + G[g].slice(0, 14).join("; "); }).join("\n") + "\n- Breathing: " + Object.keys(BR_NAMES).map(function (k) { return BR_NAMES[k]; }).join("; ") + "\n- Also in the app: vibrato and dynamics drills, ear games, rhythm practice, song practice with slow loops, Compare (my take against the singer)."
+    ].join("\n\n");
+  }
+  /* copy inside the tap itself, so it's done before the new tab takes over; ok(false) shows the text to copy by hand */
+  function clCopy(t, ok) {
+    var a = document.createElement("textarea"), done = false; a.value = t; a.setAttribute("readonly", ""); a.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px"; document.body.appendChild(a);
+    try { a.focus({ preventScroll: true }); a.select(); a.setSelectionRange(0, t.length); done = document.execCommand("copy"); } catch (e) {}
+    a.remove();
+    var end = function (y) { $("cl-man").hidden = y; if (!y) $("cl-man").value = t; ok(y); };
+    if (done) { end(true); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { end(true); }, function () { end(false); }); else end(false);
+  }
+  function clShow() {
+    var u = clUrl((CO.lk || {}).url); $("cl-go").href = u || "https://claude.ai/new";
+    $("cl-go").textContent = u ? "Copy report and open my coach" : "Copy report and open a new Claude chat";
+  }
+  (function () {
+    CO.lk = CO.lk || {}; $("cl-url").value = CO.lk.url || ""; clShow();
+    $("cl-url").addEventListener("input", function () {
+      var v = this.value.trim(), u = clUrl(v); CO.lk.url = u || ""; coSave(); clShow();
+      $("cl-msg").textContent = !v ? "" : u ? "Saved. The button now opens your coach." : "That isn't a claude.ai link. Copy the address of your project or chat from Claude.";
+    });
+    $("cl-go").addEventListener("click", function () {
+      clCopy(clText(), function (y) { $("cl-msg").textContent = y ? "Report copied. In Claude, paste it and press send." : "This browser blocked copying. Copy the text below yourself."; if (y) { CO.lk.last = Date.now(); coSave(); } });
+    });
+    $("cl-ins").addEventListener("click", function () { clCopy(clInstructions(), function (y) { $("cl-msg").textContent = y ? "Instructions copied. Paste them into your Claude project's instructions." : "This browser blocked copying. Copy the text below yourself."; }); });
+    $("cl-bk").addEventListener("click", function () { $("bk-save").click(); $("cl-msg").textContent = "Backup file made. Attach it in your Claude chat when you want a deeper look."; });
+    if (navigator.share) { $("cl-share").hidden = false; $("cl-share").addEventListener("click", function () { navigator.share({ title: "Singing report", text: clText() }).then(function () { CO.lk.last = Date.now(); coSave(); }, function () {}); }); }
+  })();
   function coTab(t) {
     document.querySelectorAll("#co-tabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cot") === t)); });
     ["over", "chat", "plans", "voice", "song"].forEach(function (k) { $("cot-" + k).hidden = k !== t; });
