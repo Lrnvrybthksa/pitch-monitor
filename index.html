@@ -567,6 +567,7 @@ body.lay-focus #trace-card { position: relative; }
     </div>
     <details class="builder fold" id="sw-box" hidden style="margin:0"><summary><b>Singing with music</b></summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-items:end;margin-top:8px">
       <label class="fld">Ignore the speakers<select id="sw-bleed"><option value="1">On (auto)</option><option value="2">Strong (loud speakers)</option><option value="0">Off</option></select></label>
+      <label class="fld">Find my voice over the speakers<select id="sw-vox"><option value="1">On</option><option value="0">Off</option></select></label>
       <label class="fld">Guide line from<select id="sw-guide"><option value="main">Song file</option></select></label>
       <label class="fld">Count-in<select id="sw-cin"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
       <label class="fld">Lower the music while I sing<select id="sw-duck"><option value="0">Off</option><option value="1">A little</option><option value="2">More</option></select></label>
@@ -5585,6 +5586,7 @@ body.lay-focus #trace-card { position: relative; }
     swMsg("Finding the notes in " + t.name + "… 0%");
     analyzeCached(t.file, t.buf, function (p) { swMsg("Finding the notes in " + t.name + "… " + Math.round(p * 100) + "%"); }).then(function (r) { t.track = r.track; t.hop = r.hop; if (sel.value === v) use(); }, function () { swMsg("Couldn't read that track."); sel.value = "main"; });
   });
+  $("sw-vox").value = prefs.liveVox === false ? "0" : "1"; $("sw-vox").addEventListener("change", function () { prefs.liveVox = this.value === "1"; savePrefs(); });
   $("sw-bleed").value = String(prefs.bleed == null ? 1 : prefs.bleed); $("sw-bleed").addEventListener("change", function () { prefs.bleed = +this.value; savePrefs(); BL.q = []; BL.lv = []; BL.cap = 0; BL.R = null; BL.show = 0; });
   $("sw-cin").value = String(prefs.swCin || 0); $("sw-cin").addEventListener("change", function () { prefs.swCin = +this.value; savePrefs(); });
   $("sw-duck").value = String(prefs.swDuck || 0); $("sw-duck").addEventListener("change", function () { prefs.swDuck = +this.value; savePrefs(); });
@@ -12432,7 +12434,32 @@ body.lay-focus #trace-card { position: relative; }
   $("gate-reset").addEventListener("click", function () { prefs.gate = 0; savePrefs(); gateShow(); $("gate-msg").textContent = "Back to the default gate."; });
   gateShow();
   $("lf-sel").value = String(prefs.lf ? 1 : 0); $("lf-sel").addEventListener("change", function () { prefs.lf = +this.value; savePrefs(); });
-  function listen(b, sr, lvl) {
+  /* With music leaking in from a speaker (blv > 0): the same voice-focused guesses the song charting uses (overtone
+     score), on a 16 kHz copy of the last 64 ms, preferring the note you were already on when it is nearly as good.
+     With headphones (no leak) the plain finder below runs, unchanged. */
+  var LV16 = { x: null };
+  function listenVox(b, sr, lvl) {
+    var D = Math.max(1, Math.round(sr / 16000)), sr2 = sr / D, n2 = 1024, i, j, need = n2 * D;
+    if (b.length < need) return -2;
+    var x = LV16.x || (LV16.x = new Float32Array(n2)), o = b.length - need;
+    for (i = 0; i < n2; i++) { var acc = 0; for (j = 0; j < D; j++) acc += b[o + i * D + j]; x[i] = acc / D; }
+    var cs = yinCands(x, sr2, 60, 1500, true);
+    if (!cs.length) return 0;
+    var best = cs[0], now = performance.now();
+    if (GG.sM != null && now - GG.sT < 2500) {
+      for (i = 0; i < cs.length; i++) {
+        var m = 69 + 12 * Math.log2(cs[i].f / a4);
+        if (Math.abs(m - GG.sM) < 1 && cs[i].d <= best.d + 0.15) { best = cs[i]; break; }
+      }
+    }
+    if (best.d > LVX.cut) return 0;
+    /* very high notes: the 16 kHz copy is too coarse up there, let the full-quality finder have it */
+    if (best.f > 900) return -2;
+    return best.f;
+  }
+  var LVX = { cut: 1.2 };
+  function listen(b, sr, lvl, blv) {
+    if (blv > 0 && prefs.liveVox !== false) { var fv = listenVox(b, sr, lvl); if (fv !== -2) { lastF = fv; return fv; } }
     var thr = prefs.lf ? 0.1 : 0.15, n = b.length, f = 0;
     /* shorter slice for high notes (faster, sharper), full slice for low notes (steadier) */
     /* pick the slice from your settled note, so one octave blip doesn't flip it into high-note mode */
@@ -12764,7 +12791,7 @@ body.lay-focus #trace-card { position: relative; }
         var lvl = rms(buf); curDb = 20 * Math.log10(lvl + 1e-6);
         if (GATE.cal) gateSample(lvl, now);
         if (LAG.on) lagSample(now, lvl);
-        var blv = bleedLvl(now, lvl), f = lvl > Math.max(gateLvl(), blv) ? listen(buf, ac.sampleRate, lvl) : 0;
+        var blv = bleedLvl(now, lvl), f = lvl > Math.max(gateLvl(), blv) ? listen(buf, ac.sampleRate, lvl, blv) : 0;
         if (prefs.band) bandTick(now, lvl, blv);
         if (f > 0) f = glitchGuard(now, f);
         if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
