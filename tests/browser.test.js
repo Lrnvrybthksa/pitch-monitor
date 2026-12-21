@@ -57,9 +57,13 @@ test("app in the browser", { skip }, async (t) => {
     await t.test("charts an uploaded song with the vocal focus setting", async () => {
       await page.$eval('[data-mode="song"]', (e) => e.click());
       assert.strictEqual(await page.$eval("#an-vox", (e) => e.value), "quick");
+      /* while it works, a progress bar fills up (watch its fill amounts) */
+      await page.evaluate(() => { window.__pg = []; new MutationObserver(() => { const b = document.querySelector("#song-status .pgb"); if (b) window.__pg.push(+b.getAttribute("aria-valuenow")); }).observe(document.getElementById("song-status"), { subtree: true, childList: true, attributes: true }); });
       await page.setInputFiles("#song-file", songWav);
       await page.waitForFunction(() => !document.getElementById("song-player").hidden, null, { timeout: 60000 });
       assert.match(await page.$eval("#song-status", (e) => e.textContent), /^Charted song\.wav/);
+      const pg = await page.evaluate(() => window.__pg);
+      assert.ok(pg.length >= 2 && Math.max(...pg) > Math.min(...pg), "a progress bar should show and fill: " + pg.join(","));
     });
 
     await t.test("compare: lines up a cover with the original, plays smoothly in every view", async () => {

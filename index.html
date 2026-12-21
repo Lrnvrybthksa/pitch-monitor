@@ -34,6 +34,13 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* progress: a label, then a bar that fills and the percent */
+.pgw { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; max-width: 460px; }
+.pgt { grid-column: 1 / -1; }
+.pgb { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.pgb i { display: block; height: 100%; background: var(--accent, var(--good)); transform-origin: left center; transform: scaleX(0); transition: transform 0.2s linear; }
+.pgn { font-family: var(--mono); font-size: 12px; min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+button.pgbtn { background-image: linear-gradient(90deg, rgba(143, 157, 255, 0.4) var(--pg), transparent var(--pg)); background-image: linear-gradient(90deg, color-mix(in srgb, var(--accent, #8f9dff) 45%, transparent) var(--pg), transparent var(--pg)); }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--display); }
 body { padding: 16px 16px 40px; display: flex; justify-content: center; }
 main { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 14px; }
@@ -3677,15 +3684,33 @@ body.lay-focus #trace-card { position: relative; }
           if (sess) return Promise.resolve(sess);
           return loading || (loading = import(CFG.ort).then(function (ort) {
             T = ort; ort.env.wasm.numThreads = 1;
-            var dl = function () { say("Downloading the AI vocal splitter (about 26 MB, only the first time)…"); return fetch(CFG.url).then(function (r) { if (!r.ok) throw new Error("download " + r.status); return r; }); };
+            /* the download reports how far along it is, so the page can fill a bar */
+            var DLT = "Downloading the AI vocal splitter (about 26 MB, only the first time)…";
+            var dl = function () {
+              say(DLT, 0);
+              return fetch(CFG.url).then(function (r) {
+                if (!r.ok) throw new Error("download " + r.status);
+                var tot = +r.headers.get("content-length") || 26e6;
+                if (!r.body || !r.body.getReader) return r.arrayBuffer();
+                var rd = r.body.getReader(), parts = [], got = 0, shown = 0;
+                return (function pump() {
+                  return rd.read().then(function (c) {
+                    if (c.done) { var u = new Uint8Array(got), o = 0; parts.forEach(function (q) { u.set(q, o); o += q.length; }); say(DLT, 1); return u.buffer; }
+                    parts.push(c.value); got += c.value.length;
+                    var pr = Math.min(1, got / tot); if (pr - shown >= 0.01) { shown = pr; say(DLT, pr); }
+                    return pump();
+                  });
+                })();
+              });
+            };
             var get = typeof caches !== "undefined" ? caches.open("pm-models").then(function (c) {
-              return c.match(CFG.url).then(function (hit) { return hit ? hit.arrayBuffer() : dl().then(function (r) { var r2 = r.clone(); return c.put(CFG.url, r2).then(function () { return r.arrayBuffer(); }, function () { return r.arrayBuffer(); }); }); });
-            }, function () { return dl().then(function (r) { return r.arrayBuffer(); }); }) : dl().then(function (r) { return r.arrayBuffer(); });
+              return c.match(CFG.url).then(function (hit) { return hit ? hit.arrayBuffer() : dl().then(function (ab) { return c.put(CFG.url, new Response(new Blob([ab]))).then(function () { return ab; }, function () { return ab; }); }); });
+            }, function () { return dl(); }) : dl();
             return get.then(function (ab) { return ort.InferenceSession.create(new Uint8Array(ab)); });
           }).then(function (s) { sess = s; loading = null; return s; }, function (e) { loading = null; throw e; }));
         }
         self.onmessage = function (e) {
-          var d = e.data, id = d.id, say = function (t) { self.postMessage({ id: id, msg: t }); };
+          var d = e.data, id = d.id, say = function (t, f) { self.postMessage({ id: id, msg: t, f: f }); };
           load(say).then(function (s) {
             say("Splitting the voice from the music…");
             return aisSplit(d.L, d.R || d.L, function (m) { return s.run({ x: new T.Tensor("float32", m, [2, 1, 512, 1024]) }).then(function (o) { return o.y.data; }); },
@@ -3703,7 +3728,7 @@ body.lay-focus #trace-card { position: relative; }
       });
       w.addEventListener("message", function (e) {
         var d = e.data, j = d && AISW.jobs[d.id]; if (!j) return;
-        if (d.msg && j.msg) j.msg(d.msg);
+        if (d.msg && j.msg) j.msg(d.msg, d.f);
         if (d.p != null && j.p) j.p(d.p);
         if (d.v) { delete AISW.jobs[d.id]; j.res(d.v); }
         if (d.err) { delete AISW.jobs[d.id]; j.rej(new Error(d.err)); }
@@ -3727,9 +3752,9 @@ body.lay-focus #trace-card { position: relative; }
   }
   function analyzeBuffer(b, onProgress) {
     if (prefs.anSep !== "ai" || typeof window === "undefined" || !window.WebAssembly) return analyzeCore(b, onProgress);
-    var st = $("song-status"), say = function (t) { if (st) st.textContent = t; };
-    return aisVoiceBuffer(b, function (p) { onProgress(p * 0.6); }, say).then(function (vb) {
-      return analyzeCore(vb, function (p) { onProgress(0.6 + 0.4 * p); });
+    var st = $("song-status"), say = function (t, f) { if (st) { if (f != null) progSay(st, t, f); else st.textContent = t; } };
+    return aisVoiceBuffer(b, function (p) { onProgress(p * 0.6, "Splitting the voice from the music…"); }, say).then(function (vb) {
+      return analyzeCore(vb, function (p) { onProgress(0.6 + 0.4 * p, "Finding the notes…"); });
     }, function (e) {
       try { console.warn("AI vocal splitter unavailable", e); } catch (er) {}
       AIS.fell = true; say("The AI vocal splitter couldn't load (no internet?), so the quick vocal focus was used this time.");
@@ -3857,7 +3882,7 @@ body.lay-focus #trace-card { position: relative; }
       .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
       .then(function (b) {
         if (b.duration > 600) { st.textContent = "That file is over 10 minutes. Try a shorter one."; return null; }
-        return analyzeCached(file, b, function (p) { st.textContent = p >= 1 ? "Opening…" : "Finding the notes… " + Math.round(p * 100) + "%"; }).then(function (r) {
+        return analyzeCached(file, b, function (p, lbl) { if (p >= 1) st.textContent = "Opening…"; else progSay(st, lbl || "Finding the notes…", p); }).then(function (r) {
           song.buf = b; song.track = r.track; song.hop = r.hop; song.conf = r.conf; $("pm-box").hidden = false; $("pm-out").hidden = true; song.dur = b.duration; song.offset = 0;
           var pts = [], voicedN = 0;
           r.track.forEach(function (m, i) { pts.push({ t: i * r.hop * 1000 + 40, m: m, g: true, r: null }); if (m != null) voicedN++; });
@@ -3945,7 +3970,7 @@ body.lay-focus #trace-card { position: relative; }
     return ensureContext().then(function () { return file.arrayBuffer(); })
       .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
       .then(function (buf) {
-        return analyzeCached(file, buf, function (f) { $("cp-msg").textContent = "Finding the pitches in " + (which === "a" ? "the original" : "your cover") + "… " + Math.round(f * 100) + "%"; })
+        return analyzeCached(file, buf, function (f, lbl) { progSay($("cp-msg"), (which === "a" ? "The original: " : "Your cover: ") + (lbl || "Finding the pitches…").replace(/^./, function (c) { return c.toLowerCase(); }), f); })
           .then(function (r) { if (which === "a") CP.beat = null; CP.segCache = {}; CP.loop = null; CP[which] = { buf: buf, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), file: file }; CP["t" + which] = r.track; CP.hop = r.hop; });
       })
       .then(function () {
@@ -4197,7 +4222,7 @@ body.lay-focus #trace-card { position: relative; }
     if (CP.segCache[key]) return Promise.resolve(CP.segCache[key]);
     var sr = buf.sampleRate, i0 = Math.floor(t0 * sr), i1 = Math.max(i0 + 1, Math.floor(t1 * sr)), c0 = buf.getChannelData(0), c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null, x = new Float32Array(i1 - i0);
     for (var i = 0; i < x.length; i++) x[i] = c1 ? (c0[i0 + i] + c1[i0 + i]) * 0.5 : c0[i0 + i];
-    return stretchMono(x, 1 / spd, function (p) { $("cp-msg").textContent = (spd < 1 ? "Slowing down" : "Speeding up") + " the " + (which === "a" ? "original" : "cover") + "… " + Math.round(p * 100) + "%"; }).then(function (y) {
+    return stretchMono(x, 1 / spd, function (p) { progSay($("cp-msg"), (spd < 1 ? "Slowing down" : "Speeding up") + " the " + (which === "a" ? "original" : "cover") + "…", p); }).then(function (y) {
       var nb = ac.createBuffer(1, y.length, sr); nb.getChannelData(0).set(y);
       var ks = Object.keys(CP.segCache); if (ks.length > 6) delete CP.segCache[ks[0]];
       CP.segCache[key] = nb; return nb;
@@ -5062,7 +5087,7 @@ body.lay-focus #trace-card { position: relative; }
           }
         }
       }
-      $("cv-msg").textContent = "Listening for every note… " + Math.round(fr / nf * 100) + "%";
+      progSay($("cv-msg"), "Listening for every note…", fr / nf);
       if (fr < nf) { setTimeout(chunk, 0); return; }
       CV.E = E; CV.nf = nf; CV.hop = hop / sr2; CV.view0 = 0; cvBuild();
       $("cv-go").hidden = true; $("cv-view").hidden = false; $("cv-msg").textContent = "Done. Tap Play above to follow along, or tap the map to look at one moment.";
@@ -5369,7 +5394,7 @@ body.lay-focus #trace-card { position: relative; }
     var b = song.buf, r = Math.pow(2, n / 12), mono = new Float32Array(b.length), c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : null;
     for (var i = 0; i < b.length; i++) mono[i] = c1 ? (c0[i] + c1[i]) * 0.5 : c0[i];
     lbl.textContent = "Working…";
-    stretchMono(mono, r / spd, function (p) { if (job === song.job) st.textContent = (spd !== 1 && n === 0 ? "Slowing it down… " : "Shifting the pitch… ") + Math.round(p * 100) + "%"; }).then(function (y) {
+    stretchMono(mono, r / spd, function (p) { if (job === song.job) progSay(st, spd !== 1 && n === 0 ? "Slowing it down…" : "Shifting the pitch…", p); }).then(function (y) {
       if (job !== song.job) return;
       var nb = ac.createBuffer(1, y.length, b.sampleRate); nb.getChannelData(0).set(y);
       song.playBuf = nb; song.rate = r; song.stretch = r / spd;
@@ -5379,7 +5404,7 @@ body.lay-focus #trace-card { position: relative; }
         if (j >= tl.length) { done(); return; }
         var bb = tl[j].buf, bm = new Float32Array(bb.length), d0 = bb.getChannelData(0), d1 = bb.numberOfChannels > 1 ? bb.getChannelData(1) : null;
         for (var k = 0; k < bb.length; k++) bm[k] = d1 ? (d0[k] + d1[k]) * 0.5 : d0[k];
-        stretchMono(bm, r / spd, function (p) { if (job === song.job) st.textContent = "Doing the same to backing track " + (j + 1) + (tl.length > 1 ? " of " + tl.length : "") + "… " + Math.round(p * 100) + "%"; }).then(function (y2) {
+        stretchMono(bm, r / spd, function (p) { if (job === song.job) progSay(st, "Doing the same to backing track " + (j + 1) + (tl.length > 1 ? " of " + tl.length : "") + "…", p); }).then(function (y2) {
           if (job !== song.job) return;
           var nb2 = ac.createBuffer(1, y2.length, bb.sampleRate); nb2.getChannelData(0).set(y2); tl[j].playBuf = nb2; nextT(j + 1);
         });
@@ -5584,7 +5609,7 @@ body.lay-focus #trace-card { position: relative; }
     };
     if (t.track) { use(); return; }
     swMsg("Finding the notes in " + t.name + "… 0%");
-    analyzeCached(t.file, t.buf, function (p) { swMsg("Finding the notes in " + t.name + "… " + Math.round(p * 100) + "%"); }).then(function (r) { t.track = r.track; t.hop = r.hop; if (sel.value === v) use(); }, function () { swMsg("Couldn't read that track."); sel.value = "main"; });
+    analyzeCached(t.file, t.buf, function (p, lbl) { progSay($("sw-msg"), t.name + ": " + (lbl || "Finding the notes…").replace(/^./, function (c) { return c.toLowerCase(); }), p); }).then(function (r) { t.track = r.track; t.hop = r.hop; if (sel.value === v) use(); }, function () { swMsg("Couldn't read that track."); sel.value = "main"; });
   });
   $("sw-vox").value = prefs.liveVox === false ? "0" : "1"; $("sw-vox").addEventListener("change", function () { prefs.liveVox = this.value === "1"; savePrefs(); });
   $("sw-bleed").value = String(prefs.bleed == null ? 1 : prefs.bleed); $("sw-bleed").addEventListener("change", function () { prefs.bleed = +this.value; savePrefs(); BL.q = []; BL.lv = []; BL.cap = 0; BL.R = null; BL.show = 0; });
@@ -5600,7 +5625,7 @@ body.lay-focus #trace-card { position: relative; }
       if (!save || !R0.chunks.length) return;
       var b = new Blob(R0.chunks, { type: R0.rec.mimeType || "audio/webm" }), nm = ((song.gname || "melody") + " " + (($("nm-snd").selectedOptions[0] || {}).textContent || "instrument")).replace(/[^\w\- ]+/g, "").trim();
       spMsg("Making the MP3…");
-      toMp3(b).then(function (o) { fileOut(o.blob, nm + "." + o.ext, "sp-msg", "audio"); }, function () { spMsg("Couldn't make the file."); });
+      toMp3(b, function (f) { progSay($("sp-msg"), "Making the MP3…", f); }).then(function (o) { fileOut(o.blob, nm + "." + o.ext, "sp-msg", "audio"); }, function () { spMsg("Couldn't make the file."); });
     };
     try { R0.rec.stop(); } catch (e) {}
   }
@@ -5890,7 +5915,7 @@ body.lay-focus #trace-card { position: relative; }
   $("rv-mp3").addEventListener("click", function () {
     var src = rvPartBlob(); if (!src) return;
     var btn = this, msgEl = $("rv-mp3-msg"); btn.disabled = true; msgEl.hidden = false; msgEl.textContent = "Making the MP3...";
-    toMp3(src, function (f) { btn.textContent = "Making MP3... " + Math.round(f * 100) + "%"; }).then(function (r) {
+    toMp3(src, function (f) { progSay(msgEl, "Making the MP3…", f); }).then(function (r) {
       btn.disabled = false; btn.textContent = "Download MP3";
       var nm = stampName(rvPartName()) + "." + r.ext, kb = r.blob.size / 1024;
       fileOut(r.blob, nm, "rv-mp3-msg", (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB") + (r.ext === "wav" ? "; the MP3 maker couldn't load (offline?), so this is a WAV" : ""));
@@ -10701,7 +10726,7 @@ body.lay-focus #trace-card { position: relative; }
         var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Save file"; dl.onclick = function () { fileOut(r.blob, r.name.replace(/[^\w\- ]+/g, "") + (/wav/.test(r.blob.type) ? ".wav" : /mp4|aac/.test(r.blob.type) ? ".m4a" : ".webm"), "nb-rmsg", "recording"); };
         var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.textContent = "Delete"; del.onclick = function () { if (!confirm("Delete this recording?")) return; L.splice(i, 1); nbRecPut(L); };
         var mp = document.createElement("button"); mp.type = "button"; mp.className = "ghost"; mp.textContent = "Save MP3";
-        mp.onclick = function () { mp.disabled = true; toMp3(r.blob, function (f) { mp.textContent = Math.round(f * 100) + "%"; }).then(function (o) { mp.disabled = false; mp.textContent = "Save MP3"; fileOut(o.blob, r.name.replace(/[^\w\- ]+/g, "") + "." + o.ext, "nb-rmsg", o.ext === "wav" ? "the MP3 maker couldn't load, so this is a WAV" : ""); }, function () { mp.disabled = false; mp.textContent = "Save MP3"; }); };
+        mp.onclick = function () { mp.disabled = true; toMp3(r.blob, function (f) { progBtn(mp, "MP3", f); }).then(function (o) { mp.disabled = false; progBtn(mp, "Save MP3", null); fileOut(o.blob, r.name.replace(/[^\w\- ]+/g, "") + "." + o.ext, "nb-rmsg", o.ext === "wav" ? "the MP3 maker couldn't load, so this is a WAV" : ""); }, function () { mp.disabled = false; progBtn(mp, "Save MP3", null); }); };
         var wv = document.createElement("button"); wv.type = "button"; wv.className = "ghost"; wv.textContent = "Save WAV";
         wv.onclick = function () { wv.disabled = true; audioToBuffer(r.blob).then(function (b) { wv.disabled = false; fileOut(bufToWav(b), r.name.replace(/[^\w\- ]+/g, "") + ".wav", "nb-rmsg", ""); }, function () { wv.disabled = false; }); };
         bt.appendChild(mp); bt.appendChild(wv); bt.appendChild(dl); bt.appendChild(del); row.appendChild(au); row.appendChild(bt); host.appendChild(row);
@@ -12026,6 +12051,30 @@ body.lay-focus #trace-card { position: relative; }
      lay the page out again every time. Reading textContent is cheap (no layout), so this stays right even when
      other code writes the label directly. */
   function setTxt(el, t) { if (el.textContent !== t) el.textContent = t; }
+  /* Progress you can see: the label, a bar that fills up, and the percent. Writing any plain message into the same
+     place afterwards (el.textContent = ...) simply replaces the bar. */
+  function progSay(el, label, f) {
+    if (!el) return;
+    var P = el._pg;
+    if (!P || P.w.parentNode !== el || el.childNodes.length !== 1) {
+      el.textContent = "";
+      var w = document.createElement("span"), t = document.createElement("span"), b = document.createElement("span"), i = document.createElement("i"), n = document.createElement("span");
+      w.className = "pgw"; t.className = "pgt"; b.className = "pgb"; n.className = "pgn";
+      b.setAttribute("role", "progressbar"); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100");
+      b.appendChild(i); w.appendChild(t); w.appendChild(b); w.appendChild(n); el.appendChild(w);
+      P = el._pg = { w: w, t: t, b: b, i: i, n: n };
+    }
+    f = Math.max(0, Math.min(1, +f || 0));
+    var pc = Math.round(f * 100);
+    setTxt(P.t, label); setTxt(P.n, pc + "%"); P.i.style.transform = "scaleX(" + f.toFixed(3) + ")"; P.b.setAttribute("aria-valuenow", String(pc));
+    el.hidden = false;
+  }
+  /* the same on a button: it fills from the left while it works; f = null puts it back */
+  function progBtn(btn, label, f) {
+    if (f == null) { btn.classList.remove("pgbtn"); btn.style.removeProperty("--pg"); btn.textContent = label; return; }
+    var pc = Math.round(Math.max(0, Math.min(1, f)) * 100);
+    btn.classList.add("pgbtn"); btn.style.setProperty("--pg", pc + "%"); setTxt(btn, label + " " + pc + "%");
+  }
   function setHTML(el, h) { if (el.innerHTML !== h) el.innerHTML = h; }
   function showPitch(sm, cents, good, ref, keyOut) {
     hasPitch = true; targetCents = clamp(cents, -R, R);
@@ -13398,7 +13447,7 @@ body.lay-focus #trace-card { position: relative; }
           coef.forEach(function (C) { var s1 = 0, s2 = 0; for (var q2 = 0; q2 < W; q2 += 2) { var s = x[o + q2] + C.c * s1 - s2; s2 = s1; s1 = s; } ch[C.pc] += Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - C.c * s1 * s2)); });
           feat.push(ch); en.push(Math.sqrt(e / W));
         }
-        $("lr-secs").textContent = "Listening through the song… " + Math.round(fi / F * 100) + "%";
+        progSay($("lr-secs"), "Listening through the song…", fi / F);
         if (fi < F) { setTimeout(chunk, 0); return; }
         resolve(secFinish(feat, en));
       })();
@@ -13559,7 +13608,7 @@ body.lay-focus #trace-card { position: relative; }
         for (var i = Math.max(0, a - xf); i < Math.min(out.length, b + xf); i++) { var j = Math.round((i + off) * p.T.buf.sampleRate / sr); if (j < 0 || j >= src.length) continue; var g = i < a + xf ? (i - (a - xf)) / (2 * xf) : i > b - xf ? 1 - (i - (b - xf)) / (2 * xf) : 1; out[i] += src[j] * clamp(g, 0, 1); }
       });
       var ob = ac.createBuffer(1, out.length, sr); ob.copyToChannel(out, 0);
-      toMp3(ob).then(function (o) { fileOut(o.blob, fname((song.gname || "song") + " best take." + o.ext), "lr-msg", "audio"); }, function () { fileOut(bufToWav(ob), fname((song.gname || "song") + " best take.wav"), "lr-msg", "audio"); });
+      toMp3(ob, function (f) { progSay($("lr-msg"), "Making the MP3…", f); }).then(function (o) { fileOut(o.blob, fname((song.gname || "song") + " best take." + o.ext), "lr-msg", "audio"); }, function () { fileOut(bufToWav(ob), fname((song.gname || "song") + " best take.wav"), "lr-msg", "audio"); });
     }, function () { lrMsg("Couldn't read the takes on this device."); });
   }
   (function () {
@@ -13608,7 +13657,7 @@ body.lay-focus #trace-card { position: relative; }
     if (AP.busy) return; var t = BKT.tracks.filter(function (x) { return !x.env || !x.track; })[0]; if (!t) { apFill(true); return; }
     AP.busy = true; if (!t.env) apEnv(t);
     var nm2 = t.name; $("ap-msg").textContent = "Mapping " + nm2 + "… 0%";
-    analyzeCached(t.file, t.buf, function (p) { $("ap-msg").textContent = "Mapping " + nm2 + "… " + Math.round(p * 100) + "%"; }).then(function (r) {
+    analyzeCached(t.file, t.buf, function (p, lbl) { progSay($("ap-msg"), "Mapping " + nm2 + (lbl && /^Split/.test(lbl) ? " (splitting the voice)…" : "…"), p); }).then(function (r) {
       t.track = r.track; t.hop = r.hop; var v = 0, act = 0; for (var i = 0; i < t.track.length; i++) if (t.track[i] != null) v++; for (i = 0; i < t.env.length; i++) if (t.env[i] > 0.15) act++;
       t.voiced = act ? v * t.hop / (act * t.envHop) : 0; if (!t.view) t.view = t.voiced > 0.6 ? "line" : "lane";
       AP.busy = false; $("ap-msg").textContent = "Done mapping " + nm2 + "."; apMap();
@@ -14140,7 +14189,7 @@ body.lay-focus #trace-card { position: relative; }
       (function chunk() {
         var end = Math.min(F, fi + 40);
         for (; fi < end; fi++) { var o = fi * H, ch = new Float32Array(12), e = 0; for (var q = 0; q < W; q++) e += x[o + q] * x[o + q]; coef.forEach(function (C) { var s1 = 0, s2 = 0; for (var q2 = 0; q2 < W; q2 += 2) { var s = x[o + q2] + C.c * s1 - s2; s2 = s1; s1 = s; } ch[C.pc] += Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - C.c * s1 * s2)); }); feat.push(Array.prototype.slice.call(ch)); en.push(Math.sqrt(e / W)); }
-        $("st-bdmsg").textContent = "Listening… " + Math.round(fi / Math.max(1, F) * 100) + "%";
+        progSay($("st-bdmsg"), "Listening…", fi / Math.max(1, F));
         if (fi < F) { setTimeout(chunk, 0); return; }
         /* tempo from a 10 ms loudness-change curve */
         var hop2 = Math.round(fs * 0.01), M = Math.floor(n / hop2), env = new Float32Array(M), prev = 0;
