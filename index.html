@@ -1254,11 +1254,12 @@ body.lay-focus #trace-card { position: relative; }
     <div id="co-dbs" style="display:flex;flex-direction:column;gap:6px"></div>
 
     <details class="builder" style="margin:12px 0 0"><summary><b>Coach settings</b></summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+      <label class="check"><input type="checkbox" id="co-s-bub" checked> Show my coach on every tab (tap it for a tip)</label>
       <label class="check"><input type="checkbox" id="co-s-db" checked> Show a debrief card after each exercise, song and session</label>
       <label class="check"><input type="checkbox" id="co-s-ad" checked> Coach picks start notes (moves up after 2 good rounds, down when it's too hard)</label>
       <div class="row"><button type="button" class="ghost" id="co-copy">Copy my report (to ask another AI or a teacher)</button><button type="button" class="ghost" id="co-reset">Reset coach notes</button></div>
       <p class="small" id="co-msg" style="margin:0"></p>
-      <p class="small" style="margin:0;opacity:.8">The coach is built into the app: it studies your singing on this device (notes, how sharp or flat, how steady, exercises, song plays, practice days) and picks tips and exercises from that. It isn't a chat AI and nothing leaves your device. Your coach notes are in the Backup file.</p>
+      <p class="small" style="margin:0;opacity:.8">The coach is built into the app: it studies your singing on this device (notes, how sharp or flat, how steady, exercises, song plays, practice days) and picks tips and exercises from that. It sees your pitch while the mic is on (in every tab), your exercise, ear game, rhythm and play-along results, song past plays, practice days and range — including history saved before the coach existed and anything you load from a Backup file. It doesn't hear or keep your recordings, lyrics or anything outside this app. It isn't a chat AI and nothing leaves your device.</p>
     </div></details>
   </section>
   <section class="panel" id="panel-songw" hidden>
@@ -3298,7 +3299,7 @@ body.lay-focus #trace-card { position: relative; }
     var d = store.get("pm.coach", null) || {};
     d.p = d.p || { name: "Coach Nova", style: "kind", spec: "all", quote: "Small steps, every day.", skin: 2, hair: "curly", hc: "#3b2417", eyes: "happy", acc: "headphones", shirt: "#7c5cff", bg: "#2a2f45", mouth: "smile", since: Date.now() };
     d.n = d.n || {}; d.f = d.f || {}; d.ad = d.ad || {}; d.db = d.db || []; d.eh = d.eh || []; d.cnt = d.cnt || 0;
-    d.set = d.set || { db: true, ad: true };
+    d.set = d.set || { db: true, ad: true }; if (d.set.bub == null) d.set.bub = true;
     /* older notes count less: fade by day so the coach follows how you sing now */
     var today = Math.floor(Date.now() / 864e5);
     if (d.day && d.day < today) { var fd = Math.pow(0.94, today - d.day); [d.n, d.f].forEach(function (M) { Object.keys(M).forEach(function (k) { var s = M[k]; s.t *= fd; s.ok *= fd; s.b *= fd; s.a *= fd; s.j *= fd; s.jt *= fd; if (s.t < 200) delete M[k]; }); }); }
@@ -3360,6 +3361,7 @@ body.lay-focus #trace-card { position: relative; }
   }
   function coFindings() {
     var st = coMerged(), F = { str: [], weak: [], pats: [] };
+    coGroups(F);
     if (!st.length) return F;
     var tot = st.reduce(function (a, x) { return a + x.t; }, 0);
     st.filter(function (x) { return x.acc >= 0.72 && x.abs < 28; }).sort(function (a, b) { return b.acc - a.acc || b.t - a.t; }).slice(0, 4).forEach(function (x) { F.str.push(noteLabel(x.m) + " is solid: " + Math.round(x.acc * 100) + "% on pitch" + (x.jit < 6 ? ", nice and steady" : "") + "."); });
@@ -3382,10 +3384,28 @@ body.lay-focus #trace-card { position: relative; }
       if (jit > 8) F.pats.push({ id: "shaky", text: "Held notes shake a bit. Steady air and long tones will calm them.", ex: ["Grow and shrink one note", "Lip trill fifth slide"] });
       else if (jit < 4.5 && tot > 120000) F.str.push("Your held notes are steady — good breath control.");
     }
-    /* exercise groups */
-    var G = {}; CO.eh.slice(-60).forEach(function (e) { var g = G[e.g] || (G[e.g] = { n: 0, s: 0 }); g.n++; g.s += e.s; });
-    Object.keys(G).forEach(function (g) { var x = G[g]; if (x.n >= 3) { var a = x.s / x.n; if (a >= 80) F.str.push(g + " exercises: " + Math.round(a) + "% average."); else if (a < 55) F.pats.push({ id: "grp", text: g + " exercises average " + Math.round(a) + "%. Slow them down: try Exercise mode › Hold each note longer.", ex: [] }); } });
     return F;
+  }
+  function coGroups(F) {
+    var G = {}; coHist().slice(-80).forEach(function (e) { var g = G[e.g] || (G[e.g] = { n: 0, s: 0 }); g.n++; g.s += e.s; });
+    Object.keys(G).forEach(function (g) { var x = G[g]; if (x.n >= 3) { var a = x.s / x.n; if (a >= 80) F.str.push(g + " exercises: " + Math.round(a) + "% average."); else if (a < 55) F.pats.push({ id: "grp", text: g + " averages " + Math.round(a) + "% lately. " + ({ "Rhythm": "Use a slower tempo and count out loud.", "Ear games": "Drop a level and hum each note back before answering.", "Play along": "Use a slower speed and loop the hard lines." }[g] || "Slow them down: try Exercise mode › Hold each note longer."), ex: [] }); } });
+    return F;
+  }
+  /* everything you've done: the coach's own log plus the practice days saved before the coach existed */
+  function coHist() {
+    var L = [], first = CO.eh.length ? CO.eh[0].d : Date.now(), byName = {};
+    EX.forEach(function (e) { byName[e.name] = e.group; });
+    Object.keys(days).sort().forEach(function (k) {
+      var p = k.split("-"), t = new Date(+p[0], +p[1] - 1, +p[2]).getTime() + 43200000; if (t >= first - 864e5) return;
+      (days[k].ex || []).forEach(function (e) { var n = String(e.n || ""), g = /^Ear: /.test(n) ? "Ear games" : /^Rhythm: /.test(n) ? "Rhythm" : /^Sing-along: /.test(n) ? "Play along" : byName[n.replace(/ \(harmony\)$/, "")] || "Exercises"; L.push({ d: t, n: n, g: g, s: +e.s || 0 }); });
+    });
+    return L.concat(CO.eh);
+  }
+  function coResult(g, name, s) {
+    CO.eh.push({ d: Date.now(), n: name, g: g, s: s }); if (CO.eh.length > 300) CO.eh.splice(0, CO.eh.length - 300);
+    var prev = CO.eh.filter(function (e) { return e.g === g && e.n === name; }), before = prev.length > 1 ? prev[prev.length - 2].s : null;
+    var tip = { "Ear games": s >= 80 ? "your ear is ready for the next level." : "replay the notes and hum them before you answer.", "Rhythm": s >= 80 ? "try a faster tempo next." : "count out loud and clap with the metronome before playing.", "Play along": s >= 80 ? "try it with the guide quieter." : "loop the hardest line slower first." }[g] || "keep going.";
+    coCard({ title: "Debrief · " + g + ": " + name + " · " + s + "%", good: coSay("good") + " " + (before != null && s > before ? "up from " + before + "% last time." : s >= 70 ? s + "% — solid." : "you did the reps."), fix: s < 70 ? coSay("fix") + " " + (g === "Rhythm" ? "timing drifted — " : g === "Ear games" ? "some notes got mixed up — " : "a few spots were off — ") + "that's normal at this level." : "", next: coSay("next") + " " + tip });
   }
   function coSongTrends() {
     var H = ssHistAll(), out = [];
@@ -3535,6 +3555,59 @@ body.lay-focus #trace-card { position: relative; }
     coCard(D);
   }
 
+
+  /* ---------- the coach on every tab: a small bubble with a tip for where you are ---------- */
+  var CO_TIPS = {
+    free: ["Sing a slow scale and watch which notes turn the off-pitch color — those are your notes to practice.", "Hold one comfortable note for 5 seconds. A flat line on the chart means steady air."],
+    target: ["Play a note, hum it first, then sing it. Humming finds the pitch with less effort.", "Try notes across your whole range so I learn where you're strong."],
+    key: ["Stay inside the key: every note that lights up is one that fits the song.", "Sing the scale up and down slowly before improvising."],
+    range: ["Test your range once so I can pick the right start notes for you.", "Don't push for the extremes — your comfortable range is what we build from."],
+    exercise: ["Set Repeat to “Coach picks” and I'll move the start note up when you're ready.", "Quiet and light beats loud and pushed, especially as you go higher."],
+    song: ["Sing along, then check the debrief — I'll show you the weakest part and loop it slower.", "Fade the singer's voice as you get better so it's you holding the pitch."],
+    ear: ["Hum the notes back before answering — your voice helps your ear.", "Short daily ear games beat one long session."],
+    compare: ["Look at the bad spots first: loop them and sing them 3 times.", "Compare your takes over days — the best/good/bad list shows progress."],
+    jam: ["Sing over the groove using only 3 notes first. Simple sounds good.", "Record a short idea in the notebook before you forget it."],
+    play: ["Play along at a slower speed first, then speed up.", "Watch the chord changes a bar ahead."],
+    rhythm: ["Count out loud with the metronome — rhythm lives in your body first.", "Slow tempo with clean timing beats fast and messy."],
+    tune: ["Tune up before you practice so your ear learns the right notes."],
+    guitar: ["Sing the notes you play — it links your ear, voice and fingers.", "Learn one scale shape well before adding the next."],
+    chords: ["Hum the root note of each chord as it changes."], charts: ["Say the note names out loud as you play the shape."],
+    build: ["Start with a song recipe — structure first, details later."], learn: ["Finish small: a verse and a chorus is a real song."],
+    songw: ["Hum melodies over the chords before writing words.", "Write badly first — fixing is easier than starting."], studio: ["Keep the lead part simple; let the groove carry it."]
+  };
+  function coBubbleTip() {
+    var L = CO_TIPS[mode] || CO_TIPS.free, F = coFindings(), extra = "";
+    if ((mode === "free" || mode === "exercise" || mode === "target") && F.pats.length) extra = F.pats[0].text;
+    else if (mode === "song") { var t = coSongTrends()[0]; if (t && t.n > 1) extra = t.k + ": " + t.first + "% → " + t.last + "% so far."; }
+    else if (mode === "ear" || mode === "rhythm" || mode === "play") { var g = { ear: "Ear games", rhythm: "Rhythm", play: "Play along" }[mode], H = coHist().filter(function (e) { return e.g === g; }).slice(-5); if (H.length >= 2) extra = "Your last " + H.length + ": " + H.map(function (e) { return e.s + "%"; }).join(", ") + "."; }
+    return { tip: L[Math.floor(Math.random() * L.length)], extra: extra };
+  }
+  function coBubble() {
+    var b = $("co-bub");
+    if (!b) {
+      b = document.createElement("button"); b.type = "button"; b.id = "co-bub"; b.setAttribute("aria-label", "Coach");
+      b.style.cssText = "position:fixed;right:12px;bottom:88px;z-index:55;width:54px;height:54px;padding:0;border-radius:50%;border:2px solid var(--accent);background:var(--bg);box-shadow:0 6px 18px rgba(0,0,0,.4);cursor:pointer";
+      b.addEventListener("click", coPop); document.body.appendChild(b);
+    }
+    b.innerHTML = ""; var av = coAvatarSmall(); av.style.width = av.style.height = "50px"; b.appendChild(av);
+    b.hidden = !CO.set.bub || mode === "coach";
+  }
+  function coPop() {
+    var old = $("co-pop"); if (old) { old.remove(); return; }
+    var T = coBubbleTip(), plan = coPlan()[0], last = CO.db[CO.db.length - 1];
+    var el = document.createElement("div"); el.id = "co-pop";
+    el.style.cssText = "position:fixed;right:12px;bottom:150px;z-index:56;width:min(340px,calc(100vw - 24px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:7px";
+    var top = document.createElement("div"); top.style.cssText = "display:flex;gap:10px;align-items:center"; top.appendChild(coAvatarSmall());
+    var nm = document.createElement("b"); nm.textContent = CO.p.name; top.appendChild(nm);
+    var x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = "✕"; x.style.cssText = "margin-left:auto;width:auto;min-height:0;padding:4px 10px"; x.addEventListener("click", function () { el.remove(); }); top.appendChild(x); el.appendChild(top);
+    var add = function (t) { var p = document.createElement("div"); p.className = "small"; p.style.lineHeight = "1.4"; p.textContent = t; el.appendChild(p); };
+    add("💡 " + T.tip); if (T.extra) add("📊 " + T.extra);
+    if (last && Date.now() - last.d < 864e5 * 2) add("📝 Last debrief: " + (last.fix || last.next || last.good));
+    var row = document.createElement("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
+    if (plan) { var b1 = document.createElement("button"); b1.type = "button"; b1.className = "ghost"; b1.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b1.textContent = "▶ " + plan.n; b1.addEventListener("click", function () { el.remove(); coGo(plan.n); }); row.appendChild(b1); }
+    var b2 = document.createElement("button"); b2.type = "button"; b2.className = "ghost"; b2.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b2.textContent = "Open Coach"; b2.addEventListener("click", function () { el.remove(); goTab("coach"); window.scrollTo(0, 0); }); row.appendChild(b2);
+    el.appendChild(row); document.body.appendChild(el);
+  }
   /* ---------- Coach tab ---------- */
   function coPlan() {
     var F = coFindings(), plan = [], used = {};
@@ -3625,17 +3698,19 @@ body.lay-focus #trace-card { position: relative; }
     $("co-i-skin").innerHTML = CO_SKIN.map(function (c, i) { return '<option value="' + i + '">' + ["Light", "Fair", "Medium", "Tan", "Brown", "Deep", "Dark", "Mint (alien)", "Lavender (alien)"][i] + "</option>"; }).join("");
     function load() { Object.keys(ids).forEach(function (k) { $(ids[k]).value = P[k]; }); }
     load();
-    Object.keys(ids).forEach(function (k) { $(ids[k]).addEventListener(k === "name" || k === "quote" ? "input" : "change", function () { P[k] = k === "skin" ? +this.value : this.value; if (k === "name" && !P.name.trim()) P.name = "Coach"; coSave(); coRender(); }); });
+    Object.keys(ids).forEach(function (k) { $(ids[k]).addEventListener(k === "name" || k === "quote" ? "input" : "change", function () { P[k] = k === "skin" ? +this.value : this.value; if (k === "name" && !P.name.trim()) P.name = "Coach"; coSave(); coRender(); coBubble(); }); });
     $("co-i-rand").addEventListener("click", function () {
       var pick = function (sel) { var o = $(sel).options; return o[Math.floor(Math.random() * o.length)].value; }, hex = function () { return "#" + [0, 0, 0].map(function () { return ("0" + Math.floor(40 + Math.random() * 200).toString(16)).slice(-2); }).join(""); };
       P.skin = +pick("co-i-skin"); P.hair = pick("co-i-hair"); P.eyes = pick("co-i-eyes"); P.acc = pick("co-i-acc"); P.mouth = pick("co-i-mouth"); P.hc = hex(); P.shirt = hex(); P.bg = hex();
-      load(); coSave(); coRender();
+      load(); coSave(); coRender(); coBubble();
     });
+    $("co-s-bub").checked = CO.set.bub; $("co-s-bub").addEventListener("change", function () { CO.set.bub = this.checked; coSave(); coBubble(); });
     $("co-s-db").checked = CO.set.db; $("co-s-ad").checked = CO.set.ad;
     $("co-s-db").addEventListener("change", function () { CO.set.db = this.checked; coSave(); });
     $("co-s-ad").addEventListener("change", function () { CO.set.ad = this.checked; coSave(); });
     $("co-copy").addEventListener("click", function () { var t = coReport(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $("co-msg").textContent = "Copied. Paste it into a chat with another AI or send it to a teacher."; }, function () { $("co-msg").textContent = t; }); });
     $("co-reset").addEventListener("click", function () { if (!confirm("Clear what the coach has learned about your notes? (Your coach's look, debriefs and practice history stay.)")) return; CO.n = {}; CO.f = {}; CO.ad = {}; CO.eh = []; coSave(); coRender(); });
+    setTimeout(coBubble, 0);
   })();
 
   /* ---------- progress history ---------- */
@@ -10743,7 +10818,7 @@ body.lay-focus #trace-card { position: relative; }
     if (!rows.length) { $("sc-out").textContent = "Not enough singing to score. Start listening and sing along while the song plays."; return; }
     var avg = Math.round(rows.reduce(function (a, r) { return a + r.key; }, 0) / rows.length);
     $("sc-out").innerHTML = "<b>Score: " + avg + "%</b> of your notes fit the song<br>" + rows.map(function (r) { return esc(r.l) + ": " + r.key + "% fit · " + r.ch + "% on chord notes"; }).join("<br>");
-    var rec = dayRec(); rec.ex.push({ n: "Sing-along: " + ($("pl-title").textContent || "song"), s: avg }); saveDays();
+    var rec = dayRec(); rec.ex.push({ n: "Sing-along: " + ($("pl-title").textContent || "song"), s: avg }); saveDays(); coResult("Play along", $("pl-title").textContent || "song", avg);
   }
   (function () {
     $("sc-go").addEventListener("click", function () {
@@ -10788,7 +10863,7 @@ body.lay-focus #trace-card { position: relative; }
   function egRound() {
     var pct = EG.ok * 10, k = EG.game + EG.level, nm = { int: "Intervals", ch: "Chord types", sc: "Scales" }[EG.game];
     if (!EG.best[k] || pct > EG.best[k]) { EG.best[k] = pct; store.set("pm.earBest", EG.best); }
-    var rec = dayRec(); rec.ex.push({ n: "Ear: " + nm + " level " + EG.level, s: pct }); saveDays();
+    var rec = dayRec(); rec.ex.push({ n: "Ear: " + nm + " level " + EG.level, s: pct }); saveDays(); coResult("Ear games", nm + " level " + EG.level, pct);
     var up = pct >= 80 && EG.level < 3;
     $("eg-fb").textContent = "Round done: " + EG.ok + " of 10. " + (up ? "Level " + (EG.level + 1) + " unlocked!" : pct >= 80 ? "Great work at the top level." : "Try again to get 8 of 10 and move up.");
     if (up) { EG.level++; $("eg-level").value = String(EG.level); }
@@ -11851,7 +11926,7 @@ body.lay-focus #trace-card { position: relative; }
     var avg = got ? Math.round(sum / got * 1000) : 0;
     rhStop(ok + " of " + n + " on time");
     $("rh-info").textContent = !got ? "No hits heard" : (n - got ? (n - got) + " missed · " : "") + (Math.abs(avg) < 12 ? "right on the beat on average" : "about " + Math.abs(avg) + " ms " + (avg > 0 ? "late" : "early") + " on average");
-    var rec = dayRec(); rec.ex.push({ n: "Rhythm: " + rh.cur.name, s: Math.round(ok / n * 100) }); saveDays();
+    var rec = dayRec(); rec.ex.push({ n: "Rhythm: " + rh.cur.name, s: Math.round(ok / n * 100) }); saveDays(); coResult("Rhythm", rh.cur.name, Math.round(ok / n * 100));
   }
   function rhDraw() {
     var cv = $("rh-canvas"), w = cv.clientWidth, h = cv.clientHeight;
@@ -11948,7 +12023,7 @@ body.lay-focus #trace-card { position: relative; }
     $("panel-song").hidden = m !== "song";
     if (m !== "song") ytPause();
     setFlats(); renderKeyChips(true); rfRender(); applyScale(); showIdle();
-    $("panel-coach").hidden = m !== "coach";
+    $("panel-coach").hidden = m !== "coach"; coBubble(); var cp = $("co-pop"); if (cp) cp.remove();
     if (m === "coach") { document.querySelector(".trace-wrap").hidden = true; card.hidden = true; $("kb-card").hidden = true; coRender(); }
   }
   document.querySelectorAll("#mode-seg button").forEach(function (b) {
