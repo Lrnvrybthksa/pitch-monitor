@@ -5662,6 +5662,51 @@ body.lay-focus #trace-card { position: relative; }
       })();
     });
   }
+  /* ---------- MP3 splice: encode pieces of a song on several cores at once and join them seamlessly ----------
+     Each piece starts 8 frames early (so the encoder has settled) and runs on past the next piece's start. MP3 frames
+     borrow bytes from the frames before them (the "bit reservoir"), so a piece can't simply be glued on: at the join we
+     pick a frame where the new piece borrows no more bytes than the old piece had set aside for the frame we drop, and
+     copy those borrowed bytes into that spare room. Checked by decoding: same length, timing and sound as one long encode. */
+  function mp3Frames(u) {
+    var BR = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], SR = [44100, 48000, 32000], fr = [], i = 0;
+    while (i + 4 <= u.length) {
+      if (u[i] !== 0xFF || (u[i + 1] & 0xFE) !== 0xFA) { i++; continue; }  /* MPEG-1, Layer III */
+      var prot = u[i + 1] & 1, bri = u[i + 2] >> 4, sri = (u[i + 2] >> 2) & 3, pad = (u[i + 2] >> 1) & 1, mode = u[i + 3] >> 6;
+      if (bri === 0 || bri === 15 || sri === 3) { i++; continue; }
+      var len = Math.floor(144000 * BR[bri] / SR[sri]) + pad, so = i + 4 + (prot ? 0 : 2), side = mode === 3 ? 17 : 32;
+      if (i + len > u.length) break;
+      fr.push({ o: i, len: len, d0: so + side, mdb: (u[so] << 1) | (u[so + 1] >> 7) });
+      i += len;
+    }
+    return fr;
+  }
+  /* positions (in u) of the last m main-data bytes before frame j, oldest first */
+  function mp3TailPos(fr, j, m) {
+    var pos = [];
+    for (var k = j - 1; k >= 0 && pos.length < m; k--) for (var q = fr[k].o + fr[k].len - 1; q >= fr[k].d0 && pos.length < m; q--) pos.push(q);
+    return pos.length < m ? null : pos.reverse();
+  }
+  /* segs: [{u, start (global frame index of its first output frame)}], cut search: first frame >= want[k] (global) where it fits */
+  function mp3Splice(segs, want, maxSearch) {
+    var prev = segs[0], pf = mp3Frames(prev.u), out = [];
+    var cur = { u: prev.u.slice(), fr: pf, from: 0 };
+    for (var k = 1; k < segs.length; k++) {
+      var nx = segs[k], nf = mp3Frames(nx.u), G = -1;
+      for (var g = want[k]; g < want[k] + maxSearch; g++) {
+        var jk = g - prev.start, j1 = g - nx.start;
+        if (jk < 1 || jk >= cur.fr.length - 3 || j1 < 1 || j1 >= nf.length) continue;
+        if (nf[j1].mdb <= cur.fr[jk].mdb && (nf[j1].mdb === 0 || mp3TailPos(nf, j1, nf[j1].mdb))) { G = g; break; }
+      }
+      if (G < 0) return null;
+      var jk2 = G - prev.start, j12 = G - nx.start, m = nf[j12].mdb;
+      if (m) { var dst = mp3TailPos(cur.fr, jk2, m), src = mp3TailPos(nf, j12, m); for (var q = 0; q < m; q++) cur.u[dst[q]] = nx.u[src[q]]; }
+      out.push(cur.u.subarray(cur.from ? cur.fr[cur.from].o : 0, cur.fr[jk2].o));
+      prev = nx; cur = { u: nx.u.slice(), fr: nf, from: j12 };
+    }
+    out.push(cur.u.subarray(cur.fr[cur.from].o));
+    var len = 0; out.forEach(function (x) { len += x.length; }); var u = new Uint8Array(len), o = 0; out.forEach(function (x) { u.set(x, o); o += x.length; });
+    return u;
+  }
   /* fast path: LAME compiled to WebAssembly (wasm-media-encoders, MIT), served with the app in lib/ */
   var WME = { p: null, mod: null };
   function wmeLoad() {
@@ -5694,9 +5739,62 @@ body.lay-focus #trace-card { position: relative; }
       });
     });
   }
+  /* fastest path: the same encoder in background workers, one piece of the song each (see MP3 splice above) */
+  var MPW = { pool: null, id: 0, jobs: {}, bad: false };
+  function mpwPool() {
+    if (MPW.pool || MPW.bad) return MPW.pool;
+    try {
+      var lib = new URL("lib/WasmMediaEncoder.min.js", location.href).href, N = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+      var src = "importScripts(" + JSON.stringify(lib) + ");var MOD=null;onmessage=function(e){var m=e.data;if(m.mod){MOD=m.mod;return;}" +
+        "WasmMediaEncoder.createEncoder('audio/mpeg',MOD).then(function(enc){enc.configure(m.cfg);var out=[],pos=0,n=m.L.length,B=1152*64,last=0,len=0;" +
+        "while(pos<n){var z=Math.min(n,pos+B),d=enc.encode(m.R?[m.L.subarray(pos,z),m.R.subarray(pos,z)]:[m.L.subarray(pos,z)]);if(d.length){out.push(new Uint8Array(d));len+=d.length;}pos=z;if(pos-last>n/10){last=pos;postMessage({id:m.id,p:pos/n});}}" +
+        "var f=enc.finalize();if(f.length){out.push(new Uint8Array(f));len+=f.length;}var u=new Uint8Array(len),o=0;out.forEach(function(x){u.set(x,o);o+=x.length;});postMessage({id:m.id,u:u},[u.buffer]);})" +
+        ".catch(function(err){postMessage({id:m.id,err:String(err)});});};";
+      var url = URL.createObjectURL(new Blob([src], { type: "text/javascript" })), pool = [];
+      for (var i = 0; i < N; i++) {
+        var w = new Worker(url);
+        w.onmessage = function (e) { var m = e.data, j = MPW.jobs[m.id]; if (!j) return; if (m.p != null) { if (j.prog) j.prog(m.p); return; } delete MPW.jobs[m.id]; if (m.err) j.rej(new Error(m.err)); else j.res(m.u); };
+        w.onerror = function () { MPW.bad = true; MPW.pool = null; Object.keys(MPW.jobs).forEach(function (k) { MPW.jobs[k].rej(new Error("worker")); }); MPW.jobs = {}; };
+        w.postMessage({ mod: WME.mod }); pool.push(w);
+      }
+      MPW.pool = pool;
+    } catch (e) { MPW.bad = true; }
+    return MPW.pool;
+  }
+  function mp3Par(b, onProg) {
+    return wmeLoad().then(function () {
+      var pool = mpwPool(); if (!pool) throw new Error("no workers");
+      var ch = Math.min(2, b.numberOfChannels), L = b.getChannelData(0), R = ch === 2 ? b.getChannelData(1) : null, n = b.length, sr = b.sampleRate, k;
+      if (R) { var same = true; for (k = 0; k < n; k += 7) if (Math.abs(L[k] - R[k]) > 0.002) { same = false; break; } if (same) { R = null; ch = 1; } }
+      var cfg = { sampleRate: sr, channels: ch, bitrate: ch === 2 ? 192 : 128 };
+      /* pieces of at least about 10 s, one per worker; short takes are done in one go (still off the main thread) */
+      var F = 1152, LEAD = 8, TAIL = 24, nfr = Math.ceil(n / F), NS = n < sr * 20 ? 1 : Math.min(pool.length, Math.ceil(n / (sr * 10))), per = Math.ceil(nfr / NS), segs = [], want = [0], done = [];
+      for (k = 0; k < NS; k++) {
+        var g0 = k * per, gs = Math.max(0, g0 - (k ? LEAD : 0)), ge = k === NS - 1 ? nfr : Math.min(nfr, (k + 1) * per + TAIL);
+        segs.push({ start: gs, a: gs * F, z: Math.min(n, ge * F) }); if (k) want.push(g0); done.push(0);
+      }
+      var tot = 0; segs.forEach(function (sg) { tot += sg.z - sg.a; });
+      return Promise.all(segs.map(function (sg, si) {
+        return new Promise(function (res, rej) {
+          var id = ++MPW.id, Lc = L.slice(sg.a, sg.z), Rc = R ? R.slice(sg.a, sg.z) : null, tr = [Lc.buffer]; if (Rc) tr.push(Rc.buffer);
+          MPW.jobs[id] = { res: res, rej: rej, prog: function (p) { done[si] = p * (sg.z - sg.a); if (onProg) onProg(done.reduce(function (x, y) { return x + y; }, 0) / tot * 0.98); } };
+          pool[si % pool.length].postMessage({ id: id, cfg: cfg, L: Lc, R: Rc }, tr);
+        }).then(function (u) { sg.u = u; });
+      })).then(function () {
+        var u = NS === 1 ? segs[0].u : mp3Splice(segs, want, TAIL - 4);
+        if (!u) throw new Error("no join");
+        if (onProg) onProg(1);
+        return { blob: new Blob([u], { type: "audio/mpeg" }), ext: "mp3" };
+      });
+    });
+  }
+  /* blob: a recording (any format the browser can open) or an AudioBuffer (no WAV round trip needed) */
   function toMp3(blob, onProg) {
-    if (!WME.bad) return audioToBuffer(blob).then(function (b) { return mp3Wasm(b, onProg).then(null, function () { return toMp3Lame(blob, onProg); }); });
-    return toMp3Lame(blob, onProg);
+    var isBuf = blob && typeof blob.getChannelData === "function", lame = function (b) { return toMp3Lame(isBuf ? bufToWav(b || blob) : blob, onProg); };
+    if (!WME.bad) return (isBuf ? Promise.resolve(blob) : audioToBuffer(blob)).then(function (b) {
+      return mp3Par(b, onProg).then(null, function () { return mp3Wasm(b, onProg); }).then(null, function () { return lame(b); });
+    });
+    return lame(null);
   }
   function toMp3Lame(blob, onProg) {
     var bufP = audioToBuffer(blob);
@@ -5708,6 +5806,8 @@ body.lay-focus #trace-card { position: relative; }
       return run.then(function (bl) { return { blob: bl, ext: "mp3" }; });
     });
   }
+  /* hooks for the automated tests (tests/), only when the page is opened with ?test */
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -13320,7 +13420,7 @@ body.lay-focus #trace-card { position: relative; }
         for (var i = Math.max(0, a - xf); i < Math.min(out.length, b + xf); i++) { var j = Math.round((i + off) * p.T.buf.sampleRate / sr); if (j < 0 || j >= src.length) continue; var g = i < a + xf ? (i - (a - xf)) / (2 * xf) : i > b - xf ? 1 - (i - (b - xf)) / (2 * xf) : 1; out[i] += src[j] * clamp(g, 0, 1); }
       });
       var ob = ac.createBuffer(1, out.length, sr); ob.copyToChannel(out, 0);
-      var wav = bufToWav(ob); toMp3(wav).then(function (o) { fileOut(o.blob, fname((song.gname || "song") + " best take." + o.ext), "lr-msg", "audio"); }, function () { fileOut(wav, fname((song.gname || "song") + " best take.wav"), "lr-msg", "audio"); });
+      toMp3(ob).then(function (o) { fileOut(o.blob, fname((song.gname || "song") + " best take." + o.ext), "lr-msg", "audio"); }, function () { fileOut(bufToWav(ob), fname((song.gname || "song") + " best take.wav"), "lr-msg", "audio"); });
     }, function () { lrMsg("Couldn't read the takes on this device."); });
   }
   (function () {
