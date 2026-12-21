@@ -24,6 +24,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/browser.test.js`: the app in a real browser: hears a sung A3, screens switch, an uploaded song is charted, Compare lines up a cover and plays smoothly, no page errors.
 - `tests/coach.test.js`: song map (drag, rename, remembered per song) and the coach (flags the right parts, hardest first, practice buttons work).
 - `tests/band.test.js`: the backing band stays in time through screen freezes, a double tap starts one band, Stop is quick, and the lighter organ sounds the same.
+- `tests/voice.test.js`: cleaning up a recorded voice (noise, speaker leak, clean voices left alone), hearing and saving the cleaned take, steady tenor sax notes, loud songs not distorted.
 - `tests/analyze.test.js`: charting a song on several cores gives exactly the same notes as on the page (`?noanw`), and is faster.
 - `tests/tap.test.js`: live readings are timed by the audio (pm-tap.js), so freezing the page for 300 ms leaves no stretch of singing unread; compared with the old screen-timed loop (`?notap`).
 - `tests/live.test.js`: live mic with music leaking in from a speaker: "Find my voice over the speakers" clearly beats the plain finder, and changes nothing with headphones.

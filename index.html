@@ -651,7 +651,7 @@ body.lay-focus #trace-card { position: relative; }
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
         <label class="fld">Presets<select id="mx-pre">
           <option value="flat">Flat (no changes)</option><option value="quiet">Quieter track (to hear myself)</option>
-          <option value="vocal">Vocal focus (clearer voice)</option><option value="lessbass">Less bass and rumble</option>
+          <option value="clean">Clean up (less mud and rumble)</option><option value="vocal">Vocal focus (clearer voice)</option><option value="lessbass">Less bass and rumble</option>
           <option value="karaoke">Karaoke: remove centered vocals</option><option value="novoice">Duck the voice range</option>
           <option value="bass">Bass only</option><option value="phone">Old radio / phone</option></select></label>
         <div class="tol-row"><span>Track volume</span><b id="mx-vol-v">100%</b></div>
@@ -1613,6 +1613,8 @@ body.lay-focus #trace-card { position: relative; }
     <div class="row" id="rv-audio-row" hidden>
       <button type="button" class="ghost" id="rv-play">Play take</button>
       <label class="fld" style="flex:1 1 100%">What to save<select id="rv-part"><option value="mix">Everything (my voice + music)</option><option value="voice">My voice only</option><option value="music">Music only (backing, drums, notes)</option></select></label>
+      <label class="fld" style="flex:1 1 100%">Clean up my voice<select id="rv-clean"><option value="full">Full: noise, volume and sharp s</option><option value="light">Light: noise only</option><option value="off">Off: exactly as recorded</option></select></label>
+      <button type="button" class="ghost" id="rv-ab" style="flex:1 1 100%" aria-pressed="false">Hear it cleaned up</button>
       <button type="button" class="ghost" id="rv-mp3">Download MP3</button>
       <button type="button" class="ghost" id="rv-wav">Download WAV</button>
       <a class="ghost" id="rv-audio-dl" download="pitch-take.webm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px">Original file</a>
@@ -2121,9 +2123,11 @@ body.lay-focus #trace-card { position: relative; }
   /* Recorded instruments live in samples/<name>.json and load the first time they are used. Credits are in Settings. */
   var SAMPLED = { piano: "piano", guitar: "guitar", guitar12: "guitar", eguitar: "elec", elec: "elec", violin: "violin", cello: "cello", bass: "bass", contrabass: "contrabass", tuba: "tuba", sax: "sax", clarinet: "clarinet", trumpet: "trumpet", mutedtp: "mutedtp", accordion: "accordion", altosax: "altosax", tenorsax: "tenorsax", sopsax: "sopsax", rhodes: "rhodes", epfm: "epfm", flute: "flute", trombone: "trombone", horn: "horn", harp: "harp", nylon: "nylon", requinto: "nylon" };
   var FALLBACK = { altosax: "organ", tenorsax: "organ", sopsax: "organ", violin: "organ", cello: "organ", clarinet: "organ", horn: "organ", mutedtp: "organ", sax: "organ", trumpet: "organ", trombone: "organ", eguitar: "guitar", elec: "guitar", guitar12: "guitar", nylon: "guitar", requinto: "guitar", harp: "guitar", bass: "guitar", contrabass: "guitar", tuba: "subbass" };
-  var CORR = {"piano":{"36":4.4,"39":4.9,"42":-0.1,"45":2.1,"48":-2.6,"51":0.4,"54":0.7,"57":4.8,"60":2,"63":6.4,"66":0.6,"69":6.4,"72":5.4,"75":5.1,"78":4.5,"81":7.9,"84":11.1},"guitar":{"38":-2.7,"41":-2.7,"44":-5.3,"47":-1.2,"50":-0.8,"53":-2.1,"56":-6.4,"59":-1.4,"62":-2.1,"65":5.1,"68":5,"71":4.2,"74":1.4},"bass":{"25":5.5,"28":6.3,"31":-3.6,"34":-0.7,"37":0.3,"40":-0.9,"43":-3.3,"46":-0.9,"49":0.2,"52":-1.8,"55":0.4,"58":0.4,"61":-0.9,"64":-1.4,"67":0.5,"70":3,"73":0.7},"sax":{"49":-0.3,"52":-0.1,"55":0.2,"58":-0.7,"61":-0.2,"64":0.8,"67":1.2,"70":-1.1,"73":-0.6,"76":-0.7,"79":0.8,"80":0.4},"trumpet":{"53":-10.5,"57":-3.5,"63":-3.3,"65":7.1,"67":-6.3,"74":-3.3,"77":1.4,"81":0.4,"84":0.6},"trombone":{"34":-0.2,"37":0.1,"39":0,"41":-0.9,"44":4.9,"46":-2.3,"48":-0.5,"50":-0.9,"51":1.3,"53":-0.1,"56":2.1,"58":-8.6,"60":0.2,"61":-0.1,"62":0.8,"63":0.2,"65":0.6},"violin":{"55":-0.2,"57":2.6,"60":-8,"64":4.5,"67":4.4,"69":12.8,"72":1.4,"76":20,"79":5.3,"81":-4.4,"84":-10.1,"88":8.5},"harp":{"35":-15.1,"38":-5.8,"41":-6.5,"45":-3.3,"52":-4.5,"55":-7.8,"59":-12.6,"62":-12.1,"65":-1.3,"69":-9.2,"72":-9.5,"76":-10.9,"79":-6.6,"83":-7.7,"86":-7.6,"89":-5.4},"cello":{"36":-0.4,"39":-1.9,"43":-0.5,"45":-2.8,"48":1.1,"51":1.4,"54":-1.7,"57":7.1,"60":3.9,"63":-1.6,"66":-0.5,"69":4.5,"72":-2.8},"clarinet":{"50":4.4,"53":1.1,"58":0.5,"62":2.6,"65":5.6,"70":3,"74":3.8,"77":7.1,"82":5,"86":6.2},"contrabass":{"30":1.1,"31":-5.9,"34":0.4,"36":1.4,"38":0.2,"40":0.4,"42":-1.8,"44":-6.4,"45":0.3,"49":3.1,"52":0.2,"56":2.9,"59":1.9},"nylon":{"38":-3.1,"42":1.9,"45":0.6,"49":1,"52":0.7,"55":1.1,"59":0.6,"63":0.5,"66":1.7,"69":1.9,"73":11.8,"76":-2.3,"79":-3.8,"82":-10.8},"tuba":{"29":-10.6,"34":-5.6,"39":-0.1,"41":-8.5,"46":4.9,"50":-2,"53":1.4,"58":-4.6,"62":-2.4},"horn":{"33":0.4,"36":-0.4,"39":0,"43":2.1,"50":2,"53":0,"60":0.1,"74":-0.4,"77":-0.0},"elec":{"37":-0.2,"40":-0.9,"42":-0.8,"45":-0.6,"48":0.4,"51":-0.4,"54":-1.3,"57":-2.7,"60":-2,"63":-0.5,"66":-0.5,"69":-0.1,"72":-0.4,"75":-4,"78":6.7},"tenorsax":{"46":5.8,"50":19.4,"52":4.4,"53":9.2,"55":10.4,"57":11.6,"60":11.4,"61":25.2,"62":18.1,"63":11.2,"65":10.6,"66":15.4,"67":5.4,"69":9.6,"70":14.2,"72":14.1,"74":17.8,"76":18.6,"77":11.1,"79":-1.1}};
+  var CORR = {"piano":{"36":4.4,"39":4.9,"42":-0.1,"45":2.1,"48":-2.6,"51":0.4,"54":0.7,"57":4.8,"60":2,"63":6.4,"66":0.6,"69":6.4,"72":5.4,"75":5.1,"78":4.5,"81":7.9,"84":11.1},"guitar":{"38":-2.7,"41":-2.7,"44":-5.3,"47":-1.2,"50":-0.8,"53":-2.1,"56":-6.4,"59":-1.4,"62":-2.1,"65":5.1,"68":5,"71":4.2,"74":1.4},"bass":{"25":5.5,"28":6.3,"31":-3.6,"34":-0.7,"37":0.3,"40":-0.9,"43":-3.3,"46":-0.9,"49":0.2,"52":-1.8,"55":0.4,"58":0.4,"61":-0.9,"64":-1.4,"67":0.5,"70":3,"73":0.7},"sax":{"49":-0.3,"52":-0.1,"55":0.2,"58":-0.7,"61":-0.2,"64":0.8,"67":1.2,"70":-1.1,"73":-0.6,"76":-0.7,"79":0.8,"80":0.4},"trumpet":{"53":-10.5,"57":-3.5,"63":-3.3,"65":7.1,"67":-6.3,"74":-3.3,"77":1.4,"81":0.4,"84":0.6},"trombone":{"34":-0.2,"37":0.1,"39":0,"41":-0.9,"44":4.9,"46":-2.3,"48":-0.5,"50":-0.9,"51":1.3,"53":-0.1,"56":2.1,"58":-8.6,"60":0.2,"61":-0.1,"62":0.8,"63":0.2,"65":0.6},"violin":{"55":-0.2,"57":2.6,"60":-8,"64":4.5,"67":4.4,"69":12.8,"72":1.4,"76":20,"79":5.3,"81":-4.4,"84":-10.1,"88":8.5},"harp":{"35":-15.1,"38":-5.8,"41":-6.5,"45":-3.3,"52":-4.5,"55":-7.8,"59":-12.6,"62":-12.1,"65":-1.3,"69":-9.2,"72":-9.5,"76":-10.9,"79":-6.6,"83":-7.7,"86":-7.6,"89":-5.4},"cello":{"36":-0.4,"39":-1.9,"43":-0.5,"45":-2.8,"48":1.1,"51":1.4,"54":-1.7,"57":7.1,"60":3.9,"63":-1.6,"66":-0.5,"69":4.5,"72":-2.8},"clarinet":{"50":4.4,"53":1.1,"58":0.5,"62":2.6,"65":5.6,"70":3,"74":3.8,"77":7.1,"82":5,"86":6.2},"contrabass":{"30":1.1,"31":-5.9,"34":0.4,"36":1.4,"38":0.2,"40":0.4,"42":-1.8,"44":-6.4,"45":0.3,"49":3.1,"52":0.2,"56":2.9,"59":1.9},"nylon":{"38":-3.1,"42":1.9,"45":0.6,"49":1,"52":0.7,"55":1.1,"59":0.6,"63":0.5,"66":1.7,"69":1.9,"73":11.8,"76":-2.3,"79":-3.8,"82":-10.8},"tuba":{"29":-10.6,"34":-5.6,"39":-0.1,"41":-8.5,"46":4.9,"50":-2,"53":1.4,"58":-4.6,"62":-2.4},"horn":{"33":0.4,"36":-0.4,"39":0,"43":2.1,"50":2,"53":0,"60":0.1,"74":-0.4,"77":-0.0},"elec":{"37":-0.2,"40":-0.9,"42":-0.8,"45":-0.6,"48":0.4,"51":-0.4,"54":-1.3,"57":-2.7,"60":-2,"63":-0.5,"66":-0.5,"69":-0.1,"72":-0.4,"75":-4,"78":6.7},"tenorsax":{"46":10.7,"50":13.5,"55":12.2,"57":5.0,"60":12.0,"62":10.9,"65":4.9,"69":32.2,"70":27.0,"72":21.7,"74":19.8,"76":17.7,"77":9.8,"79":-3.4}};
   /* sustain loops (seconds after the note starts) for samples made from long held notes */
-  var SLOOP = { tenorsax: {"46":[0.2546,0.6695],"50":[1.1539,1.9295],"52":[0.2058,0.4115],"53":[0.1122,0.3234],"55":[0.1995,0.7072],"57":[0.6893,1.7914],"60":[0.2533,0.6415],"61":[0.1322,0.2841],"62":[0.5563,1.3234],"63":[0.0856,0.2356],"65":[0.3992,0.8526],"66":[0.086,0.2439],"67":[0.3283,0.4784],"69":[0.4862,1.0765],"70":[1.0062,1.9622],"72":[0.8039,1.8077],"74":[1.5509,3.0812],"76":[0.2278,0.6426],"77":[0.3533,0.6611],"79":[0.1059,0.3344]} };
+  var SLOOP = { tenorsax: {"46":[1.1583,2.5402],"50":[1.0389,2.5441],"55":[1.0888,2.226],"57":[0.9585,2.2907],"60":[1.2683,2.149],"62":[1.0089,2.304],"65":[0.9784,2.4163],"69":[0.7986,2.381],"70":[0.8179,2.546],"72":[1.2389,2.3349],"74":[0.8085,2.3842],"76":[1.0566,2.2538],"77":[1.288,2.4624],"79":[1.1385,2.4115]} };
+  /* sets whose notes were all made equally loud: play them at one level instead of matching each note's highest peak */
+  var SLVL = { tenorsax: 0.39 };
   var loaded = {}, loading = {}, sampRaw = {};
   /* The sample file itself. It can be fetched before the audio is switched on; it is dropped once turned into sound. */
   function sampFile(set) {
@@ -2200,7 +2204,7 @@ body.lay-focus #trace-card { position: relative; }
     var pk0 = pickSample(inst0, midi), smp = pk0 && pk0.s, inst = smp ? inst0 : (FALLBACK[inst0] || inst0);
     if (pk0) midi = pk0.midi;
     var f = a4 * Math.pow(2, (midi - 69) / 12), end = t0 + dur, atk = ATTACK[inst] || 0.01, G = LEVEL[inst] || 0.4;
-    if (smp) { G = (inst0 === "guitar12" ? 0.55 : 0.8) / (smp.peak || 1); atk = 0.002; }
+    if (smp) { G = (inst0 === "guitar12" ? 0.55 : 0.8) / (SLVL[SAMPLED[inst0]] || smp.peak || 1); atk = 0.002; }
     var master = ctx.createGain(); master.connect(dest);
     master.gain.setValueAtTime(0, t0);
     master.gain.linearRampToValueAtTime(G, t0 + atk);
@@ -2233,6 +2237,10 @@ body.lay-focus #trace-card { position: relative; }
         pg.gain.value = 4; ws.curve = synth.curve; cab.type = "lowpass"; cab.frequency.value = 3600; hp.type = "highpass"; hp.frequency.value = 90; og.gain.value = 0.3 * (smp.peak || 1);
         ps.connect(pg); pg.connect(ws); ws.connect(cab); cab.connect(hp); hp.connect(og); og.connect(master);
       } else ps.connect(master);
+      if (inst0 === "tenorsax" && dur > 0.7) {   /* a player lets the vibrato in after a moment on longer notes */
+        var sl = ctx.createOscillator(), sg = ctx.createGain(); sl.frequency.value = 4.9; sg.gain.setValueAtTime(0, t0 + 0.35); sg.gain.linearRampToValueAtTime(rate * 0.006, t0 + 0.9);
+        sl.connect(sg); sg.connect(ps.playbackRate); run(sl);
+      }
       ps.start(t0, smp.start); ps.stop(end + 0.05);
       if (inst0 === "guitar12") {
         var p2 = ctx.createBufferSource(), g2 = ctx.createGain(), low = midi < 59;
@@ -2350,7 +2358,7 @@ body.lay-focus #trace-card { position: relative; }
     }
     return outGain;
   }
-  bindRange("vol", "vol", function (v) { vol = v / 100; $("vol-val").textContent = v + "%"; if (outGain) outGain.gain.value = Math.min(vol, 2); if (boostNode) boostNode.gain.value = boostFor(); });
+  bindRange("vol", "vol", function (v) { vol = v / 100; $("vol-val").textContent = v + "%"; if (outGain) outGain.gain.value = Math.min(vol, 2); if (boostNode) { LVL.set = 0; boostRide(); } });
 
   function ready() { return ensureContext().then(function () { return loadSamples(curInst()); }); }
   function playTone(midi, dur, guard) {
@@ -5553,6 +5561,7 @@ body.lay-focus #trace-card { position: relative; }
   var MX_DEF = { vol: 100, hp: 0, lp: 100, pf: 57, pg: 0, pq: "1", kar: false };
   var MX_PRE = {
     flat: {}, quiet: { vol: 45 },
+    clean: { hp: 10, pf: 41, pg: -4, pq: "0.5" },
     vocal: { hp: 26, pf: 73, pg: 4, pq: "0.5" },
     lessbass: { hp: 29 },
     karaoke: { kar: true },
@@ -6734,14 +6743,14 @@ body.lay-focus #trace-card { position: relative; }
     try {
       var feed = s;
       try { var rdst = ac.createMediaStreamDestination(); recDest = ac.createGain(); recDest.gain.value = 0.55; srcNode.connect(recDest); master().connect(recDest); recDest.connect(rdst); feed = rdst.stream; } catch (e2) { recDest = null; }
-      rec = new MediaRecorder(feed, { audioBitsPerSecond: 96000 });
+      rec = new MediaRecorder(feed, { audioBitsPerSecond: 160000 });
       rec.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
       /* also record the voice alone and the app's music alone, so a take can be saved as separate parts */
       REC2.parts = {};
       [["voice", srcNode], ["music", master()]].forEach(function (pr) {
         try {
           var g = ac.createGain(), d = ac.createMediaStreamDestination(); g.gain.value = 0.9; pr[1].connect(g); g.connect(d);
-          var r2 = new MediaRecorder(d.stream, { audioBitsPerSecond: 128000 }), ch = [];
+          var r2 = new MediaRecorder(d.stream, { audioBitsPerSecond: 192000 }), ch = [];
           r2.ondataavailable = function (e) { if (e.data && e.data.size) ch.push(e.data); };
           REC2.parts[pr[0]] = { rec: r2, chunks: ch, src: pr[1], g: g };
         } catch (e3) {}
@@ -6981,15 +6990,147 @@ body.lay-focus #trace-card { position: relative; }
       return run.then(function (bl) { return { blob: bl, ext: "mp3" }; });
     });
   }
+  /* ---------- clean up a recorded voice ----------
+     vcCore is self-contained because it also runs in a background worker. It learns the room noise from the quietest
+     moments, works out how much of the app's own music leaked from the speaker into the mic (the music is recorded
+     separately, so it is known exactly), and turns both down in each slice of time and frequency. "full" also evens out
+     the volume and softens sharp s sounds. Timing never changes, so the take still lines up with its chart and the music. */
+  function vcCore(job, prog) {
+    var N = 2048, H = 512, B = N / 2 + 1, sr = job.sr, full = job.mode === "full", V = job.V, M = job.M, X = job.X, n = V.length, i, k, f;
+    var TW = {};
+    function fft(re, im, inv) {
+      var m = re.length, j = 0, a, b, t;
+      for (a = 1; a < m; a++) { b = m >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (a < j) { t = re[a]; re[a] = re[j]; re[j] = t; t = im[a]; im[a] = im[j]; im[j] = t; } }
+      var tw = TW[m]; if (!tw) { tw = TW[m] = { c: new Float64Array(m / 2), s: new Float64Array(m / 2) }; for (a = 0; a < m / 2; a++) { tw.c[a] = Math.cos(2 * Math.PI * a / m); tw.s[a] = Math.sin(2 * Math.PI * a / m); } }
+      for (var L = 2; L <= m; L <<= 1) { var h = L >> 1, st = m / L; for (a = 0; a < m; a += L) for (b = 0; b < h; b++) { var wr = tw.c[b * st], wi = inv ? tw.s[b * st] : -tw.s[b * st], p = a + b, q = p + h, xr = re[q] * wr - im[q] * wi, xi = re[q] * wi + im[q] * wr; re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi; } }
+      if (inv) for (a = 0; a < m; a++) { re[a] /= m; im[a] /= m; }
+    }
+    /* how many samples later x is heard in y, and how alike they are (0 to 1) */
+    function lagOf(x, y, maxS) {
+      var D = Math.max(1, Math.round(sr / 8000)), len = Math.min(x.length, y.length, sr * 40), a0 = Math.max(0, Math.floor((Math.min(x.length, y.length) - len) / 2)), m = Math.floor(len / D), z = 1, ex = 0, ey = 0, a, b;
+      while (z < m * 2) z <<= 1; var ar = new Float64Array(z), ai = new Float64Array(z), br = new Float64Array(z), bi = new Float64Array(z);
+      for (a = 0; a < m; a++) { var u = 0, w = 0; for (b = 0; b < D; b++) { u += x[a0 + a * D + b]; w += y[a0 + a * D + b]; } ar[a] = u; br[a] = w; }
+      for (a = m - 1; a > 0; a--) { ar[a] -= ar[a - 1]; br[a] -= br[a - 1]; }
+      for (a = 0; a < m; a++) { ex += ar[a] * ar[a]; ey += br[a] * br[a]; }
+      if (ex < 1e-6 || ey < 1e-6) return { lag: 0, c: 0 };
+      fft(ar, ai); fft(br, bi);
+      for (a = 0; a < z; a++) { var cr = br[a] * ar[a] + bi[a] * ai[a], ci = bi[a] * ar[a] - br[a] * ai[a]; ar[a] = cr; ai[a] = ci; }
+      fft(ar, ai, true); var best = 0, at = 0, R = Math.round(maxS * sr / D);
+      for (a = -R; a <= R; a++) { var v = Math.abs(ar[(a + z) % z]); if (v > best) { best = v; at = a; } }
+      return { lag: at * D, c: best / Math.sqrt(ex * ey) };
+    }
+    var res = { lagV: 0, lagM: 0, leak: 0 };
+    if (X && M) { var lv = lagOf(V, X, 0.3), lm = lagOf(M, X, 0.3); if (lv.c > 0.1) res.lagV = lv.lag; if (lm.c > 0.1) res.lagM = lm.lag; }
+    var lk = M ? lagOf(M, V, 0.6) : { c: 0, lag: 0 }, useM = lk.c > 0.06, win = new Float64Array(N);
+    for (i = 0; i < N; i++) win[i] = Math.sqrt(0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+    /* rumble below the voice is turned down along with the noise, which leaves the shape of the voice untouched */
+    var x = V, hpg = new Float32Array(B); for (k = 0; k < B; k++) { var fk = k * sr / N / 70; hpg[k] = Math.min(1, fk * fk * fk); }
+    var F = Math.ceil((n + N) / H), re = new Float64Array(N), im = new Float64Array(N), PV = new Float32Array(B), PM = new Float32Array(B);
+    /* voice in the real part, music in the imaginary part: one FFT for both */
+    function frame(fr) {
+      var o = fr * H - N + H, any = 0; for (var q = 0; q < N; q++) { var t = o + q, a = t >= 0 && t < n ? x[t] : 0, tm = t - lk.lag, b = useM && tm >= 0 && tm < M.length ? M[tm] : 0; any += Math.abs(a); re[q] = a * win[q]; im[q] = b * win[q]; }
+      fft(re, im);
+      for (q = 0; q < B; q++) { var r = (N - q) % N, vr = (re[q] + re[r]) / 2, vi = (im[q] - im[r]) / 2, mr = (im[q] + im[r]) / 2, mi = (re[r] - re[q]) / 2; PV[q] = vr * vr + vi * vi; PM[q] = mr * mr + mi * mi; VR[q] = vr; VI[q] = vi; }
+      return any > 1e-6;
+    }
+    var VR = new Float64Array(B), VI = new Float64Array(B);
+    /* look at up to 1000 moments spread over the take */
+    var step = Math.max(1, Math.ceil(F / 1000)), SV = [], SM = [], E = [];
+    for (f = 2; f < F - 4; f += step) { if (!frame(f)) continue; var e = 0; for (k = 4; k < B; k++) e += PV[k]; SV.push(PV.slice()); if (useM) SM.push(PM.slice()); E.push(e); if (prog && SV.length % 50 === 0) prog(f / F * 0.25); }
+    var S = SV.length, noise = new Float32Array(B), hl = new Float32Array(B); if (S < 8) { res.v = V.slice(); return res; }
+    if (useM) {
+      for (k = 0; k < B; k++) {
+        var ms = SM.map(function (a) { return a[k]; }).sort(function (a, b) { return a - b; }), thr = ms[Math.floor(S * 0.5)], rs = [];
+        for (i = 0; i < S; i++) if (SM[i][k] >= thr && SM[i][k] > 1e-9) rs.push(SV[i][k] / SM[i][k]);
+        rs.sort(function (a, b) { return a - b; }); hl[k] = rs.length > 10 ? rs[Math.floor(rs.length * 0.2)] * 3 : 0;
+      }
+      var hs = hl.slice(); for (k = 2; k < B - 2; k++) hl[k] = (hs[k - 2] + hs[k - 1] + hs[k] + hs[k + 1] + hs[k + 2]) / 5;
+      res.leak = lk.c;
+    }
+    var ord = E.map(function (v, q) { return q; }).sort(function (a, b) { return E[a] - E[b]; }), nq = Math.max(6, Math.floor(S * 0.08)), col = new Float32Array(S);
+    for (k = 0; k < B; k++) {
+      var mean = 0; for (i = 0; i < nq; i++) mean += SV[ord[i]][k]; mean /= nq;
+      for (i = 0; i < S; i++) col[i] = SV[i][k]; var so = col.slice().sort(); noise[k] = Math.min(mean, so[Math.floor(S * 0.1)] * 9.5);
+    }
+    var ns = noise.slice(); for (k = 1; k < B - 1; k++) noise[k] = Math.max(ns[k], (ns[k - 1] + ns[k + 1]) / 2);
+    SV = SM = null;
+    var out = new Float32Array(n), prev = new Float32Array(B), leak = new Float32Array(B), g = new Float32Array(B), gs = new Float32Array(B), over = full ? 1.8 : 1.4, flo = full ? 0.09 : 0.2, es0 = Math.round(5000 * N / sr), es1 = Math.min(B - 1, Math.round(11000 * N / sr)), vo0 = Math.round(200 * N / sr), esAvg = 0, esG = 1;
+    for (f = 0; f < F; f++) {
+      if (!frame(f)) { prev.fill(0); continue; }
+      for (k = 0; k < B; k++) {
+        var L = hl[k] * PM[k]; leak[k] = L > leak[k] * 0.7 ? L : leak[k] * 0.7;
+        var nz = noise[k] * over + leak[k] + 1e-12, post = PV[k] / nz, pr = 0.96 * prev[k] / nz + 0.04 * Math.max(0, post - 1), wg = pr / (1 + pr);
+        prev[k] = wg * wg * PV[k]; g[k] = wg < flo ? flo : wg;
+      }
+      for (k = 0; k < B; k++) gs[k] = k && k < B - 1 ? Math.max(g[k] * 0.8, (g[k - 1] + 2 * g[k] + g[k + 1]) / 4) * hpg[k] : g[k] * hpg[k];
+      if (full) {
+        var hi = 0, mid = 0; for (k = vo0; k < es1; k++) { var pw = PV[k] * gs[k] * gs[k]; if (k >= es0) hi += pw; else mid += pw; }
+        var want = hi > mid * 0.5 ? Math.max(0.5, Math.sqrt(mid * 0.5 / (hi + 1e-12))) : 1; esG += (want - esG) * 0.6;
+        if (esG < 0.98) for (k = es0 - 20; k <= es1; k++) gs[k] *= k < es0 ? 1 + (esG - 1) * (k - es0 + 20) / 20 : esG;
+      }
+      for (k = 0; k < B; k++) { re[k] = VR[k] * gs[k]; im[k] = VI[k] * gs[k]; if (k && k < B - 1) { re[N - k] = re[k]; im[N - k] = -im[k]; } }
+      im[0] = im[B - 1] = 0; fft(re, im, true); var o2 = f * H - N + H;
+      for (i = 0; i < N; i++) { var t2 = o2 + i; if (t2 >= 0 && t2 < n) out[t2] += re[i] * win[i] * 0.5; }
+      if (prog && f % 200 === 0) prog(0.25 + 0.7 * f / F);
+    }
+    /* loudness: measure the sung parts in 50 ms steps */
+    var q5 = Math.round(sr * 0.05), Q = Math.ceil(n / q5), lv5 = new Float32Array(Q), mx = 0;
+    for (i = 0; i < Q; i++) { var e5 = 0, z5 = Math.min(n, (i + 1) * q5); for (k = i * q5; k < z5; k++) e5 += out[k] * out[k]; lv5[i] = Math.sqrt(e5 / q5); }
+    var srt = lv5.slice().sort(), top = srt[Math.floor(Q * 0.95)] || 0; if (top < 1e-5) { res.v = out; return res; }
+    var sung = Array.prototype.filter.call(lv5, function (v) { return v > top * 0.1; }), ref = Math.sqrt(sung.reduce(function (a, v) { return a + v * v; }, 0) / sung.length), rg = new Float32Array(Q + 1), cur = 1;
+    for (i = 0; i < Q; i++) {
+      var tg = 1;
+      if (full) { var lv0 = Math.max(lv5[i], lv5[Math.min(Q - 1, i + 1)], lv5[Math.max(0, i - 1)]); tg = lv0 > ref ? Math.pow(ref / lv0, 0.5) : lv0 > ref * 0.12 ? Math.min(1.6, Math.pow(ref / lv0, 0.35)) : cur; }
+      cur += (tg - cur) * (tg < cur ? 0.6 : 0.2); rg[i] = cur;
+    }
+    rg[Q] = cur; var G = 0.14 / ref; if (!full) { for (i = 0; i < n; i++) { var ab = Math.abs(out[i]); if (ab > mx) mx = ab; } G = Math.min(G, 0.95 / (mx || 1)); }
+    for (i = 0; i < n; i++) { var qi = Math.max(0, i / q5 - 0.5), a5 = Math.floor(qi), r5 = rg[a5] + (rg[a5 + 1] - rg[a5]) * (qi - a5), v5 = out[i] * r5 * G, av = Math.abs(v5); out[i] = av > 0.8 && full ? (v5 < 0 ? -1 : 1) * (0.8 + 0.17 * Math.tanh((av - 0.8) / 0.17)) : v5; }
+    if (prog) prog(1); res.v = out; res.gain = G; return res;
+  }
+  var VCW = { w: null, bad: false, id: 0, jobs: {} };
+  function vcRun(job, prog) {
+    if (!VCW.w && !VCW.bad) try {
+      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ";onmessage=function(e){var j=e.data;try{var r=vcCore(j,function(p){postMessage({id:j.id,p:p});});r.id=j.id;postMessage(r,[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
+      VCW.w.onmessage = function (e) { var m = e.data, j = VCW.jobs[m.id]; if (!j) return; if (m.p != null) { if (j.prog) j.prog(m.p); return; } delete VCW.jobs[m.id]; if (m.err) j.rej(new Error(m.err)); else j.res(m); };
+      VCW.w.onerror = function () { VCW.bad = true; VCW.w = null; Object.keys(VCW.jobs).forEach(function (k) { VCW.jobs[k].rej(new Error("worker")); }); VCW.jobs = {}; };
+    } catch (e) { VCW.bad = true; }
+    if (!VCW.w) return new Promise(function (res) { setTimeout(function () { res(vcCore(job, prog)); }, 30); });
+    return new Promise(function (res, rej) { job.id = ++VCW.id; VCW.jobs[job.id] = { res: res, rej: rej, prog: prog }; VCW.w.postMessage(job); });
+  }
+  function vcMono(b) { var a = b.getChannelData(0); if (b.numberOfChannels < 2) return a.slice(); var c = b.getChannelData(1), o = new Float32Array(a.length); for (var i = 0; i < o.length; i++) o[i] = (a[i] + c[i]) / 2; return o; }
+  function vcMode() { return prefs.vclean || "full"; }
+  /* the last take, cleaned: "voice" is the voice alone, "mix" puts the cleaned voice back over the untouched music */
+  var VCT = { key: "", from: null, buf: null };
+  function takeClean(part, mode, prog) {
+    var key = part + mode; if (VCT.buf && VCT.key === key && VCT.from === TAKEP.voice) return Promise.resolve(VCT.buf);
+    var src = TAKEP.voice, mus = TAKEP.music, need = [audioToBuffer(src), mus ? audioToBuffer(mus).then(null, function () { return null; }) : null, part === "mix" && takeBlob ? audioToBuffer(takeBlob).then(null, function () { return null; }) : null];
+    return Promise.all(need).then(function (b) {
+      var vb = b[0], mb = b[1], xb = b[2];
+      return vcRun({ sr: vb.sampleRate, mode: mode, V: vcMono(vb), M: mb && vcMono(mb), X: xb && vcMono(xb) }, prog).then(function (r) {
+        var sr = vb.sampleRate, o, i, c;
+        if (part === "voice" || !mb) { o = ac.createBuffer(1, r.v.length, sr); o.copyToChannel(r.v, 0); }
+        else {
+          var len = Math.max(r.v.length + r.lagV, mb.length + r.lagM), chs = Math.min(2, mb.numberOfChannels), gm = r.gain || 1, sv = 0, nv = 0, sm = 0, nm = 0, m0 = mb.getChannelData(0), pk = 0;
+          for (i = 0; i < r.v.length; i += 5) if (Math.abs(r.v[i]) > 0.01) { sv += r.v[i] * r.v[i]; nv++; }
+          for (i = 0; i < m0.length; i += 5) if (Math.abs(m0[i]) > 0.003) { sm += m0[i] * m0[i]; nm++; }
+          if (nv && nm) gm = Math.min(gm, Math.sqrt(sv / nv) / Math.sqrt(sm / nm));   /* the music is never louder than the singer */
+          o = ac.createBuffer(chs, Math.max(1, len), sr);
+          for (c = 0; c < chs; c++) { var d = o.getChannelData(c), mc = mb.getChannelData(c); for (i = 0; i < d.length; i++) { var a = r.v[i - r.lagV], z = mc[i - r.lagM]; d[i] = (a || 0) + (z || 0) * gm; if (Math.abs(d[i]) > pk) pk = Math.abs(d[i]); } }
+          if (pk > 0.97) for (c = 0; c < chs; c++) { d = o.getChannelData(c); for (i = 0; i < d.length; i++) d[i] *= 0.97 / pk; }
+        }
+        if (src === TAKEP.voice) VCT = { key: key, from: src, buf: o };
+        return o;
+      });
+    });
+  }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
   $("rv-mp3").addEventListener("click", function () {
-    var src = rvPartBlob(); if (!src) return;
     var btn = this, msgEl = $("rv-mp3-msg"); btn.disabled = true; msgEl.hidden = false; msgEl.textContent = "Making the MP3...";
-    toMp3(src, function (f) { progSay(msgEl, "Making the MP3…", f); }).then(function (r) {
+    rvPartSrc().then(function (src) { if (!src) throw new Error("no take"); return toMp3(src, function (f) { progSay(msgEl, "Making the MP3…", f); }); }).then(function (r) {
       btn.disabled = false; btn.textContent = "Download MP3";
       var nm = stampName(rvPartName()) + "." + r.ext, kb = r.blob.size / 1024;
       fileOut(r.blob, nm, "rv-mp3-msg", (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB") + (r.ext === "wav" ? "; the MP3 maker couldn't load (offline?), so this is a WAV" : ""));
@@ -6997,27 +7138,56 @@ body.lay-focus #trace-card { position: relative; }
   });
 
 
-  function rvPartBlob() {
-    var k = $("rv-part").value;
-    return k === "mix" ? takeBlob : TAKEP[k];
+  /* what the save buttons use: the recording as it is, or the cleaned version when that is on and there is a voice part */
+  function rvCleanOn() { return vcMode() !== "off" && !!TAKEP.voice && $("rv-part").value !== "music"; }
+  function rvPartSrc() {
+    var k = $("rv-part").value, raw = k === "mix" ? takeBlob : TAKEP[k], msg = $("rv-mp3-msg");
+    if (!raw || !rvCleanOn()) return Promise.resolve(raw);
+    msg.hidden = false; progSay(msg, "Cleaning up your voice…", 0);
+    return takeClean(k, vcMode(), function (f) { progSay(msg, "Cleaning up your voice…", f); }).then(null, function () { return raw; });
   }
+  /* switch Play take between the original and the cleaned version, at the same spot, to compare them */
+  var RVAB = { on: false, url: null, n: 0 };
+  function rvAbSet(url) {
+    var t = rvAudio.currentTime || 0, was = !rvAudio.paused; rvAudio.src = url;
+    var go = function () { rvAudio.removeEventListener("loadedmetadata", go); try { rvAudio.currentTime = t; } catch (e) {} if (was) { rvAudio.play(); requestAnimationFrame(rvFollow); } };
+    rvAudio.addEventListener("loadedmetadata", go); if (was) rvAudio.load();
+  }
+  function rvAbOff(keep) {
+    RVAB.n++; var had = RVAB.on; RVAB.on = false; $("rv-ab").textContent = "Hear it cleaned up"; $("rv-ab").setAttribute("aria-pressed", "false"); $("rv-ab").disabled = false;
+    if (had && !keep && takeUrl) rvAbSet(takeUrl);
+    if (RVAB.url) { var u = RVAB.url; RVAB.url = null; setTimeout(function () { URL.revokeObjectURL(u); }, 1000); }
+  }
+  $("rv-ab").addEventListener("click", function () {
+    if (RVAB.on) { rvAbOff(); return; }
+    if (!rvCleanOn()) return; var me = ++RVAB.n, btn = this, msg = $("rv-mp3-msg"); btn.disabled = true;
+    rvPartSrc().then(function (b) {
+      if (me !== RVAB.n) return; btn.disabled = false;
+      if (!b || !b.getChannelData) { msg.textContent = "Couldn't clean up this take."; return; }
+      RVAB.on = true; RVAB.url = URL.createObjectURL(bufToWav(b)); rvAbSet(RVAB.url); btn.textContent = "Back to the original"; btn.setAttribute("aria-pressed", "true");
+      msg.textContent = "Play take now plays the cleaned version. Tap Back to the original to compare them.";
+    });
+  });
+  $("rv-clean").value = vcMode();
+  $("rv-clean").addEventListener("change", function () { prefs.vclean = this.value; savePrefs(); rvAbOff(); rvPartUI(); });
+  $("rv-part").addEventListener("change", function () { rvAbOff(); rvPartUI(); });
   function rvPartUI() {
     var sel = $("rv-part"); if (!sel) return;
     [].forEach.call(sel.options, function (o) { o.disabled = o.value !== "mix" && !TAKEP[o.value]; });
     if (sel.options[sel.selectedIndex].disabled) sel.value = "mix";
+    $("rv-clean").disabled = !TAKEP.voice || sel.value === "music"; $("rv-ab").hidden = !rvCleanOn();
   }
-  function rvPartName() { return { mix: "pitch-take", voice: "pitch-take-voice", music: "pitch-take-music" }[$("rv-part").value]; }
+  function rvPartName() { return { mix: "pitch-take", voice: "pitch-take-voice", music: "pitch-take-music" }[$("rv-part").value] + (rvCleanOn() ? "-clean" : ""); }
   /* WAV: full quality, no encoder needed, bigger file */
   $("rv-wav").addEventListener("click", function () {
-    var src = rvPartBlob(); if (!src) return;
     var btn = this, msgEl = $("rv-mp3-msg"); btn.disabled = true; btn.textContent = "Making WAV..."; msgEl.hidden = false; msgEl.textContent = "Making the WAV...";
-    audioToBuffer(src).then(function (b) {
+    rvPartSrc().then(function (src) { if (!src) throw new Error("no take"); return src.getChannelData ? src : audioToBuffer(src); }).then(function (b) {
       var w = bufToWav(b), kb = w.size / 1024; btn.disabled = false; btn.textContent = "Download WAV";
       fileOut(w, stampName(rvPartName()) + ".wav", "rv-mp3-msg", kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : Math.round(kb) + " KB");
     }, function () { btn.disabled = false; btn.textContent = "Download WAV"; msgEl.textContent = "Couldn't make a WAV from this take."; });
   });
   function takeClear() {
-    TAKEP = { voice: null, music: null }; if ($("rv-part")) { $("rv-part").value = "mix"; rvPartUI(); }
+    VCT = { key: "", from: null, buf: null }; rvAbOff(true); TAKEP = { voice: null, music: null }; if ($("rv-part")) { $("rv-part").value = "mix"; rvPartUI(); }
     try { rvAudio.pause(); } catch (e) {}
     rvAudio.removeAttribute("src");
     if (takeUrl) { try { URL.revokeObjectURL(takeUrl); } catch (e) {} takeUrl = null; }
@@ -7379,6 +7549,17 @@ body.lay-focus #trace-card { position: relative; }
   var masterOut = null, recDest = null, OUTAN = null, OUTBUF = null, DUCK = 1;
   var boostNode = null;
   function boostFor() { return 2.5 * Math.max(1, vol / 2); }
+  /* The boost makes quiet instruments loud on a phone, but a finished song is already loud, and boosting it more only made
+     the limiter distort it. So the boost eases off for loud sound: it follows the loudest recent peak and comes back slowly. */
+  var LVL = { pk: 0, at: 0, buf: null, iv: 0 };
+  function boostRide() {
+    if (!OUTAN || !boostNode || ac.state !== "running") return;
+    if (!LVL.buf) LVL.buf = new Float32Array(OUTAN.fftSize); OUTAN.getFloatTimeDomainData(LVL.buf);
+    var m = 0, now = ac.currentTime; for (var i = 0; i < LVL.buf.length; i++) { var a = Math.abs(LVL.buf[i]); if (a > m) m = a; }
+    if (m >= LVL.pk) { LVL.pk = m; LVL.at = now; } else if (now - LVL.at > 6) LVL.pk = Math.max(m, LVL.pk * 0.975);
+    var want = Math.min(boostFor(), Math.max(1, 0.95 / Math.max(LVL.pk, 0.01))), cur = LVL.set || boostFor();
+    if (Math.abs(want - cur) > cur * 0.02) { LVL.set = want; boostNode.gain.setTargetAtTime(want, now, want < cur ? 0.03 : 0.8); }
+  }
   /* On iPhone and iPad the page plays as media (louder, and not muted by the silent switch) unless the mic is in use. */
   function audioMode(t) { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} }
   /* Everything the app plays goes through here. The speaker path gets a boost and a limiter so it is loud without crackling;
@@ -7387,7 +7568,8 @@ body.lay-focus #trace-card { position: relative; }
     if (!masterOut) {
       masterOut = ac.createGain(); OUTAN = ac.createAnalyser(); OUTAN.fftSize = 2048; masterOut.connect(OUTAN);
       var boost = ac.createGain(), lim = ac.createDynamicsCompressor(); boost.gain.value = boostFor(); boostNode = boost;
-      lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+      lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.2;
+      if (!LVL.iv) LVL.iv = setInterval(boostRide, 100);
       masterOut.connect(boost); boost.connect(lim); lim.connect(ac.destination);
     }
     return masterOut;
@@ -7458,7 +7640,17 @@ body.lay-focus #trace-card { position: relative; }
   /* One volume control per part of the band. */
   var MIX = { drums: 100, bass: 100, chords: 100, melody: 100 };
   if (prefs.mix) Object.keys(MIX).forEach(function (k) { if (prefs.mix[k] != null) MIX[k] = prefs.mix[k]; });
-  function trk(name) { var id = "tk_" + name; if (!GV[id]) { GV[id] = ac.createGain(); GV[id].gain.value = MIX[name] / 100; GV[id].connect(gvBus()); } return GV[id]; }
+  /* Chords and melody give up the lows that belong to the bass and kick, so the parts don't blur together. */
+  var TRK_CUT = { chords: 130, melody: 160 };
+  function trk(name) {
+    var id = "tk_" + name;
+    if (!GV[id]) {
+      GV[id] = ac.createGain(); GV[id].gain.value = MIX[name] / 100;
+      if (TRK_CUT[name]) { var hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = TRK_CUT[name]; hp.Q.value = 0.6; GV[id].connect(hp); hp.connect(gvBus()); }
+      else GV[id].connect(gvBus());
+    }
+    return GV[id];
+  }
   /* Recorded acoustic drum kit (Virtuosity Drums, CC0). Falls back to the synth drums until it has loaded. */
   var DRUMS = null, drumsLoading = null, DR_LVL = { ride: 0.4, conga: 0.75, guiro: 0.45, kick: 1.05, snare: 0.8, hat: 0.4, ohat: 0.4, rim: 0.7, shaker: 0.5, crash: 0.55, htom: 0.85, ltom: 0.9 };
   function loadDrums() {
@@ -14972,7 +15164,7 @@ body.lay-focus #trace-card { position: relative; }
   function tkStart() {
     if (!$("lr-takes").checked || !running || !stream || !window.MediaRecorder || TK.cur) return;
     if ((song.speed || 1) !== 1) { lrMsg("Takes are kept at 100% speed only."); return; }
-    var rec; try { rec = new MediaRecorder(stream); } catch (e) { return; }
+    var rec; try { rec = new MediaRecorder(stream, { audioBitsPerSecond: 192000 }); } catch (e) { return; }
     var T = { rec: rec, chunks: [], pts: [], st0: null, n: TK.list.length + 1 };
     rec.ondataavailable = function (e) { if (e.data && e.data.size) T.chunks.push(e.data); };
     rec.onstart = function () { T.st0 = songTime(); };
@@ -15010,7 +15202,7 @@ body.lay-focus #trace-card { position: relative; }
         for (var i = Math.max(0, a - xf); i < Math.min(out.length, b + xf); i++) { var j = Math.round((i + off) * p.T.buf.sampleRate / sr); if (j < 0 || j >= src.length) continue; var g = i < a + xf ? (i - (a - xf)) / (2 * xf) : i > b - xf ? 1 - (i - (b - xf)) / (2 * xf) : 1; out[i] += src[j] * clamp(g, 0, 1); }
       });
       var ob = ac.createBuffer(1, out.length, sr); ob.copyToChannel(out, 0);
-      toMp3(ob, function (f) { progSay($("lr-msg"), "Making the MP3…", f); }).then(function (o) { fileOut(o.blob, fname((song.gname || "song") + " best take." + o.ext), "lr-msg", "audio"); }, function () { fileOut(bufToWav(ob), fname((song.gname || "song") + " best take.wav"), "lr-msg", "audio"); });
+      (vcMode() === "off" ? Promise.resolve(ob) : vcRun({ sr: sr, mode: vcMode(), V: out, M: song.buf && !(song.shift || 0) ? vcMono(song.buf) : null, X: null }, function (f) { progSay($("lr-msg"), "Cleaning up your voice…", f); }).then(function (r) { var cb = ac.createBuffer(1, r.v.length, sr); cb.copyToChannel(r.v, 0); return cb; }, function () { return ob; })).then(function (cb) { ob = cb; return toMp3(ob, function (f) { progSay($("lr-msg"), "Making the MP3…", f); }); }).then(function (o) { fileOut(o.blob, fname((song.gname || "song") + " best take." + o.ext), "lr-msg", "audio"); }, function () { fileOut(bufToWav(ob), fname((song.gname || "song") + " best take.wav"), "lr-msg", "audio"); });
     }, function () { lrMsg("Couldn't read the takes on this device."); });
   }
   (function () {
@@ -15473,7 +15665,9 @@ body.lay-focus #trace-card { position: relative; }
   function stArr(si, p) { var a = SWS.arr[si]; if (!a || a[p] == null) return p === "lead" ? !!SWS.leadIdea : true; return !!a[p]; }
   function stImpulse() { var len = Math.round(ac.sampleRate * 2.2), b = ac.createBuffer(2, len, ac.sampleRate); for (var c = 0; c < 2; c++) { var d = b.getChannelData(c); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); } return b; }
   function stBuild(out) {
-    var P = {}; STP.rev = ac.createConvolver(); STP.rev.buffer = stImpulse(); STP.rev.connect(out);
+    var P = {}; STP.rev = ac.createConvolver(); STP.rev.buffer = stImpulse();
+    /* keep rumble and hiss out of the reverb, which is what makes a mix muddy */
+    var rl = ac.createBiquadFilter(), rh = ac.createBiquadFilter(); rl.type = "highpass"; rl.frequency.value = 260; rh.type = "lowpass"; rh.frequency.value = 6500; STP.rev.connect(rl); rl.connect(rh); rh.connect(out);
     ST_PARTS.forEach(function (pp) {
       var k = pp[0], n = { in: ac.createGain(), lo: ac.createBiquadFilter(), mid: ac.createBiquadFilter(), hi: ac.createBiquadFilter(), vol: ac.createGain(), pan: ac.createStereoPanner(), send: ac.createGain(), an: ac.createAnalyser() };
       n.lo.type = "lowshelf"; n.lo.frequency.value = 160; n.mid.type = "peaking"; n.mid.frequency.value = 1000; n.mid.Q.value = 0.8; n.hi.type = "highshelf"; n.hi.frequency.value = 5000; n.an.fftSize = 2048; n.an.smoothingTimeConstant = 0.75;
