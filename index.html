@@ -3812,7 +3812,16 @@ body.lay-focus #trace-card { position: relative; }
   function cpTol() { var v = $("cp-tol").value; return v === "c" ? clamp(+$("cp-tolc").value || 35, 1, 300) : +v; }
   function cpDur() { return CP.ta ? CP.ta.length * CP.hop : 0; }
   /* cover pitch at original time t (seconds), already moved by the key shift */
-  function cpJ(i) { return CP.warp && $("cp-warp").checked ? CP.warp[i] : i + Math.round(CP.lag / CP.hop); }
+  /* The "follow my timing" and "ignore octave" boxes are read once per drawing or tally (cpHeld) instead of once per point:
+     a 15 s view asked the page for them thousands of times a frame. Outside such a pass they are read as usual. */
+  function cpWarpOn() { return CP._held ? CP._w : $("cp-warp").checked; }
+  function cpOctOn() { return CP._held ? CP._o : $("cp-oct").checked; }
+  function cpHeld(fn, self, args) {
+    if (CP._held) return fn.apply(self, args);
+    CP._w = $("cp-warp").checked; CP._o = $("cp-oct").checked; CP._held = true;
+    try { return fn.apply(self, args); } finally { CP._held = false; }
+  }
+  function cpJ(i) { return CP.warp && cpWarpOn() ? CP.warp[i] : i + Math.round(CP.lag / CP.hop); }
   function cpB(i) { var j = cpJ(i); return j != null && j >= 0 && j < CP.tb.length && CP.tb[j] != null ? CP.tb[j] - CP.key : null; }
   /* time-warp: dynamic time warping on 50 ms frames, inside ±4 s of the straight line-up, cost = how far apart the note names are */
   function cpWarp() {
@@ -3853,7 +3862,7 @@ body.lay-focus #trace-card { position: relative; }
     for (i = 0; i < A.length; i++) { var x0 = Math.floor(i / S), x1 = Math.min(na - 1, x0 + 1), fr = (i % S) / S; out[i] = Math.round((mapA[x0] * (1 - fr) + mapA[x1] * fr) * S + (i % S) * 0); }
     return out;
   }
-  function cpDiff(a, b) { var d = b - a; if ($("cp-oct").checked) d = (((d + 6) % 12) + 12) % 12 - 6; return d * 100; }
+  function cpDiff(a, b) { var d = b - a; if (cpOctOn()) d = (((d + 6) % 12) + 12) % 12 - 6; return d * 100; }
   function cpLoad(which, file) {
     if (!file) return Promise.resolve();
     if (!CP.restore) recentRemember(file);
@@ -3915,7 +3924,8 @@ body.lay-focus #trace-card { position: relative; }
     if ($("cp-warp").checked && !CP.warp) { $("cp-msg").textContent = "Following your timing…"; CP.warp = cpWarp(); }
     cpStats(); cpDraw();
   }
-  function cpStats() {
+  function cpStats() { return cpHeld(cpStats0, this, arguments); }
+  function cpStats0() {
     var A = CP.ta, n = A.length, tol = cpTol(), both = 0, ok = 0, miss = 0, extra = 0, sumAbs = 0, sumSig = 0, bands = { 10: 0, 25: 0, 50: 0, 100: 0 }, i, chunks = {}, SPL = cpSpotLen(), CH = Math.round(SPL / CP.hop);
     for (i = 0; i < n; i++) {
       var a = A[i], b = cpB(i);
@@ -3959,8 +3969,13 @@ body.lay-focus #trace-card { position: relative; }
   }
   /* same look as the Free chart: note lanes, the original as a wide soft band (like singing along with a song),
      my line thin on top in the on-pitch / off-pitch colors, and a triangle at the playhead */
-  function cpRender(c, w, h, t0, t1, k, F, opt) {
+  function cpRender() { return cpHeld(cpRender0, this, arguments); }
+  function cpRender0(c, w, h, t0, t1, k, F, opt) {
     opt = opt || {};
+    /* opt.part draws one layer for the cached chart (see cpDraw): "bg" rows and time grid without the lit lane, "lines"
+       the two pitch lines on a clear canvas, "act" just the lit lane redrawn over the bg, "overlay" playhead and arrow.
+       Without opt.part everything is drawn in one go, as before. */
+    var P = opt.part, all = !P;
     var A = CP.ta, n = A.length, i, tol = cpTol(), lo, hi;
     if (opt.lo != null) { lo = opt.lo; hi = opt.hi; }
     else { var sp = +$("cp-span").value || 25, cc = CP.cen == null ? 60 : CP.cen; lo = cc - sp / 2; hi = cc + sp / 2; }
@@ -3971,9 +3986,14 @@ body.lay-focus #trace-card { position: relative; }
     var nowI = opt.now != null ? Math.round(opt.now / CP.hop) : null, curB = null, curOk = false;
     if (nowI != null) for (var z = 0; z < 15 && curB == null; z++) { var q0 = cpB(nowI - z); if (q0 != null) { curB = q0; var a0 = A[nowI - z]; if (a0 != null) { var d0 = cpDiff(a0, q0); curOk = Math.abs(d0) <= tol; if ($("cp-oct").checked) curB = a0 + d0 / 100; } } }
     c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();
-    c.fillStyle = TH.chart || TH.bg; c.fillRect(0, 0, w, h);
-    var act = curB != null ? Math.round(curB) : null;
-    for (var fm = Math.ceil(lo); fm <= Math.floor(hi); fm++) {
+    if (all || P === "bg") { c.fillStyle = TH.chart || TH.bg; c.fillRect(0, 0, w, h); }
+    var act = P === "bg" ? null : curB != null ? Math.round(curB) : null;
+    if (P === "act") {
+      if (act == null || act < Math.ceil(lo) || act > Math.floor(hi)) { c.restore(); return { X: X }; }
+      var ay0 = Y(act) - rowH / 2; c.beginPath(); c.rect(0, ay0, w, rowH); c.clip();
+      c.fillStyle = TH.chart || TH.bg; c.fillRect(0, ay0, w, rowH);
+    }
+    for (var fm = P === "act" ? act : Math.ceil(lo); (all || P === "bg" || P === "act") && fm <= (P === "act" ? act : Math.floor(hi)); fm++) {
       var fy = Y(fm), fpc = ((fm % 12) + 12) % 12, bright = [1, 3, 6, 8, 10].indexOf(fpc) < 0, isAct = fm === act;
       c.fillStyle = bright ? TH.rowA : TH.rowB; c.fillRect(L, fy - rowH / 2, w - L, rowH - 1);
       if (isAct) { c.fillStyle = curOk ? rgba(GOOD, 0.3) : rgba(WARN, 0.3); c.fillRect(0, fy - rowH / 2, w, rowH - 1); }
@@ -3987,7 +4007,8 @@ body.lay-focus #trace-card { position: relative; }
     c.textBaseline = "alphabetic";
     var stepT = [1, 2, 5, 10, 15, 30, 60].filter(function (s3) { return (w - L) / (t1 - t0) * s3 >= 60 * k; })[0] || 120;
     c.font = Math.round(9 * k) + MONO;
-    for (var s2 = Math.ceil(t0 / stepT) * stepT; s2 <= t1; s2 += stepT) { c.fillStyle = TH.grid; c.fillRect(X(s2), 0, 1, h); c.fillStyle = TH.muted; c.fillText(fmt(s2), X(s2) + 3 * k, h - 4 * k); }
+    for (var s2 = Math.ceil(t0 / stepT) * stepT; (all || P === "bg" || P === "act") && s2 <= t1; s2 += stepT) { c.fillStyle = TH.grid; c.fillRect(X(s2), 0, 1, h); c.fillStyle = TH.muted; c.fillText(fmt(s2), X(s2) + 3 * k, h - 4 * k); }
+    if (all || P === "lines") {
     /* original: wide soft band */
     /* band thickness: one lane tall, but never fatter than 16 px up close, and thinner on wide views */
     var secPerPx = (t1 - t0) / Math.max(1, w - L), bandMax = (secPerPx > 0.08 ? 7 : secPerPx > 0.03 ? 10 : 16) * k;
@@ -4004,20 +4025,24 @@ body.lay-focus #trace-card { position: relative; }
     c.stroke();
     /* me: thin line on top, colored by match */
     c.lineWidth = (secPerPx > 0.08 ? 2.5 : 4) * k * (opt.thin || 1); c.globalAlpha = (prefs.cpA || 100) / 100;
-    var oct = $("cp-oct").checked, prevSh = null, prevOff = 0, prevX = 0;
+    var oct = cpOctOn(), prevSh = null, prevOff = 0, prevX = 0, meN = TH.note, meG = cpG(), meW = cpW(), meCol = null, meOpen = false, meEnd = null;
     for (i = i0; i <= i1; i += st) {
       var qv = st > 1 ? pick(null, i, cpB) : cpB(i); if (qv == null) { prevSh = null; continue; }
       var a1 = st > 1 ? pick(A, i) : A[i], d = a1 != null ? cpDiff(a1, qv) : null, sh;
       if (oct && a1 != null) { sh = a1 + d / 100; prevOff = sh - qv; } else sh = qv + (oct ? prevOff : 0);
       var xx = X(i * CP.hop);
       if (prevSh != null && Math.abs(sh - prevSh) <= (st > 1 ? 2.5 : 0.75)) {
-        c.strokeStyle = d == null ? TH.note : Math.abs(d) <= tol ? cpG() : cpW();
-        c.beginPath(); c.moveTo(prevX, Y(prevSh)); c.lineTo(xx, Y(sh)); c.stroke();
-      }
+        /* pieces in a row with the same colour are one path: one stroke per coloured stretch, not one per point */
+        var col = d == null ? meN : Math.abs(d) <= tol ? meG : meW;
+        if (col !== meCol || !meOpen || meEnd !== prevX) { if (meOpen) c.stroke(); c.strokeStyle = meCol = col; c.beginPath(); c.moveTo(prevX, Y(prevSh)); meOpen = true; }
+        c.lineTo(xx, Y(sh)); meEnd = xx;
+      } else if (meOpen) { c.stroke(); meOpen = false; }
       prevSh = sh; prevX = xx;
     }
+    if (meOpen) c.stroke();
     c.globalAlpha = 1;
-    if (opt.now != null) {
+    }
+    if (opt.now != null && (all || P === "overlay")) {
       var px = X(opt.now);
       c.strokeStyle = "rgba(238,241,246,.5)"; c.lineWidth = 1; c.beginPath(); c.moveTo(px, 0); c.lineTo(px, h); c.stroke();
       if (curB != null) {
@@ -4038,8 +4063,8 @@ body.lay-focus #trace-card { position: relative; }
   }
   function cpDraw() {
     if (!CP.ta || !CP.tb) return;
-    $("cp-lg-note").style.background = TH.note;
-    var cv = $("cp-canvas"), w = cv.clientWidth || 340, h = cv.clientHeight || 340, dpr = window.devicePixelRatio || 1;
+    var lg = $("cp-lg-note"); if (lg._bg !== TH.note) { lg._bg = TH.note; lg.style.background = TH.note; }
+    var cv = $("cp-canvas"), csz = cvSize(cv), w = csz.w || 340, h = csz.h || 340, dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
     var D = cpDur(), z = +$("cp-zoom").value || D, now = cpNow(), win;
@@ -4049,10 +4074,34 @@ body.lay-focus #trace-card { position: relative; }
     } else win = cpWin();
     var aim = cpAim(now != null && z < D * 0.6 ? now : (win[0] + win[1]) / 2);
     if (z >= 60) { var vv = []; for (var q = Math.max(0, Math.floor(win[0] / CP.hop)); q < Math.min(CP.ta.length, win[1] / CP.hop); q += 4) if (CP.ta[q] != null) vv.push(CP.ta[q]); if (vv.length > 10) aim = median(vv); }
-    if (aim != null) CP.cen = CP.cen == null || now == null ? aim : CP.cen + (aim - CP.cen) * 0.08;
-    cpRender(c, w, h, win[0], win[1], 1, "system-ui, sans-serif", { now: now });
-    $("cp-pos").max = Math.max(0, D - z).toFixed(2); $("cp-pos").value = CP.pos;
-    $("cp-time").textContent = fmt(Math.max(0, win[0])) + " – " + fmt(Math.min(D, win[1])) + " of " + fmt(D);
+    if (aim != null) { CP.cen = CP.cen == null || now == null ? aim : CP.cen + (aim - CP.cen) * 0.08; if (Math.abs(aim - CP.cen) < 0.01) CP.cen = aim; }
+    /* a view that stays still while playing (whole song, long zooms): draw the chart once into two saved layers and each
+       frame only stamp them and add the lit lane and the playhead, instead of redrawing thousands of thick line points */
+    if (now != null && !(z < D * 0.6)) cpDrawStill(c, w, h, dpr, win, now);
+    else cpRender(c, w, h, win[0], win[1], 1, "system-ui, sans-serif", { now: now });
+    /* only touch the slider and the time label when they change (each write made the page lay out again every frame) */
+    var ps = $("cp-pos"), pmx = Math.max(0, D - z).toFixed(2), pv = String(Math.round(CP.pos * 100) / 100);
+    if (ps.max !== pmx) ps.max = pmx;
+    /* while playing, the slider follows at most 5 times a second: moving its thumb repaints the whole page */
+    var pnow = performance.now();
+    if (document.activeElement !== ps && ps.value !== pv && (now == null || !(pnow - (CP._psT || 0) < 200))) { ps.value = pv; CP._psT = pnow; }
+    setTxt($("cp-time"), fmt(Math.max(0, win[0])) + " – " + fmt(Math.min(D, win[1])) + " of " + fmt(D));
+  }
+  function cpDrawStill(c, w, h, dpr, win, now) {
+    var key = [w, h, dpr, win[0], win[1], CP.cen, $("cp-span").value, cpTol(), $("cp-warp").checked, $("cp-oct").checked, CP.lag, CP.key, TH.note, TH.chart, TH.bg, TH.rowA, TH.rowB, TH.grid, TH.text, TH.muted, cpG(), cpW(), cpO(), prefs.cpA, GOOD, WARN].join("|");
+    var K = CP.still || (CP.still = { bg: document.createElement("canvas"), ln: document.createElement("canvas") });
+    if (K.key !== key || K.ta !== CP.ta || K.tb !== CP.tb || K.warp !== CP.warp) {
+      K.key = key; K.ta = CP.ta; K.tb = CP.tb; K.warp = CP.warp;
+      [K.bg, K.ln].forEach(function (cv2, li) {
+        cv2.width = Math.round(w * dpr); cv2.height = Math.round(h * dpr);
+        var g2 = cv2.getContext("2d"); g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, w, h);
+        cpRender(g2, w, h, win[0], win[1], 1, "system-ui, sans-serif", { now: now, part: li ? "lines" : "bg" });
+      });
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(K.bg, 0, 0);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); cpRender(c, w, h, win[0], win[1], 1, "system-ui, sans-serif", { now: now, part: "act" });
+    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(K.ln, 0, 0);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); cpRender(c, w, h, win[0], win[1], 1, "system-ui, sans-serif", { now: now, part: "overlay" });
   }
   function cpNow() {
     if (!CP.playing) return null;
@@ -14763,7 +14812,8 @@ body.lay-focus #trace-card { position: relative; }
   })();
 
   /* ---------- Compare: bad sections as buttons, my line strength and colors ---------- */
-  function cpBadList() {
+  function cpBadList() { return cpHeld(cpBadList0, this, arguments); }
+  function cpBadList0() {
     var box = $("cp-bad"); if (!box) return; box.innerHTML = "";
     [["best", "Best ★", CP.best || [], GOOD], ["good", "Good ✓", CP.good || [], mix(GOOD, WARN, 0.35)], ["bad", "Bad ✗ (worst first)", CP.worst || [], WARN]].forEach(function (grp) {
       if (!grp[2].length) return;
