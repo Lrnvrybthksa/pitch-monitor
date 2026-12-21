@@ -7,6 +7,14 @@ It then opens full-screen like an app and works with no internet. Each time you 
 new version (it waits at most a few seconds before using the saved copy). Instrument sounds are saved the first time
 you use them. Things that need the internet still do: YouTube, and the first download of the AI vocal splitter.
 The offline part is `sw.js`; add `?nosw` to the address to run without it.
+## Song map and coach
+In Sing › Song, after a song is charted: **Song map and coach** shows the song as a strip of parts. Tap a part to jump
+there, drag the handles between parts to move them, add a marker where the song is now, rename parts. The map is saved
+per song on this device. Sing along with Start listening on, then tap **Coach me**: each part gets a score, the hardest
+ones get a ⚑, and each comes with what went wrong (high notes, big jumps, fast runs, long notes, note starts, flat or
+sharp, missed lines), tips, and one-tap practice (loop slowed down, call and response, drills built from that part's
+notes). Everything runs on the device; nothing is sent anywhere.
+
 ## Tests
 
 The app is just `index.html` and needs no build. The checks in `tests/` load the real code out of it:
@@ -14,6 +22,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/engine.test.js`: the live pitch finder gets the right notes, its fast FFT maths equals the plain version, silence stays silent.
 - `tests/songs.test.js`: uploaded-song analysis finds the right notes on made-up songs with a known melody (voice only, with a band, a phone recording...), with pass marks just under today's scores.
 - `tests/browser.test.js`: the app in a real browser: hears a sung A3, screens switch, an uploaded song is charted, Compare lines up a cover and plays smoothly, no page errors.
+- `tests/coach.test.js`: song map (drag, rename, remembered per song) and the coach (flags the right parts, hardest first, practice buttons work).
 - `tests/analyze.test.js`: charting a song on several cores gives exactly the same notes as on the page (`?noanw`), and is faster.
 - `tests/tap.test.js`: live readings are timed by the audio (pm-tap.js), so freezing the page for 300 ms leaves no stretch of singing unread; compared with the old screen-timed loop (`?notap`).
 - `tests/live.test.js`: live mic with music leaking in from a speaker: "Find my voice over the speakers" clearly beats the plain finder, and changes nothing with headphones.

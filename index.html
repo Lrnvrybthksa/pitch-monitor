@@ -586,6 +586,14 @@ body.lay-focus #trace-card { position: relative; }
       <div id="ap-list" style="display:flex;flex-direction:column;gap:4px;margin-top:6px"></div>
       <p class="small" id="ap-msg" style="margin:4px 0 0">Add your stems under Backing tracks (harmonies, bass, drums…). Each one is mapped once, then drawn with the song.</p>
     </div></details>
+    <details class="builder fold" id="sm-box" hidden data-open="1" style="margin:0"><summary><b>Song map and coach</b></summary><div style="margin-top:8px">
+      <canvas id="sm-bar" style="width:100%;height:64px;display:block;border-radius:8px;cursor:pointer;touch-action:none" aria-label="Song map: tap a part to jump there, drag the handles between parts to move them"></canvas>
+      <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button type="button" class="ghost" id="sm-auto">Find the sections for me</button><button type="button" class="ghost" id="sm-add">Add a marker here</button><button type="button" class="ghost" id="sm-coach" style="font-weight:700;border-color:var(--accent, var(--good))">Coach me</button></div>
+      <datalist id="sm-names"><option value="Intro"><option value="Verse"><option value="Pre-chorus"><option value="Chorus"><option value="Bridge"><option value="Solo"><option value="Tag"><option value="Outro"><option value="Part"></datalist>
+      <div id="sm-sel" class="small"></div>
+      <p class="small" id="sm-msg" style="margin:6px 0 0"></p>
+      <div id="sm-out"></div>
+    </div></details>
     <details class="builder fold" id="lr-box" hidden style="margin:0"><summary><b>Learn the song</b></summary><div style="margin-top:8px">
       <label class="check" style="margin:0"><input type="checkbox" id="lr-cr"> Call and response: listen to a line, then sing it back while the song goes silent</label>
       <label class="check" style="margin:0"><input type="checkbox" id="lr-fade"> Fade the singer out a little more each loop</label>
@@ -3459,7 +3467,7 @@ body.lay-focus #trace-card { position: relative; }
   function songPath() { return mode === "song" && !!song.track; }
   function songPause() {
     if (!song.playing) return;
-    ssSave(); if (IREC) irecStop(true); tkStop(); setTimeout(lrAfter, 1200);
+    ssSave(); if (IREC) irecStop(true); tkStop(); setTimeout(lrAfter, 1200); setTimeout(function () { try { if (SM.coach && SM.coach.at) smCoach(true); smDraw(); } catch (e) {} }, 1300);
     ghostEnd();
     song.offset = songTime(); song.playing = false;
     try { song.node.onended = null; song.node.stop(); } catch (e) {}
@@ -4007,7 +4015,7 @@ body.lay-focus #trace-card { position: relative; }
           song.buf = b; song.track = r.track; song.hop = r.hop; song.conf = r.conf; $("pm-box").hidden = false; $("pm-out").hidden = true; song.dur = b.duration; song.offset = 0;
           var pts = [], voicedN = 0;
           r.track.forEach(function (m, i) { pts.push({ t: i * r.hop * 1000 + 40, m: m, g: true, r: null }); if (m != null) voicedN++; });
-          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("lr-box").hidden = false; $("ap-box").hidden = false; $("song-oct").hidden = false; SOCT.n = 0; SOCT.cnt = []; SOCT.asked = false; $("soct-lbl").textContent = "As found"; $("ly-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
+          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("lr-box").hidden = false; try { smLoad(); } catch (e) {} $("ap-box").hidden = false; $("song-oct").hidden = false; SOCT.n = 0; SOCT.cnt = []; SOCT.asked = false; $("soct-lbl").textContent = "As found"; $("ly-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
           if (!voicedN) { st.textContent = "I couldn't find a clear single voice in that file. If it's an instrument or chords, use Notes and chords below."; song.track = null; }
           else {
             st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones." + (AIS.fell ? " (The AI vocal splitter couldn't load, maybe no internet, so the quick vocal focus was used.)" : ""); AIS.fell = false;
@@ -6029,7 +6037,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SM, LR: LR, song: song, smCoach: smCoach, smSet: smSet, trackAt: trackAt }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -13554,7 +13562,7 @@ body.lay-focus #trace-card { position: relative; }
   }
   function chip(box, txt, fn) { var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "padding:6px 10px;font-size:13px;margin:2px"; b.textContent = txt; b.addEventListener("click", fn); box.appendChild(b); return b; }
   /* ---------- song sections from the audio: note-color fingerprint every 0.5 s, find where it changes, group repeats ---------- */
-  function songSections() {
+  function songSections(pgEl) {
     return new Promise(function (resolve) {
       var b = song.buf, sr = b.sampleRate, dec = Math.max(1, Math.round(sr / 11025)), fs = sr / dec, c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : null;
       var n = Math.floor(b.length / dec), x = new Float32Array(n); for (var i = 0; i < n; i++) { var s0 = 0; for (var k = 0; k < dec; k++) { var j = i * dec + k; s0 += c1 ? (c0[j] + c1[j]) * 0.5 : c0[j]; } x[i] = s0 / dec; }
@@ -13568,7 +13576,7 @@ body.lay-focus #trace-card { position: relative; }
           coef.forEach(function (C) { var s1 = 0, s2 = 0; for (var q2 = 0; q2 < W; q2 += 2) { var s = x[o + q2] + C.c * s1 - s2; s2 = s1; s1 = s; } ch[C.pc] += Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - C.c * s1 * s2)); });
           feat.push(ch); en.push(Math.sqrt(e / W));
         }
-        progSay($("lr-secs"), "Listening through the song…", fi / F);
+        progSay(pgEl || $("lr-secs"), "Listening through the song…", fi / F);
         if (fi < F) { setTimeout(chunk, 0); return; }
         resolve(secFinish(feat, en));
       })();
@@ -13606,6 +13614,266 @@ body.lay-focus #trace-card { position: relative; }
     var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = 30; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     S.forEach(function (s3) { var x0 = s3.a / song.dur * W, x1 = s3.b / song.dur * W; g.fillStyle = SEC_COL[s3.name] || "#26a69a"; g.fillRect(x0 + 1, 0, x1 - x0 - 2, H); g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "center"; if (x1 - x0 > 30) g.fillText(s3.name, (x0 + x1) / 2, H / 2); });
     if (song.buf) { var px = songTime() / song.dur * W; g.fillStyle = TH.text; g.fillRect(px - 1, 0, 2, H); }
+  }
+  /* ---------- Song map and coach ----------
+     The song as a strip of sections with handles between them: drag a handle to move where a section starts, tap a
+     section to jump there, add or remove markers, rename parts. Saved per song on this device.
+     The coach scores each section from your singing with the song (what you sang against the song line, the newest
+     pass through each section), finds what went wrong there (high notes, big jumps, fast runs, long notes, note starts,
+     singing flat or sharp, missed lines), flags the hardest parts on the map, and gives tips and one-tap practice:
+     loops (slowed down), call and response, and drills built from that section's own notes. All on the device. */
+  var SM = { secs: null, sel: -1, key: null, coach: null, drag: -1, edited: false, hist: [] };
+  var SM_NAMES = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Solo", "Tag", "Outro", "Part"];
+  function smKey() { return song.file ? fileId(song.file) || song.gname : song.gname || "song"; }
+  function smAll() { try { return JSON.parse(localStorage.getItem("pm-songmap") || "{}") || {}; } catch (e) { return {}; } }
+  function smSave() {
+    if (!SM.key || !SM.secs) return; var A = smAll();
+    A[SM.key] = { secs: SM.secs.map(function (s) { return { a: +s.a.toFixed(2), b: +s.b.toFixed(2), name: s.name }; }), edited: SM.edited, hist: SM.hist.slice(-20), at: Date.now() };
+    var ks = Object.keys(A); if (ks.length > 60) ks.sort(function (x, y) { return (A[x].at || 0) - (A[y].at || 0); }).slice(0, ks.length - 60).forEach(function (k) { delete A[k]; });
+    try { localStorage.setItem("pm-songmap", JSON.stringify(A)); } catch (e) {}
+  }
+  /* a new song is charted: the saved map, else one block for the whole song */
+  function smLoad() {
+    SM.key = smKey(); SM.sel = -1; SM.coach = null; var o = smAll()[SM.key];
+    if (o && o.secs && o.secs.length && Math.abs(o.secs[o.secs.length - 1].b - song.dur) < 1) { SM.secs = o.secs; SM.edited = !!o.edited; SM.hist = o.hist || []; }
+    else { SM.secs = [{ a: 0, b: song.dur, name: "Whole song" }]; SM.edited = false; SM.hist = []; }
+    LR.sec = SM.secs.length > 1 ? SM.secs : null; $("sm-box").hidden = false; $("sm-out").innerHTML = ""; smSelUI(); smDraw();
+    smMsg(SM.secs.length > 1 ? "Your map of this song is back. Sing along, then tap Coach me." : "Tap “Find the sections for me”, or play the song and tap “Add a marker here” where each part starts.");
+  }
+  function smMsg(t) { $("sm-msg").textContent = t; }
+  function smSet(secs, edited) { SM.secs = secs; if (edited) SM.edited = true; LR.sec = secs.length > 1 ? secs : null; if (SM.sel >= secs.length) SM.sel = -1; smSave(); smSelUI(); smDraw(); try { lrSecDraw(); } catch (e) {} }
+  function smAt(t) { for (var i = 0; i < SM.secs.length; i++) if (t < SM.secs[i].b || i === SM.secs.length - 1) return i; return 0; }
+  /* "Verse 2", "Chorus 3": the n-th time a name comes up */
+  function smLabel(i) {
+    var s = SM.secs[i], n = 0, tot = 0; SM.secs.forEach(function (x, j) { if (x.name === s.name) { tot++; if (j <= i) n++; } });
+    return s.name + (tot > 1 ? " " + n : "");
+  }
+  var SM_COL = { Intro: "#78909c", Verse: "#42a5f5", "Pre-chorus": "#ab47bc", Chorus: "#ef5350", Bridge: "#ffb300", Solo: "#26c6da", Tag: "#8d6e63", Outro: "#78909c", "Whole song": "#5c6bc0" };
+  function smDraw() {
+    var cv = $("sm-bar"); if (!cv || !SM.secs || !song.dur || $("sm-box").hidden || !$("sm-box").open) return;
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = 64; if (!W) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== H * dpr) { cv.width = Math.round(W * dpr); cv.height = H * dpr; }
+    var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var X = function (t) { return t / song.dur * W; }, top = 4, bh = 38, sc = SM.coach;
+    SM.secs.forEach(function (s, i) {
+      var x0 = X(s.a), x1 = X(s.b);
+      g.globalAlpha = SM.sel < 0 || SM.sel === i ? 0.9 : 0.55; g.fillStyle = SM_COL[s.name] || "#26a69a"; g.fillRect(x0 + 1, top, Math.max(1, x1 - x0 - 2), bh);
+      g.globalAlpha = 1;
+      if (SM.sel === i) { g.strokeStyle = TH.text; g.lineWidth = 2; g.strokeRect(x0 + 1, top, Math.max(1, x1 - x0 - 2), bh); }
+      g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.textBaseline = "top"; g.textAlign = "left";
+      var lab = smLabel(i); if (x1 - x0 > g.measureText(lab).width + 8) g.fillText(lab, x0 + 5, top + 4);
+      /* coach result under each section: a bar as wide as the section, colored by how well it went */
+      var r = sc && sc.secs[i];
+      if (r && r.score != null) {
+        g.fillStyle = r.score >= 85 ? "#2fd27a" : r.score >= 70 ? "#f5c518" : "#ef5350"; g.fillRect(x0 + 1, top + bh + 4, Math.max(1, x1 - x0 - 2), 6);
+        if (r.flag) { g.fillStyle = "#fff"; g.font = "700 12px system-ui, sans-serif"; g.textAlign = "right"; if (x1 - x0 > 16) g.fillText("⚑", x1 - 4, top + 4); }
+      }
+    });
+    /* the melody, faintly, so you can see where the singing is */
+    if (song.track) {
+      var R2 = songRange(), lo = R2 ? R2.lo - 2 : 48, hi = R2 ? R2.hi + 2 : 72, step = Math.max(1, Math.floor(song.track.length / W / 1.5));
+      g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 1; g.beginPath(); var open = false;
+      for (var k = 0; k < song.track.length; k += step) { var m = song.track[k]; if (m == null) { open = false; continue; } var x = X(k * song.hop), y = top + bh - 4 - (Math.max(lo, Math.min(hi, m)) - lo) / (hi - lo) * (bh - 18); if (open) g.lineTo(x, y); else { g.moveTo(x, y); open = true; } }
+      g.stroke();
+    }
+    /* handles between sections */
+    for (var i = 1; i < SM.secs.length; i++) {
+      var hx = X(SM.secs[i].a); g.fillStyle = SM.drag === i ? "#fff" : TH.text; g.globalAlpha = 0.95;
+      g.beginPath(); if (g.roundRect) g.roundRect(hx - 4, top - 2, 8, bh + 4, 3); else g.rect(hx - 4, top - 2, 8, bh + 4); g.fill();
+      g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(hx - 1, top + bh / 2 - 7, 1, 14); g.fillRect(hx + 1, top + bh / 2 - 7, 1, 14); g.globalAlpha = 1;
+    }
+    /* where the song is now */
+    var px = X(songTime()); g.fillStyle = TH.text; g.fillRect(px - 1, 0, 2, H - 6);
+    if (song.loopOn && song.loopB > song.loopA) { g.fillStyle = "rgba(255,255,255,0.18)"; g.fillRect(X(song.loopA), top, X(song.loopB) - X(song.loopA), bh); }
+  }
+  function smSeek(t, play) { var was = song.playing; songPause(); song.offset = Math.max(0, Math.min(song.dur - 0.05, t)); if (was || play) songPlay(); else smDraw(); }
+  (function () {
+    var cv = $("sm-bar"), downX = 0, downT = 0, moved = false;
+    function tAt(e) { var r = cv.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * song.dur; }
+    function hAt(e) { var r = cv.getBoundingClientRect(), x = e.clientX - r.left, best = -1, bd = e.pointerType === "touch" ? 16 : 9; for (var i = 1; i < SM.secs.length; i++) { var d = Math.abs(SM.secs[i].a / song.dur * r.width - x); if (d < bd) { bd = d; best = i; } } return best; }
+    cv.addEventListener("pointerdown", function (e) { if (!SM.secs) return; downX = e.clientX; downT = tAt(e); moved = false; SM.drag = hAt(e); if (SM.drag > 0) { cv.setPointerCapture(e.pointerId); smDraw(); } });
+    cv.addEventListener("pointermove", function (e) {
+      if (!SM.secs) return;
+      if (SM.drag > 0) {
+        if (Math.abs(e.clientX - downX) > 3) moved = true; if (!moved) return;
+        var i = SM.drag, t = tAt(e), lo = SM.secs[i - 1].a + 1, hi = SM.secs[i].b - 1; t = Math.max(lo, Math.min(hi, t));
+        SM.secs[i - 1].b = t; SM.secs[i].a = t; smDraw(); smMsg(smLabel(i) + " starts at " + fmt(t) + (t % 1 ? "." + Math.floor(t % 1 * 10) : ""));
+      } else cv.style.cursor = hAt(e) > 0 ? "ew-resize" : "pointer";
+    });
+    cv.addEventListener("pointerup", function (e) {
+      if (!SM.secs) return;
+      if (SM.drag > 0 && moved) { var i = SM.drag; SM.drag = -1; SM.coach = null; smSet(SM.secs, true); smSeek(SM.secs[i].a, false); return; }
+      SM.drag = -1; var t = tAt(e), i2 = smAt(t); SM.sel = i2; smSelUI(); smSeek(SM.secs[i2].a, false); smDraw();
+    });
+    cv.addEventListener("pointercancel", function () { SM.drag = -1; smDraw(); });
+  })();
+  /* the selected section: its name, play, loop, remove the marker before it */
+  function smSelUI() {
+    var box = $("sm-sel"); box.innerHTML = ""; var i = SM.sel; if (!SM.secs || i < 0) return;
+    var s = SM.secs[i], row = document.createElement("div"); row.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px";
+    var nm = document.createElement("input"); nm.setAttribute("list", "sm-names"); nm.value = s.name; nm.style.cssText = "width:9em"; nm.setAttribute("aria-label", "Section name");
+    nm.addEventListener("change", function () { var v = nm.value.trim().slice(0, 24); if (!v) return; s.name = v; smSet(SM.secs, true); });
+    row.appendChild(document.createTextNode(fmt(s.a) + "–" + fmt(s.b) + " ")); row.appendChild(nm);
+    chip(row, "▶ Play", function () { smSeek(s.a, true); });
+    chip(row, "Loop it", function () { lrLoop(s.a, s.b, 0, smLabel(i)); smDraw(); });
+    chip(row, "Loop at 75%", function () { lrLoop(s.a, s.b, 0.75, smLabel(i)); smDraw(); });
+    if (i > 0) chip(row, "Remove the marker before it", function () { SM.secs[i - 1].b = s.b; SM.secs.splice(i, 1); SM.sel = i - 1; SM.coach = null; smSet(SM.secs, true); });
+    smCompact(row); box.appendChild(row);
+  }
+  function smCompact(row) { [].forEach.call(row.children, function (b) { if (b.tagName === "BUTTON") { b.style.width = "auto"; b.style.flex = "0 0 auto"; } }); }
+  $("sm-add").addEventListener("click", function () {
+    if (!SM.secs) return; var t = songTime(), i = smAt(t), s = SM.secs[i];
+    if (t - s.a < 1.5 || s.b - t < 1.5) { smMsg("Too close to a marker. Play to where the new part starts, then tap Add."); return; }
+    var nw = { a: t, b: s.b, name: s.name === "Whole song" ? "Part" : "Part" }; if (s.name === "Whole song") s.name = "Intro";
+    s.b = t; SM.secs.splice(i + 1, 0, nw); SM.sel = i + 1; SM.coach = null; smSet(SM.secs, true); smMsg("Marker added at " + fmt(t) + ". Name the new part below, or drag its handle to fine-tune.");
+  });
+  $("sm-auto").addEventListener("click", function () {
+    if (!song.buf) return; var btn = this; btn.disabled = true;
+    songSections($("sm-msg")).then(function (S) {
+      btn.disabled = false; if (!S || !S.length) { smMsg("I couldn't tell the parts apart in this one. Add markers yourself while it plays."); return; }
+      S[0].a = 0; S[S.length - 1].b = song.dur; SM.sel = -1; SM.coach = null; SM.edited = false;
+      smSet(S.map(function (s) { return { a: s.a, b: s.b, name: s.name }; }), false);
+      smMsg(S.length + " parts found. Drag the handles to fix any that are off, tap a part to rename it.");
+    }, function () { btn.disabled = false; });
+  });
+  $("sm-coach").addEventListener("click", function () { smCoach(false); });
+  $("sm-box").addEventListener("toggle", function () { if (this.open) setTimeout(smDraw, 0); });
+  window.addEventListener("resize", function () { if (SM.secs) smDraw(); });
+
+  /* ---------- the coach ---------- */
+  /* your newest pass through a section: the points you sang there in the last play that reached it */
+  function smPass(a, b) {
+    var R = LR.rec, out = [], i = R.length - 1;
+    while (i >= 0 && !(R[i].st >= a && R[i].st < b)) i--;
+    for (; i >= 0; i--) { var p = R[i]; if (p.st < a - 0.5 || p.st >= b + 0.5) { if (out.length && (p.st > b || p.st < a - 0.5)) break; continue; } if (out.length && p.st > out[out.length - 1].st + 0.25) break; if (p.st >= a && p.st < b) out.push(p); }
+    return out.reverse();
+  }
+  function smFold(d) { return (((d + 6) % 12) + 12) % 12 - 6; }
+  function smAnalyse(i, R2, runs) {
+    var s = SM.secs[i], pts = smPass(s.a, s.b), N = (NM.notes || []).filter(function (n) { return n.t0 >= s.a - 0.05 && n.t1 <= s.b + 0.05; });
+    var guideT = 0; if (song.track) for (var q = Math.floor(s.a / song.hop); q < Math.min(song.track.length, s.b / song.hop); q++) if (song.track[q] != null) guideT += song.hop;
+    var r = { i: i, notes: N.length, sung: pts.length, score: null, issues: [], flag: false, heads: [] };
+    /* what makes the section hard, sung or not */
+    var hiZ = R2 ? R2.hi - 2 : 99, jumps = [], longs = [], highs = [], sh = song.shift || 0;
+    N.forEach(function (n, k) {
+      if (n.m >= hiZ) highs.push(n);
+      if (n.t1 - n.t0 >= 0.8) longs.push(n);
+      var pv = N[k - 1]; if (pv && Math.abs(n.m - pv.m) >= 5 && n.t0 - pv.t1 < 0.35) jumps.push({ a: pv, b: n });
+    });
+    var rn = runs.filter(function (x) { return x.a >= s.a - 0.1 && x.b <= s.b + 0.1; });
+    if (highs.length) r.heads.push("high notes up to " + noteLabel(Math.max.apply(null, highs.map(function (n) { return n.m + sh; }))));
+    if (jumps.length) r.heads.push(jumps.length + " big jump" + (jumps.length > 1 ? "s" : ""));
+    if (rn.length) r.heads.push(rn.length + " fast run" + (rn.length > 1 ? "s" : ""));
+    if (longs.length) r.heads.push(longs.length + " long note" + (longs.length > 1 ? "s" : ""));
+    r.jumps = jumps; r.highs = highs; r.longs = longs; r.runs = rn; r.N = N;
+    if (pts.length < 15 || guideT < 1) return r;
+    /* how it went */
+    var ok = 0, dsum = 0, dn = 0, buckets = {}, gb = {};
+    pts.forEach(function (p) { if (p.ok) ok++; var gl = trackAt(p.st); if (gl == null) return; var d = smFold(p.m - gl); if (Math.abs(d) < 1.5) { dsum += d; dn++; } buckets[Math.floor(p.st * 10)] = 1; });
+    if (song.track) for (var q2 = Math.floor(s.a / song.hop); q2 < Math.min(song.track.length, s.b / song.hop); q2++) if (song.track[q2] != null) gb[Math.floor(q2 * song.hop * 10)] = 1;
+    var gk = Object.keys(gb), cov = gk.length ? gk.filter(function (k) { return buckets[k]; }).length / gk.length : 1;
+    r.score = Math.round(ok / pts.length * 100); r.lean = dn ? Math.round(dsum / dn * 100) : 0; r.cov = Math.round(cov * 100);
+    /* each kind of note: how often you were on it */
+    var hitOf = function (n, from, to) { var h = 0, c = 0; pts.forEach(function (p) { if (p.st >= from && p.st <= to) { c++; if (Math.abs(smFold(p.m - (n.m + sh))) < 0.5) h++; } }); return c >= 3 ? h / c : null; };
+    var kind = function (list, fn) { var v = [], o; list.forEach(function (x) { o = fn(x); if (o != null) v.push(o); }); return v.length ? { acc: v.reduce(function (a2, b2) { return a2 + b2; }, 0) / v.length, n: v.length } : null; };
+    var kH = kind(highs, function (n) { return hitOf(n, n.t0 + 0.1, n.t1); });
+    var kJ = kind(jumps, function (j) { return hitOf(j.b, j.b.t0, Math.min(j.b.t1, j.b.t0 + 0.35)); });
+    var kR = kind(rn, function (x) { var h = 0, c = 0; N.forEach(function (n) { if (n.t0 >= x.a - 0.01 && n.t1 <= x.b + 0.01) { var v2 = hitOf(n, n.t0, n.t1); if (v2 != null) { h += v2; c++; } } }); return c ? h / c : null; });
+    var kL = kind(longs, function (n) { var a1 = hitOf(n, n.t0 + 0.15, (n.t0 + n.t1) / 2), b1 = hitOf(n, (n.t0 + n.t1) / 2, n.t1); return a1 == null || b1 == null ? null : Math.min(a1, b1); });
+    var kS = kind(N.filter(function (n) { return n.t1 - n.t0 >= 0.3; }), function (n) { var st = hitOf(n, n.t0, n.t0 + 0.15), rest = hitOf(n, n.t0 + 0.2, n.t1); return st == null || rest == null || rest < 0.6 ? null : st; });
+    var add = function (k, sev, extra) { r.issues.push(Object.assign({ k: k, sev: sev }, extra || {})); };
+    if (r.cov < 65) add("missed", (65 - r.cov) / 65 + 0.4);
+    if (kH && kH.acc < 0.6) add("high", 1 - kH.acc + 0.2, { acc: kH.acc });
+    if (kJ && kJ.acc < 0.6) add("jump", 1 - kJ.acc + 0.1, { acc: kJ.acc });
+    if (kR && kR.acc < 0.55) add("run", 1 - kR.acc, { acc: kR.acc });
+    if (kL && kL.acc < 0.6) add("long", 1 - kL.acc, { acc: kL.acc });
+    if (kS && kS.acc < 0.45) add("start", 0.8 - kS.acc, { acc: kS.acc });
+    if (Math.abs(r.lean) >= 15) add(r.lean < 0 ? "flat" : "sharp", Math.min(1, Math.abs(r.lean) / 50));
+    r.issues.sort(function (a2, b2) { return b2.sev - a2.sev; });
+    return r;
+  }
+  /* turn the section's notes into a drill for the Exercises screen (note by note, or just its jumps) */
+  function smDrill(name, list, hold, tip) {
+    if (!list.length) return; var sh = song.shift || 0, ms = list.map(function (m) { return Math.round(m + sh); }), lo = Math.min.apply(null, ms);
+    var steps = []; ms.forEach(function (m) { if (steps[steps.length - 1] !== m - lo) steps.push(m - lo); }); steps = steps.slice(0, 32);
+    var def = EX.filter(function (e) { return e.smDrill; })[0];
+    if (!def) { def = { group: "For your song", name: "Coach drill", smDrill: true, steps: steps, hold: hold, beats: 2, tip: tip }; EX.push(def); if (GROUPS.indexOf("For your song") < 0) GROUPS.unshift("For your song"); fillEx(); }
+    def.steps = steps; def.hold = hold; def.tip = tip; def.name = name; fillEx();
+    var idx = EX.indexOf(def);
+    rootSel.value = String(lo); if (rootSel.value !== String(lo)) { var best = null; [].forEach.call(rootSel.options, function (o) { if (best == null || Math.abs(+o.value - lo) < Math.abs(+best - lo)) best = o.value; }); rootSel.value = best; }
+    setMode("exercise"); exSel.value = String(idx); exSel.dispatchEvent(new Event("change"));
+    $("ex-now").textContent = name + " is ready. Tap Start. Then come back to Sing › Song and loop the part again.";
+  }
+  function smExercise(exName, root, note) {
+    var idx = -1; EX.forEach(function (e, j) { if (idx < 0 && e.name === exName) idx = j; }); if (idx < 0) return;
+    rootSel.value = String(Math.round(root)); setMode("exercise"); exSel.value = String(idx); exSel.dispatchEvent(new Event("change"));
+    if (note) $("ex-now").textContent = note;
+  }
+  var SM_TIPS = {
+    missed: ["Lines got missed here", "You were silent for a good part of this section. Learn it in small bites: let the song sing a line, then sing it back (call and response), and lower the singer as it sticks."],
+    high: ["The high notes", "Keep the top notes light and forward instead of pushing more volume. Sing the line on “ng” or a lip trill first, then on “oo”, then with the words. Breathe before the climb, not on it."],
+    jump: ["The big jumps", "Hear the landing note in your head before you leave the first one, and aim for it directly, no slide. Practise just the two notes, slowly, until the landing is clean."],
+    run: ["The fast runs", "Learn runs slowly and in groups of 3–4 notes, then join them. Loop the part at half speed, then 75%, then full speed."],
+    long: ["The long notes", "Long notes are drifting off. Plan the breath, keep steady air under the note to the end, and listen for the pitch sagging as you run out of air."],
+    start: ["Starting each note", "You scoop up into notes or start them off and then fix them. Imagine the note before you sing it and start right on it. Try the line on “nah” to make the starts crisp."],
+    flat: ["A little flat", "You sit under the notes here. Think of each note slightly higher, keep the breath moving, and lift the soft palate (like the start of a yawn)."],
+    sharp: ["A little sharp", "You sit above the notes here, often from pushing. Relax the neck and jaw, sing a touch softer, and let the note settle."]
+  };
+  function smCoach(auto) {
+    var out = $("sm-out"); if (!SM.secs || !song.track) return;
+    var R2 = songRange(), runs = songRuns(), res = SM.secs.map(function (s, i) { return smAnalyse(i, R2, runs); });
+    var sung = res.filter(function (r) { return r.score != null; });
+    out.innerHTML = "";
+    var h = function (tag, txt, css) { var e = document.createElement(tag); e.textContent = txt; if (css) e.style.cssText = css; out.appendChild(e); return e; };
+    if (!sung.length) {
+      if (auto) return;
+      h("p", "Sing through the song once with Start listening on (headphones help), then tap Coach me. Here's what to watch for in each part:", "margin:6px 0");
+      res.forEach(function (r) { if (r.heads.length && SM.secs[r.i].name !== "Intro" && SM.secs[r.i].name !== "Outro") h("div", smLabel(r.i) + " (" + fmt(SM.secs[r.i].a) + "): " + r.heads.join(", ") + ".", "font-size:13px;margin:2px 0"); });
+      SM.coach = { secs: res }; smDraw(); return;
+    }
+    /* flag the hardest: under 70%, or the lowest two when everything is so-so */
+    var order = sung.slice().sort(function (a, b) { return a.score - b.score; });
+    order.forEach(function (r, k) { r.flag = r.score < 70 || (k < 2 && r.score < 85); });
+    SM.coach = { secs: res, at: Date.now() }; smMsg("Tap a part on the map to jump there. ⚑ marks the parts to practise; the colored line under each part shows how it went.");
+    /* history: one entry per coaching, kept per song */
+    SM.hist.push({ d: Date.now(), s: sung.map(function (r) { return [+SM.secs[r.i].a.toFixed(1), +SM.secs[r.i].b.toFixed(1), r.score]; }) }); if (SM.hist.length > 20) SM.hist.shift(); smSave();
+    var before = function (r) {
+      var s = SM.secs[r.i], best = null;
+      for (var k = SM.hist.length - 2; k >= 0; k--) { SM.hist[k].s.forEach(function (x) { var ov = Math.min(x[1], s.b) - Math.max(x[0], s.a); if (best == null && ov > 0.6 * (s.b - s.a)) best = x[2]; }); if (best != null) break; }
+      return best;
+    };
+    var flagged = order.filter(function (r) { return r.flag; }), avg = Math.round(sung.reduce(function (a, r) { return a + r.score; }, 0) / sung.length);
+    h("p", flagged.length ? "Overall " + avg + "% on pitch. Practise these first, hardest first (⚑ on the map):" : "Overall " + avg + "% on pitch. Every part you sang is in good shape. Keep the whole song looping, or try it in a different key.", "margin:6px 0;font-weight:600");
+    flagged.slice(0, 3).forEach(function (r, k) {
+      var s = SM.secs[r.i], card = document.createElement("div");
+      card.style.cssText = "border:1px solid var(--line);border-left:5px solid " + (SM_COL[s.name] || "#26a69a") + ";border-radius:10px;padding:8px 10px;margin:6px 0";
+      var b4 = before(r), head = document.createElement("div"); head.style.fontWeight = "600";
+      head.textContent = (k + 1) + ". " + smLabel(r.i) + " · " + fmt(s.a) + "–" + fmt(s.b) + " · " + r.score + "%" + (b4 != null ? (r.score > b4 ? " (up from " + b4 + "%)" : r.score < b4 ? " (was " + b4 + "%)" : "") : "") + (r.cov < 90 ? " · sang " + r.cov + "% of it" : "");
+      card.appendChild(head);
+      var why = r.issues.slice(0, 3);
+      if (!why.length) { var p0 = document.createElement("div"); p0.className = "small"; p0.textContent = "Nothing stands out; it just needs more runs. Loop it until it feels easy."; card.appendChild(p0); }
+      why.forEach(function (is) {
+        var T = SM_TIPS[is.k], p = document.createElement("div"); p.className = "small"; p.style.margin = "4px 0";
+        var big = (is.k === "flat" || is.k === "sharp") && Math.abs(r.lean) >= 45;
+        var b = document.createElement("b"); b.textContent = (big ? (is.k === "flat" ? "Under the notes" : "Over the notes") : T[0]) + (is.acc != null ? " (" + Math.round(is.acc * 100) + "% on them)" : is.k === "flat" || is.k === "sharp" ? " (about " + Math.abs(r.lean) + "¢)" : "") + ": "; p.appendChild(b); p.appendChild(document.createTextNode(T[1])); card.appendChild(p);
+      });
+      var row = document.createElement("div"); row.style.cssText = "display:flex;flex-wrap:wrap;gap:2px;margin-top:4px";
+      var spd = why.some(function (is) { return is.k === "run"; }) ? 0.5 : 0.75, lab = smLabel(r.i);
+      chip(row, "Loop it at " + Math.round(spd * 100) + "%", function () { lrLoop(s.a, s.b, spd, lab); });
+      chip(row, "Loop at full speed", function () { lrLoop(s.a, s.b, 1, lab); });
+      if (why.some(function (is) { return is.k === "missed" || is.k === "start"; })) chip(row, "Call and response", function () { lrLoop(s.a, s.b, 0, lab); if (!$("lr-cr").checked) $("lr-cr").click(); });
+      if (r.N.length >= 3) chip(row, "Drill its notes one by one", function () { smDrill(lab + ": note by note", r.N.map(function (n) { return n.m; }), 0.8, "The notes of " + lab + " in “" + (song.gname || "your song") + "”, one at a time. Land each one in the green, then sing the part with the song."); });
+      if (why.some(function (is) { return is.k === "jump"; }) && r.jumps.length) chip(row, "Drill its jumps", function () { var L = []; r.jumps.slice(0, 4).forEach(function (j) { L.push(j.a.m, j.b.m, j.a.m, j.b.m); }); smDrill(lab + ": the jumps", L, 0.9, "The big jumps of " + lab + ", back and forth. Hear the top note before you leave the bottom one."); });
+      if (why.some(function (is) { return is.k === "high"; })) chip(row, "Warm up the top (octave slide)", function () { var top = Math.max.apply(null, r.highs.map(function (n) { return n.m; })) + (song.shift || 0); smExercise("Octave slide", top - 12, "Slide up to the top note of " + lab + " and back, on “ng” or a lip trill. Then go back to Sing › Song."); });
+      if (why.some(function (is) { return is.k === "long"; }) && r.longs.length) chip(row, "Long tone on its note", function () { smExercise("Long tone", r.longs[0].m + (song.shift || 0), "Hold the long note of " + lab + " steady to the end. Then go back to Sing › Song."); });
+      if (why.some(function (is) { return is.k === "high"; }) && savedRange && R2 && R2.hi + (song.shift || 0) > savedRange.high) chip(row, "Find my best key", function () { lrKey(); $("lr-box").open = true; $("lr-keyinfo").scrollIntoView({ block: "center", behavior: "smooth" }); });
+      smCompact(row); card.appendChild(row); out.appendChild(card);
+    });
+    var good = order.filter(function (r) { return !r.flag; }).map(function (r) { return smLabel(r.i) + " " + r.score + "%"; });
+    if (good.length) h("div", "In good shape: " + good.join(" · "), "font-size:13px;margin:4px 0");
+    var unsung = res.filter(function (r) { return r.score == null && r.notes >= 4; }).map(function (r) { return smLabel(r.i); });
+    if (unsung.length) h("div", "Not sung yet this time: " + unsung.join(", ") + ".", "font-size:13px;margin:2px 0;opacity:0.8");
+    smDraw();
   }
   /* ---------- best key for your range ---------- */
   function songRange() { var ms = (NM.notes || []).map(function (n) { return n.m; }).sort(function (a, b) { return a - b; }); if (ms.length < 8) return null; return { lo: ms[Math.floor(ms.length * 0.03)], hi: ms[Math.floor(ms.length * 0.97)] }; }
@@ -13757,6 +14025,7 @@ body.lay-focus #trace-card { position: relative; }
       if (!song.buf) return; var btn = this; btn.disabled = true;
       songSections().then(function (S) {
         btn.disabled = false; LR.sec = S; lrSecDraw(); var box = $("lr-secs"); box.innerHTML = "";
+        if (SM.secs && !SM.edited && S.length) { S[0].a = 0; S[S.length - 1].b = song.dur; SM.coach = null; smSet(S.map(function (s) { return { a: s.a, b: s.b, name: s.name }; }), false); }
         S.forEach(function (s3) { var b = chip(box, s3.name + " " + fmt(s3.a), function () { songPause(); song.offset = s3.a; songPlay(); }); b.style.borderLeft = "5px solid " + (SEC_COL[s3.name] || "#26a69a"); var hold = 0; b.addEventListener("pointerdown", function () { hold = setTimeout(function () { lrLoop(s3.a, s3.b, null, s3.name); }, 600); }); b.addEventListener("pointerup", function () { clearTimeout(hold); }); });
         box.appendChild(document.createTextNode(" Tap to jump, hold to loop."));
         tkUI();
@@ -13768,7 +14037,7 @@ body.lay-focus #trace-card { position: relative; }
     $("lr-warm").addEventListener("click", lrWarm);
     $("lr-takes").checked = !!prefs.lrTakes; $("lr-takes").addEventListener("change", function () { prefs.lrTakes = this.checked; savePrefs(); tkUI(); });
     $("lr-build").addEventListener("click", tkBuild);
-    LR.iv = setInterval(function () { if (mode === "song") { lrPoll(); if (LR.sec && !$("lr-secbar").hidden) lrSecDraw(); } }, 80);
+    LR.iv = setInterval(function () { if (mode === "song") { lrPoll(); if (LR.sec && !$("lr-secbar").hidden) lrSecDraw(); if (song.playing && SM.secs) smDraw(); } }, 80);
   })();
 
   /* ---------- All my tracks: each backing stem as a pitch line (singing parts) or an activity lane (instruments) ---------- */
