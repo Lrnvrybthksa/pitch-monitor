@@ -1669,7 +1669,8 @@ body.lay-focus #trace-card { position: relative; }
       </div></details>
       <details class="dsec" id="ds-backup"><summary>Backup</summary><div class="dsec-body">
         
-        <p class="small">Save your melodies, song notebook, bass lines, maps and settings to one file, then load it on your phone or iPad.</p>
+        <p class="small">Your progress (practice days, range, past plays of each song, melodies, notebook, lyrics, songwriter work, settings) is kept in this browser automatically. Save a backup file now and then so it's safe if the browser is cleared, and load it on your phone or iPad to carry it over. Audio files and recordings aren't in the file.</p>
+        <p class="small" id="bk-age" style="font-weight:600"></p>
         <div class="row"><button type="button" class="ghost" id="bk-save">Save a backup file</button><label class="ghost btnlike" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Load a backup<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
         <p class="small" id="bk-msg"></p>
       </div></details>
@@ -9967,23 +9968,30 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- Backup: everything this app keeps on this device, to one file and back ---------- */
   (function () {
     $("bk-save").addEventListener("click", function () {
-      var data = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^pm\./.test(k)) data[k] = localStorage.getItem(k); }
+      var data = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^pm[.-]/.test(k)) data[k] = localStorage.getItem(k); }
       var d = new Date(), name = "pitchy-backup-" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + ".json";
       fileOut(new Blob([JSON.stringify({ app: "pitchy", v: 1, date: d.toISOString(), data: data })], { type: "application/json" }), name, "bk-msg", "backup");
-      $("bk-msg").textContent = "Saved " + Object.keys(data).length + " items (" + SAVED_MEL.length + " melodies, notebook, bass lines, settings).";
+      $("bk-msg").textContent = "Saved " + Object.keys(data).length + " items (" + SAVED_MEL.length + " melodies, notebook, bass lines, practice days, range, past plays, lyrics, songwriter, settings).";
+      try { localStorage.setItem("pmx-lastbk", String(Date.now())); } catch (er) {} bkAge();
     });
     $("bk-file").addEventListener("change", function (e) {
       var f = e.target.files && e.target.files[0]; if (!f) return;
       f.text().then(function (t) {
         var o = JSON.parse(t); if (!o || o.app !== "pitchy" || !o.data) throw new Error("bad");
         if (!confirm("Load this backup from " + (o.date || "").slice(0, 10) + "? It replaces the melodies, notebook, bass lines and settings on this device.")) return;
-        Object.keys(o.data).forEach(function (k) { if (/^pm\./.test(k)) localStorage.setItem(k, o.data[k]); });
+        Object.keys(o.data).forEach(function (k) { if (/^pm[.-]/.test(k)) localStorage.setItem(k, o.data[k]); });
         $("bk-msg").textContent = "Loaded. Reloading…"; setTimeout(function () { location.reload(); }, 600);
       }).then(null, function () { $("bk-msg").textContent = "That file isn't a Pitchy backup."; });
       e.target.value = "";
     });
   })();
 
+  /* how long since the last backup file */
+  function bkAge() {
+    var el = $("bk-age"); if (!el) return; var t = +(localStorage.getItem("pmx-lastbk") || 0);
+    el.textContent = t ? "Last backup file: " + Math.max(0, Math.round((Date.now() - t) / 864e5)) + " days ago." : "No backup file saved yet. Your progress lives only in this browser until you save one.";
+  }
+  bkAge();
   /* ---------- Song notebook (Compose tab) ---------- */
   var NB = store.get("pm.notebook", []), nbCur = 0;
   function nbSave() { store.set("pm.notebook", NB); }
