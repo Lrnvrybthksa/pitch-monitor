@@ -5,7 +5,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
-const { HTML } = require("./helpers/app");
+const { HTML, loadEngine } = require("./helpers/app");
 const { serve } = require("./helpers/server");
 const { makeSong } = require("./helpers/synth");
 
@@ -88,5 +88,22 @@ test("tenor sax: long notes hold steady, and a loud song plays without distortio
     assert.ok(r.wob < 3, "held notes wobble " + r.wob.toFixed(1) + " dB");
     assert.ok(r.loud > 0.9 && r.loud < 1.2, "boost for a loud song: " + r.loud.toFixed(2));
     assert.deepStrictEqual(errs, []);
+  } finally { await close(); }
+});
+
+test("both tenor saxes play the right note, steadily, from its start to its end", async () => {
+  const { p, errs, close } = await open(), E = loadEngine(); const bad = [];
+  try {
+    await p.evaluate(async () => { await PMTEST.begin(); await PMTEST.load("tenorsax"); await PMTEST.load("tenorstudio"); });
+    for (const inst of ["tenorsax", "tenorstudio"]) for (let m = 44; m <= 80; m += 2) for (const dur of [0.4, 3.4]) {
+      const d = Float32Array.from(await p.evaluate(async ([inst, m, dur]) => {
+        const c = new OfflineAudioContext(1, 44100 * dur, 44100); PMTEST.synth(c, c.destination, inst, m, 0, dur); return Array.from((await c.startRendering()).getChannelData(0), (v) => Math.round(v * 1e5) / 1e5);
+      }, [inst, m, dur]));
+      for (let i = 2205; i + 4096 < d.length - 6000; i += 4410) {
+        const f = E.yin(d.subarray(i, i + 4096), 44100), c = f > 0 ? 100 * (69 + 12 * Math.log2(f / 440) - m) : NaN;
+        if (!(Math.abs(c) < 45)) bad.push(inst + " " + m + " at " + (i / 44100).toFixed(2) + " s: " + Math.round(c) + " cents");
+      }
+    }
+    assert.deepStrictEqual(bad, []); assert.deepStrictEqual(errs, []);
   } finally { await close(); }
 });
