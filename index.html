@@ -3650,11 +3650,77 @@ body.lay-focus #trace-card { position: relative; }
       var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OAC(2, Math.ceil(b.duration * 44100), 44100), src = oc.createBufferSource();
       src.buffer = b; src.connect(oc.destination); src.start(); return oc.startRendering();
     })();
-    return Promise.all([aisSession(onMsg), to44]).then(function (r) {
-      var s = r[0], b4 = r[1], L = b4.getChannelData(0), R = b4.numberOfChannels > 1 ? b4.getChannelData(1) : L, T = AIS.T;
-      if (onMsg) onMsg("Splitting the voice from the music…");
-      return aisSplit(L, R, function (m) { return s.run({ x: new T.Tensor("float32", m, [2, 1, 512, 1024]) }).then(function (o) { return o.y.data; }); }, onProgress).then(function (v) {
-        return { sampleRate: 44100, length: v.length, duration: v.length / 44100, numberOfChannels: 1, getChannelData: function () { return v; } };
+    var wrap = function (v) { return { sampleRate: 44100, length: v.length, duration: v.length / 44100, numberOfChannels: 1, getChannelData: function () { return v; } }; };
+    var here = function (b4) {
+      return aisSession(onMsg).then(function (s) {
+        var L = b4.getChannelData(0), R = b4.numberOfChannels > 1 ? b4.getChannelData(1) : L, T = AIS.T;
+        if (onMsg) onMsg("Splitting the voice from the music…");
+        return aisSplit(L, R, function (m) { return s.run({ x: new T.Tensor("float32", m, [2, 1, 512, 1024]) }).then(function (o) { return o.y.data; }); }, onProgress);
+      });
+    };
+    return to44.then(function (b4) {
+      /* in the background so the screen stays smooth; on the page itself if this browser can't do that */
+      return aisInWorker(b4, onProgress, onMsg).then(null, function (e) { if (e && e.noWorker) return here(b4); throw e; });
+    }).then(wrap);
+  }
+  /* The splitter in a background worker: the same aisSplit and FFT code, copied into the worker as text. The worker
+     stays around after the first song so the model only loads once. Rejects with { noWorker: true } if the worker
+     itself can't run here (older browsers), so the caller can split on the page instead. */
+  var AISW = { w: null, id: 0, jobs: {} };
+  function aisWorker() {
+    if (AISW.w !== null) return AISW.w;
+    try {
+      var main = function () {
+        var sess = null, T = null, loading = null;
+        function load(say) {
+          if (sess) return Promise.resolve(sess);
+          return loading || (loading = import(CFG.ort).then(function (ort) {
+            T = ort; ort.env.wasm.numThreads = 1;
+            var dl = function () { say("Downloading the AI vocal splitter (about 26 MB, only the first time)…"); return fetch(CFG.url).then(function (r) { if (!r.ok) throw new Error("download " + r.status); return r; }); };
+            var get = typeof caches !== "undefined" ? caches.open("pm-models").then(function (c) {
+              return c.match(CFG.url).then(function (hit) { return hit ? hit.arrayBuffer() : dl().then(function (r) { var r2 = r.clone(); return c.put(CFG.url, r2).then(function () { return r.arrayBuffer(); }, function () { return r.arrayBuffer(); }); }); });
+            }, function () { return dl().then(function (r) { return r.arrayBuffer(); }); }) : dl().then(function (r) { return r.arrayBuffer(); });
+            return get.then(function (ab) { return ort.InferenceSession.create(new Uint8Array(ab)); });
+          }).then(function (s) { sess = s; loading = null; return s; }, function (e) { loading = null; throw e; }));
+        }
+        self.onmessage = function (e) {
+          var d = e.data, id = d.id, say = function (t) { self.postMessage({ id: id, msg: t }); };
+          load(say).then(function (s) {
+            say("Splitting the voice from the music…");
+            return aisSplit(d.L, d.R || d.L, function (m) { return s.run({ x: new T.Tensor("float32", m, [2, 1, 512, 1024]) }).then(function (o) { return o.y.data; }); },
+              function (p) { self.postMessage({ id: id, p: p }); });
+          }).then(function (v) { self.postMessage({ id: id, v: v }, [v.buffer]); }, function (err) { self.postMessage({ id: id, err: String(err && err.message || err) }); });
+        };
+        self.postMessage({ ready: true });
+      };
+      var src = "var CFG = " + JSON.stringify({ url: AIS.url, ort: AIS.ort }) + ";\nvar YD = {};\n" + yinFFT.toString() + "\n" + aisSplit.toString() + "\n(" + main.toString() + ")();\n";
+      var u = URL.createObjectURL(new Blob([src], { type: "text/javascript" })), w = new Worker(u, { type: "module" });
+      AISW.ok = new Promise(function (res) {
+        w.addEventListener("message", function (e) { if (e.data && e.data.ready) res(true); });
+        w.addEventListener("error", function (e) { if (e && e.preventDefault) e.preventDefault(); res(false); });
+        setTimeout(function () { res(false); }, 8000);
+      });
+      w.addEventListener("message", function (e) {
+        var d = e.data, j = d && AISW.jobs[d.id]; if (!j) return;
+        if (d.msg && j.msg) j.msg(d.msg);
+        if (d.p != null && j.p) j.p(d.p);
+        if (d.v) { delete AISW.jobs[d.id]; j.res(d.v); }
+        if (d.err) { delete AISW.jobs[d.id]; j.rej(new Error(d.err)); }
+      });
+      w.addEventListener("error", function () { for (var k in AISW.jobs) { AISW.jobs[k].rej({ noWorker: true }); delete AISW.jobs[k]; } AISW.w = false; });
+      AISW.w = w;
+    } catch (e) { AISW.w = false; }
+    return AISW.w;
+  }
+  function aisInWorker(b4, onProgress, onMsg) {
+    if (/[?&]aismain\b/.test(location.search)) return Promise.reject({ noWorker: true });
+    var w = aisWorker(); if (!w) return Promise.reject({ noWorker: true });
+    return AISW.ok.then(function (ok) {
+      if (!ok) { AISW.w = false; try { w.terminate(); } catch (e) {} throw { noWorker: true }; }
+      return new Promise(function (res, rej) {
+        var id = ++AISW.id, L = b4.getChannelData(0).slice(), R = b4.numberOfChannels > 1 ? b4.getChannelData(1).slice() : null;
+        AISW.jobs[id] = { res: res, rej: rej, p: onProgress, msg: onMsg };
+        w.postMessage({ id: id, L: L, R: R }, R ? [L.buffer, R.buffer] : [L.buffer]);
       });
     });
   }
@@ -5815,7 +5881,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
