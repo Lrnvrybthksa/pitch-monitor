@@ -14,6 +14,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/engine.test.js`: the live pitch finder gets the right notes, its fast FFT maths equals the plain version, silence stays silent.
 - `tests/songs.test.js`: uploaded-song analysis finds the right notes on made-up songs with a known melody (voice only, with a band, a phone recording...), with pass marks just under today's scores.
 - `tests/browser.test.js`: the app in a real browser: hears a sung A3, screens switch, an uploaded song is charted, Compare lines up a cover and plays smoothly, no page errors.
+- `tests/save.test.js`: on a phone, an MP3 saves straight to Downloads (with a Share link beside it); pictures open the share sheet.
 - `tests/offline.test.js`: the app can be installed, opens with the internet cut, and picks up a new version once back online.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
 

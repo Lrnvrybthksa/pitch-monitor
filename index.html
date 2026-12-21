@@ -5815,7 +5815,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -8260,16 +8260,22 @@ body.lay-focus #trace-card { position: relative; }
       el.appendChild(l);
     };
     function dl() { var a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 4000); }
-    try {
-      var f = new File([blob], name, { type: blob.type });
-      /* phones: share sheet only for pictures and audio; MIDI, backups etc. download straight away */
-      if (/^(image|audio)\//.test(blob.type) && !/midi/.test(blob.type) && navigator.canShare && navigator.canShare({ files: [f] }) && /iPad|iPhone|Android/i.test(navigator.userAgent)) {
-        navigator.share({ files: [f], title: name }).then(function () { done("Shared " + name + "."); }, function (e) { if (e && e.name === "AbortError") done("Share closed."); else { dl(); done("Downloading " + name + "."); } });
-        return;
-      }
-    } catch (e) {}
+    var f = null, share = false, phone = /iPad|iPhone|Android/i.test(navigator.userAgent);
+    try { f = new File([blob], name, { type: blob.type }); share = phone && !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) {}
+    /* phones: pictures open the share sheet; audio (MP3/WAV), MIDI, backups etc. save straight to Downloads */
+    if (share && /^image\//.test(blob.type)) {
+      navigator.share({ files: [f], title: name }).then(function () { done("Shared " + name + "."); }, function (e) { if (e && e.name === "AbortError") done("Share closed."); else { dl(); done("Downloading " + name + "."); } });
+      return;
+    }
     dl();
     done("Saved " + name + (what ? " (" + what + ")" : "") + " to your Downloads. Open it in BandLab (Import file) or any music app.");
+    /* audio on a phone: offer the share sheet as an extra, e.g. to send it straight to BandLab or a chat */
+    var el = msgId && $(msgId);
+    if (share && /^audio\//.test(blob.type) && el) {
+      var b = document.createElement("a"); b.href = "#"; b.textContent = "Share " + name; b.style.cssText = "font-weight:700;text-decoration:underline;color:inherit;margin-left:8px;word-break:break-all";
+      b.addEventListener("click", function (ev) { ev.preventDefault(); try { navigator.share({ files: [f], title: name }).catch(function () {}); } catch (e) {} });
+      el.appendChild(document.createTextNode(" · ")); el.appendChild(b);
+    }
   }
   function midiSave(tracks, bpm, beats, name, msgId) {
     tracks = tracks.filter(function (tr) { return tr.ev.length; });
