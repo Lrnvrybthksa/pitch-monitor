@@ -3,8 +3,8 @@
 ## Install it / use it offline
 Open the site once, then add it to your home screen: on iPhone/iPad tap Share → **Add to Home Screen**; on Android tap the
 ⋮ menu → **Install app** (or **Add to Home screen**); on a computer use the install icon in Chrome/Edge's address bar.
-It then opens full-screen like an app and works with no internet. Each time you open it with internet it checks for a
-new version (it waits at most a few seconds before using the saved copy). Instrument sounds are saved the first time
+It then opens full-screen like an app and works with no internet. It opens straight from the saved copy and looks for a
+new version behind the scenes; when there is one it offers **Refresh now**. Instrument sounds are saved the first time
 you use them. Things that need the internet still do: YouTube, and the first download of the AI vocal splitter.
 The offline part is `sw.js`; add `?nosw` to the address to run without it.
 ## Song map and coach
@@ -14,6 +14,16 @@ per song on this device. Sing along with Start listening on, then tap **Coach me
 ones get a ⚑, and each comes with what went wrong (high notes, big jumps, fast runs, long notes, note starts, flat or
 sharp, missed lines), tips, and one-tap practice (loop slowed down, call and response, drills built from that part's
 notes). Everything runs on the device; nothing is sent anywhere.
+
+**Your progress on this song** (under the map) scores every full-speed pass through each part when you pause or finish, and
+keeps the last 40 for each song. **Daily practice** (Coach tab) builds about 10 minutes from your weak spots: a warm-up, an
+exercise, the hardest parts of your own songs (slow, then full speed) and a cool-down, all from one button.
+
+## Lite mode, screen and backup
+Menu › **Speed and screen**: Lite mode draws the chart 30 times a second, a little less sharp, with no blurred glows, and plays
+one instrument per melody part. On Auto it turns itself on when the device can't keep up (over 30% of pictures late, for 16 s in
+a row). The same place has **Keep the screen on while I sing or play**. Menu › **Backup** saves a `.zip` with your progress and,
+as normal audio files, your notebook recordings and looper layers; without recordings it is a small `.json`.
 
 ## Tests
 
@@ -29,7 +39,8 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/tap.test.js`: live readings are timed by the audio (pm-tap.js), so freezing the page for 300 ms leaves no stretch of singing unread; compared with the old screen-timed loop (`?notap`).
 - `tests/live.test.js`: live mic with music leaking in from a speaker: "Find my voice over the speakers" clearly beats the plain finder, and changes nothing with headphones.
 - `tests/save.test.js`: on a phone, an MP3 saves straight to Downloads (with a Share link beside it); pictures open the share sheet.
-- `tests/offline.test.js`: the app can be installed, opens with the internet cut, and picks up a new version once back online.
+- `tests/offline.test.js`: the app can be installed, opens with the internet cut or very slow, and offers a refresh when a new version is out.
+- `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
 
 Run them with Node 18 or newer:

@@ -266,6 +266,8 @@ body.lay-focus #card { display: none !important; }
 body.lay-focus #trace-card { position: relative; }
 #mini-read { position: absolute; top: 46px; left: 44px; z-index: 3; padding: 4px 10px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; font-weight: 700; font-size: 22px; pointer-events: none; }
 #mini-read small { font-size: 13px; font-weight: 500; opacity: .85; margin-left: 6px; }
+/* Lite mode: no moving backgrounds, fades or see-through blur */
+html.lite *, html.lite *::before, html.lite *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
 </style>
 </head>
 <body>
@@ -594,6 +596,7 @@ body.lay-focus #trace-card { position: relative; }
       <div id="sgm-sel" class="small"></div>
       <p class="small" id="sgm-msg" style="margin:6px 0 0"></p>
       <div id="sgm-out"></div>
+      <div id="sgm-hist"></div>
     </div></details>
     <details class="builder fold" id="lr-box" hidden style="margin:0"><summary><b>Learn the song</b></summary><div style="margin-top:8px">
       <label class="check" style="margin:0"><input type="checkbox" id="lr-cr"> Call and response: listen to a line, then sing it back while the song goes silent</label>
@@ -1300,6 +1303,8 @@ body.lay-focus #trace-card { position: relative; }
       <div id="co-song" style="display:flex;flex-direction:column;gap:5px"></div>
     </div>
     <div id="cot-over">
+    <h3 style="margin:14px 0 4px">Daily practice</h3>
+    <div id="dp-card" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px"></div>
     <h3 style="margin:14px 0 4px">Today's plan</h3>
     <div id="co-plan" style="display:flex;flex-direction:column;gap:6px"></div>
 
@@ -1444,7 +1449,7 @@ body.lay-focus #trace-card { position: relative; }
         <div class="row"><button type="button" class="ghost" id="nb-r-take">Attach my last take</button><button type="button" class="ghost" id="nb-r-loop">Attach the looper mix</button><label class="ghost" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Attach a file<input type="file" id="nb-r-file" accept="audio/*" hidden></label></div>
         <div id="nb-recs" style="display:flex;flex-direction:column;gap:6px"></div>
         <button type="button" class="ghost" id="nb-pic">Share this idea as a picture</button>
-        <p class="small" id="nb-rmsg">Recordings stay in this browser on this device (not in the Backup file). The picture has the title, groove, chords, melody notes and lyrics, ready to send to an AI or a bandmate.</p>
+        <p class="small" id="nb-rmsg">Recordings stay in this browser on this device (Menu › Backup can save them to a file). The picture has the title, groove, chords, melody notes and lyrics, ready to send to an AI or a bandmate.</p>
       </div>
     </details>
     <div class="builder" id="idea-box" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
@@ -1756,6 +1761,11 @@ body.lay-focus #trace-card { position: relative; }
         <label class="fld">Listen with<select id="mic-sel"><option value="auto">Auto (built-in mic when Bluetooth is connected)</option></select></label>
         <p class="small" id="mic-msg" style="margin:4px 0 0">Bluetooth headphones switch to phone-call sound (quieter, flatter music) when their own mic is used. Auto listens with your phone or tablet's built-in mic instead, so the music keeps its normal sound.</p>
       </div></details>
+      <details class="dsec" id="ds-speed"><summary>Speed and screen</summary><div class="dsec-body">
+        <label class="fld">Lite mode (for slower tablets and phones)<select id="lite-sel"><option value="auto">Auto (turns on if the app struggles)</option><option value="on">Always on</option><option value="off">Always off</option></select></label>
+        <p class="small" id="lite-msg" style="margin:0">Simpler graphics and lighter sounds. Your scores, and the files you save, stay the same.</p>
+        <label class="check"><input type="checkbox" id="awake-on" checked> Keep the screen on while I sing or play</label>
+      </div></details>
       <details class="dsec" id="ds-fn"><summary>File names</summary><div class="dsec-body">
         <p class="small" style="margin:0">Used for every take, MP3/WAV, and picture you save. The same box also shows next to the take and Compare downloads.</p>
         <div class="fn-box" style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:10px;padding:8px">
@@ -1777,9 +1787,10 @@ body.lay-focus #trace-card { position: relative; }
       </div></details>
       <details class="dsec" id="ds-backup"><summary>Backup</summary><div class="dsec-body">
         
-        <p class="small">Your progress (practice days, range, past plays of each song, melodies, notebook, lyrics, songwriter work, settings) is kept in this browser automatically. Save a backup file now and then so it's safe if the browser is cleared, and load it on your phone or iPad to carry it over. Audio files and recordings aren't in the file.</p>
+        <p class="small">Your progress (practice days, range, past plays of each song, melodies, notebook, lyrics, songwriter work, settings) is kept in this browser automatically. Save a backup file now and then so it's safe if the browser is cleared, and load it on your phone or iPad to carry it over. Your notebook recordings and looper layers can go in it too (then it's a .zip, and you can open it to get the audio files). Songs you uploaded aren't in it.</p>
         <p class="small" id="bk-age" style="font-weight:600"></p>
-        <div class="row"><button type="button" class="ghost" id="bk-save">Save a backup file</button><label class="ghost btnlike" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Load a backup<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
+        <div class="row"><button type="button" class="ghost" id="bk-save">Save a backup file</button><label class="ghost btnlike" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Load a backup<input type="file" id="bk-file" accept=".json,.zip,application/json,application/zip,application/x-zip-compressed" hidden></label></div>
+        <label class="check" id="bk-reclab" hidden><input type="checkbox" id="bk-rec" checked><span id="bk-rectxt"> Include my recordings</span></label>
         <p class="small" id="bk-msg"></p>
       </div></details>
     </div>
@@ -1804,6 +1815,30 @@ body.lay-focus #trace-card { position: relative; }
   };
   var prefs = store.get("pm.prefs", {});
   function savePrefs() { store.set("pm.prefs", prefs); }
+  /* Lite mode (for slower tablets and phones): chart at 30 pictures a second, a little less sharp, no blurred glows or moving
+     backgrounds, and one instrument per melody part. "auto" turns it on when the device can't keep up. Kept per device, so
+     it isn't carried over by a backup. */
+  var LITE = { set: "auto", auto: false, on: false, w: null, bad: 0, test: /[?&]test\b/.test(location.search) };
+  try { LITE.set = localStorage.getItem("pmx-lite") || "auto"; LITE.auto = localStorage.getItem("pmx-lite-auto") === "1"; } catch (e) {}
+  LITE.on = LITE.set === "on" || (LITE.set === "auto" && LITE.auto);
+  function pxr() { var d = window.devicePixelRatio || 1; return LITE.on ? Math.min(d, 1.25) : d; }
+  /* smoothing per picture, matched to Lite mode's half as many pictures */
+  function ease(k) { return LITE.on ? 1 - (1 - k) * (1 - k) : k; }
+  /* sounds made for a file (MP3, MIDI) are never the lite ones */
+  function liteSnd(c) { return LITE.on && !(window.OfflineAudioContext && c instanceof OfflineAudioContext); }
+  /* is anything going right now (listening, a song, a groove, an exercise...)? */
+  function soundOn() { return !!(running || song.playing || GV.on || pv.on || rh.on || BR.on || CP.playing || DP.on || ex.state === "running" || !rvAudio.paused); }
+  /* called for every picture: two 8-second stretches in a row with over 30% of pictures late (under 20 a second) = struggling */
+  function liteWatch(now, active) {
+    var w = LITE.w; if (LITE.on || LITE.set !== "auto") return false;
+    if (!active) { LITE.w = null; return false; }
+    if (!w) { LITE.w = { t: now, last: now, all: 0, slow: 0 }; return false; }
+    var d = now - w.last; w.last = now; if (d > 1000) { LITE.w = null; return false; }
+    w.all += d; if (d > 50) w.slow += d;
+    if (w.all < 8000) return false;
+    LITE.bad = w.slow / w.all > 0.3 ? LITE.bad + 1 : 0; LITE.w = null;
+    if (LITE.bad < 2) return false; LITE.bad = 0; return true;
+  }
   /* On/off switches from the menu. Everything defaults to on. */
   if (!prefs.sw || typeof prefs.sw !== "object") prefs.sw = {};
   function sw(k) { return prefs.sw[k] !== false; }
@@ -2243,7 +2278,7 @@ body.lay-focus #trace-card { position: relative; }
         sl.connect(sg); sg.connect(ps.playbackRate); run(sl);
       }
       ps.start(t0, smp.start); ps.stop(end + 0.05);
-      if (inst0 === "guitar12") {
+      if (inst0 === "guitar12" && !liteSnd(ctx)) {
         var p2 = ctx.createBufferSource(), g2 = ctx.createGain(), low = midi < 59;
         p2.buffer = smp.buf; p2.playbackRate.value = rate * (low ? 2 : Math.pow(2, 8 / 1200)); g2.gain.value = low ? 0.6 : 0.85;
         p2.connect(g2); g2.connect(master); p2.start(t0 + 0.016, smp.start); p2.stop(end + 0.05);
@@ -3124,6 +3159,7 @@ body.lay-focus #trace-card { position: relative; }
     return st && st.length && st[0] != null ? st : null;
   }
   function mapRender() {
+    if (mode !== "exercise") return;   /* drawn when the Exercises tab opens */
     var st = mapSteps(), wrap = $("map-wrap"), cv = $("map");
     wrap.hidden = !st;
     if (!st) return;
@@ -3135,7 +3171,7 @@ body.lay-focus #trace-card { position: relative; }
     $("map-notes").textContent = names.join("  ");
     var boxW = cv.parentNode.clientWidth;
     if (!boxW) return;
-    var sheet = mapView === "sheet", W = Math.max(boxW, sheet ? 150 + st.length * 36 : 40 + st.length * 24), H = 210, dpr = window.devicePixelRatio || 1, c = cv.getContext("2d");
+    var sheet = mapView === "sheet", W = Math.max(boxW, sheet ? 150 + st.length * 36 : 40 + st.length * 24), H = 210, dpr = pxr(), c = cv.getContext("2d");
     cv.style.width = W + "px"; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     (sheet ? drawStaff : drawMap)(c, W, H, 1, st, ex.state !== "idle");
@@ -3759,6 +3795,7 @@ body.lay-focus #trace-card { position: relative; }
     $("co-quote").textContent = P.quote ? "“" + P.quote + "”" : "";
     var wk = coWeekly(8), tw = wk[wk.length - 1], r = coRange();
     $("co-hello").textContent = coSay("hi") + " " + (tw.days ? "You sang on " + tw.days + (tw.days === 1 ? " day" : " days") + " this week." : "Let's get a session in today — even 10 minutes counts.") + (r ? " Your working range: " + noteLabel(r.lo) + "–" + noteLabel(r.hi) + "." : " Try Range › Find my range so I can pick the right notes for you.");
+    dpRender();
     /* plan */
     var host = $("co-plan"); host.innerHTML = "";
     coPlan().forEach(function (it, i) {
@@ -3794,7 +3831,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   function coChart(wk) {
-    var cv = $("co-chart"), w = cv.clientWidth || 360, h = 190, dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr;
+    var cv = $("co-chart"), w = cv.clientWidth || 360, h = 190, dpr = pxr(); cv.width = w * dpr; cv.height = h * dpr;
     var g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
     var maxMin = Math.max(10, Math.max.apply(null, wk.map(function (o) { return o.sing / 60000; }))), L = 30, B = h - 22, T = 12, bw = (w - L - 8) / wk.length;
     g.font = "11px system-ui, sans-serif"; g.fillStyle = TH.muted || "#999"; g.textAlign = "right";
@@ -4008,7 +4045,7 @@ body.lay-focus #trace-card { position: relative; }
   function brBest() { var B = CO.br, L = []; Object.keys(BR_NAMES).forEach(function (k) { if (B[k]) L.push(BR_NAMES[k] + ": " + B[k].toFixed(1) + " s"); }); $("br-best").textContent = L.length ? "Your bests — " + L.join(" · ") : ""; }
   function brDraw() {
     var cv = $("br-cv"); if (!cv || cv.offsetParent === null || typeof BR === "undefined") return;
-    var w = cv.clientWidth || 360, h = 170, dpr = window.devicePixelRatio || 1; if (cv.width !== Math.round(w * dpr)) { cv.width = w * dpr; cv.height = h * dpr; }
+    var w = cv.clientWidth || 360, h = 170, dpr = pxr(); if (cv.width !== Math.round(w * dpr)) { cv.width = w * dpr; cv.height = h * dpr; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = TH.chart || "#111"; g.fillRect(0, 0, w, h);
     var now = performance.now(), el = BR.on ? (now - BR.t0) / 1000 : 0, label = "Press Start", sub = BR_NAMES[$("br-sel").value] || "", frac = 0.3;
     g.textAlign = "center"; g.fillStyle = TH.text || "#fff";
@@ -4299,7 +4336,7 @@ body.lay-focus #trace-card { position: relative; }
   var PGR = { d: 30 };
   function pgDraw() {
     var cv = $("pg-chart"); if (!cv || !cv.clientWidth) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = 170, g = cv.getContext("2d"); cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var dpr = pxr(), W = cv.clientWidth, H = 170, g = cv.getContext("2d"); cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var ks = [], d = new Date(); for (var i = PGR.d - 1; i >= 0; i--) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i); ks.push(x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2) + "-" + ("0" + x.getDate()).slice(-2)); }
     var mins = ks.map(function (k) { return days[k] ? days[k].sing / 60000 : 0; }), mx = Math.max(10, Math.max.apply(null, mins)), bw = (W - 30) / ks.length, T = 10, B = H - 20;
     g.fillStyle = TH.muted; g.font = "10px system-ui, sans-serif"; g.textAlign = "right"; g.fillText(Math.round(mx) + "m", 26, T + 4); g.fillText("0", 26, B);
@@ -4421,7 +4458,7 @@ body.lay-focus #trace-card { position: relative; }
   function songPath() { return mode === "song" && !!song.track; }
   function songPause() {
     if (!song.playing) return;
-    ssSave(); if (IREC) irecStop(true); tkStop(); setTimeout(lrAfter, 1200); setTimeout(function () { try { if (SGM.coach && SGM.coach.at) sgmCoach(true); sgmDraw(); } catch (e) {} }, 1300);
+    ssSave(); try { thRecord(); } catch (e) {} if (IREC) irecStop(true); tkStop(); setTimeout(lrAfter, 1200); setTimeout(function () { try { if (SGM.coach && SGM.coach.at) sgmCoach(true); sgmDraw(); } catch (e) {} }, 1300);
     ghostEnd();
     song.offset = songTime(); song.playing = false;
     try { song.node.onended = null; song.node.stop(); } catch (e) {}
@@ -4438,7 +4475,7 @@ body.lay-focus #trace-card { position: relative; }
       if (song.offset >= song.dur - 0.1) song.offset = 0;
       var n = ac.createBufferSource(), stf = song.stretch || 1; n.buffer = song.playBuf || song.buf; n.playbackRate.value = song.rate; n.connect(mxIn());
       if (song.loopOn && song.loopB > song.loopA) { if (song.offset >= song.loopB || song.offset < song.loopA - 0.05) song.offset = song.loopA; n.loop = true; n.loopStart = song.loopA * stf; n.loopEnd = song.loopB * stf; }
-      n.onended = function () { if (song.node === n && song.playing) { ssSave(); setTimeout(function () { coAfterSession("song"); }, 50); if (IREC) irecStop(true); ghostEnd(); song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
+      n.onended = function () { if (song.node === n && song.playing) { ssSave(); try { thRecord(); } catch (e) {} setTimeout(function () { coAfterSession("song"); }, 50); if (IREC) irecStop(true); ghostEnd(); song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
       if (!$("nm-box").hidden && NM.play === "notes") { n.disconnect(); }
       var t0 = ac.currentTime + 0.03 + countIn(); n.start(t0, song.offset * stf); setTimeout(tkStart, 0); song.node = n; song.startAt = t0; song.playing = true;
       bkStart(t0);
@@ -4956,6 +4993,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   function songLoadFile(file, label) {
+    songPause();   /* first, so the last take's scores are saved under the song that was playing */
     if (file && file.name) { song.gname = file.name.replace(/\.[^.]+$/, ""); song.file = file; setTimeout(lyLoad, 0); recentRemember(file); ghostLoad(); ssReset(); }
     var st = $("song-status");
     songPause(); song.buf = null; song.track = null; song.beat = null; $("song-player").hidden = true; $("song-prac").hidden = true; $("sw-box").hidden = true; $("lr-box").hidden = true; $("nm-box").hidden = true; song.mainTrack = song.alt = song.altStem = null; lrReset(); bkClear();
@@ -5247,7 +5285,7 @@ body.lay-focus #trace-card { position: relative; }
   function cpDraw() {
     if (!CP.ta || !CP.tb) return;
     var lg = $("cp-lg-note"); if (lg._bg !== TH.note) { lg._bg = TH.note; lg.style.background = TH.note; }
-    var cv = $("cp-canvas"), csz = cvSize(cv), w = csz.w || 340, h = csz.h || 340, dpr = window.devicePixelRatio || 1;
+    var cv = $("cp-canvas"), csz = cvSize(cv), w = csz.w || 340, h = csz.h || 340, dpr = pxr();
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
     var D = cpDur(), z = +$("cp-zoom").value || D, now = cpNow(), win;
@@ -5633,7 +5671,7 @@ body.lay-focus #trace-card { position: relative; }
     MX.raf = 0;
     var box = $("mx-box"); if (!box.open || box.hidden) return;
     MX.raf = requestAnimationFrame(mxDraw);
-    var cv = $("mx-spec"), w = cv.clientWidth || 300, h = 120, dpr = window.devicePixelRatio || 1;
+    var cv = $("mx-spec"), w = cv.clientWidth || 300, h = 120, dpr = pxr();
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
     var xOf = function (f) { return Math.log(f / 20) / Math.log(1000) * w; };
@@ -5838,7 +5876,7 @@ body.lay-focus #trace-card { position: relative; }
     if (lo > hi) { lo = 55; hi = 72; }
     return { lo: lo - 2, hi: hi + 2 };
   }
-  function nmCanvas() { var cv = $("nm-cv"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 360, H = cv.clientHeight || 280; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; } var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g: g, W: W, H: H }; }
+  function nmCanvas() { var cv = $("nm-cv"), dpr = pxr(), W = cv.clientWidth || 360, H = cv.clientHeight || 280; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; } var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g: g, W: W, H: H }; }
   var NM_L = 34;
   function nmGeo() { var c = nmCanvas(), r = nmRows(), rows = r.hi - r.lo + 1, rh = (c.H - 18) / rows, pps = (c.W - NM_L) / NM.spp; return { c: c, r: r, rh: rh, pps: pps, x: function (t) { return NM_L + (t - NM.view0) * pps; }, t: function (x) { return NM.view0 + (x - NM_L) / pps; }, y: function (m) { return 4 + (r.hi - m) * rh; }, m: function (y) { return Math.round(r.hi - (y - 4) / rh + 0.5 - 0.5); } }; }
   function nmPaint(g, X, Y, W, H, t0, t1, lo, hi, k) {
@@ -6238,7 +6276,7 @@ body.lay-focus #trace-card { position: relative; }
     return rn + ch.q + (ch.bass !== ch.root ? "/" + nn[(ch.bass + sh + 120) % 12] : "");
   }
   function cvSegAt(t) { var S2 = CV.segs; for (var i = 0; i < S2.length; i++) if (t < S2[i].t1) return S2[i]; return S2[S2.length - 1] || null; }
-  function cvCanvas(id) { var cv = $(id), dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 360, H = cv.clientHeight || 300; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); } var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return { g: g, W: W, H: H }; }
+  function cvCanvas(id) { var cv = $(id), dpr = pxr(), W = cv.clientWidth || 360, H = cv.clientHeight || 300; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); } var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return { g: g, W: W, H: H }; }
   var CV_L = 34, CV_TOP = 26;
   /* Paint the map for t0..t1 and notes lo..hi into a box; used for the screen and for pictures. */
   function cvPaint(g, X, Y, W, H, t0, t1, lo, hi, every, k) {
@@ -7125,7 +7163,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, up: function () { return { LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -7288,7 +7326,7 @@ body.lay-focus #trace-card { position: relative; }
     if (scroll) { pos.max = Math.max(0.5, rv.dur - z); if (+pos.value > +pos.max) pos.value = pos.max; }
     var wn = rvWindow();
     $("rv-pos-lbl").textContent = "Showing " + fmt(wn[0]) + " to " + fmt(wn[1]) + ". Drag to scroll.";
-    var dpr = window.devicePixelRatio || 1, w = rvCanvas.clientWidth, h = rvCanvas.clientHeight;
+    var dpr = pxr(), w = rvCanvas.clientWidth, h = rvCanvas.clientHeight;
     if (!w) return;
     rvCanvas.width = Math.round(w * dpr); rvCanvas.height = Math.round(h * dpr);
     rvCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -8199,7 +8237,7 @@ body.lay-focus #trace-card { position: relative; }
       var st = Math.min(S.steps - 1, Math.round(ev[0] * S.steps));
       if (used[st]) return; used[st] = 1;
       var tq = t + st / S.steps * barDur, dur = Math.max(0.2, ev[1] * barDur);
-      (MEL_VOICES[GV.by] || []).forEach(function (v) { synth(ac, GV.melBus, v[0], degNote(ch, ev[2] + v[2], v[1]), tq, dur); });
+      (MEL_VOICES[GV.by] || []).slice(0, liteSnd(ac) ? 1 : 9).forEach(function (v) { synth(ac, GV.melBus, v[0], degNote(ch, ev[2] + v[2], v[1]), tq, dur); });
     });
   }
   /* More grooves: ballads, R&B, norteño, modern regional Mexican and grupera. */
@@ -9974,7 +10012,7 @@ body.lay-focus #trace-card { position: relative; }
     return null;
   }
   function saxDraw(C, I) {
-    var cv = $("cs-canvas"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 320, H = 210, names = flats ? FLAT : SHARP;
+    var cv = $("cs-canvas"), dpr = pxr(), W = cv.clientWidth || 320, H = 210, names = flats ? FLAT : SHARP;
     cv.height = H * dpr; cv.width = W * dpr; cv.style.height = H + "px"; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var wroot = C.root + I.wx; while (wroot < 60) wroot += 12; while (wroot > 71) wroot -= 12;
     var notes = C.tones.filter(function (x) { return x < 12; }).map(function (x) { return wroot + x; }).concat([wroot + 12]);
@@ -10025,7 +10063,7 @@ body.lay-focus #trace-card { position: relative; }
     saxPrRedraw();
   }
   function bassDraw(C, I) {
-    var cv = $("cs-canvas"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 320, H = 190, names = flats ? FLAT : SHARP, n = I.tun.length;
+    var cv = $("cs-canvas"), dpr = pxr(), W = cv.clientWidth || 320, H = 190, names = flats ? FLAT : SHARP, n = I.tun.length;
     cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var low = I.tun[0], rf = ((C.root - low) % 12 + 12) % 12, ls = 0;
     if (rf > 7 && n > 1) { ls = 1; rf = ((C.root - I.tun[1]) % 12 + 12) % 12; }
@@ -10054,7 +10092,7 @@ body.lay-focus #trace-card { position: relative; }
     CSV.bassNotes = [I.tun[ls] + rf, I.tun[ls] + rf + 7, I.tun[ls] + rf + 12, I.tun[ls] + rf + C.tones[1]];
   }
   function pianoDraw(C) {
-    var cv = $("cs-canvas"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 320, H = 190, names = flats ? FLAT : SHARP;
+    var cv = $("cs-canvas"), dpr = pxr(), W = cv.clientWidth || 320, H = 190, names = flats ? FLAT : SHARP;
     cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var vs = pianoVoicings(C), txt = [];
     vs.forEach(function (vo, k) {
@@ -10091,7 +10129,7 @@ body.lay-focus #trace-card { position: relative; }
     if (I.bassv) { CSV.shapes = []; bassDraw(C, I); return; }
     if (I.sax) { CSV.shapes = []; saxDraw(C, I); return; }
     CSV.shapes = csSolve(I.tun, C.root, C.tones, I.bass);
-    var cv = $("cs-canvas"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 320, H = 190;
+    var cv = $("cs-canvas"), dpr = pxr(), W = cv.clientWidth || 320, H = 190;
     cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var names = flats ? FLAT : SHARP, n = I.tun.length, txt = [];
     CSV.shapes.forEach(function (v, vi) {
@@ -10174,7 +10212,7 @@ body.lay-focus #trace-card { position: relative; }
     return { ch: ch, bass: bass, hits: hits, notes: ch.tones.map(function (x) { return base + x; }) };
   }
   function sbCanvas(id, H) {
-    var cv = $(id), dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 340;
+    var cv = $(id), dpr = pxr(), W = cv.clientWidth || 340;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     return { g: g, W: W, H: H };
@@ -11623,7 +11661,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   function dgDraw() {
-    var cv = $("dg-cv"), W = cv.parentNode.clientWidth || 360, nn = dgNames(), C = { ink: TH.text, mut: TH.muted, dot: TH.note }, H, g, dpr = window.devicePixelRatio || 1;
+    var cv = $("dg-cv"), W = cv.parentNode.clientWidth || 360, nn = dgNames(), C = { ink: TH.text, mut: TH.muted, dot: TH.note }, H, g, dpr = pxr();
     var sax = SAX_WX[DG.inst] != null, wx = sax ? SAX_WX[DG.inst] : 0;
     function setup(h) { H = h; cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.textAlign = "center"; g.textBaseline = "middle"; }
     var info = "";
@@ -11747,25 +11785,7 @@ body.lay-focus #trace-card { position: relative; }
   })();
 
   /* ---------- Backup: everything this app keeps on this device, to one file and back ---------- */
-  (function () {
-    $("bk-save").addEventListener("click", function () {
-      var data = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^pm[.-]/.test(k)) data[k] = localStorage.getItem(k); }
-      var d = new Date(), name = "pitchy-backup-" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + ".json";
-      fileOut(new Blob([JSON.stringify({ app: "pitchy", v: 1, date: d.toISOString(), data: data })], { type: "application/json" }), name, "bk-msg", "backup");
-      $("bk-msg").textContent = "Saved " + Object.keys(data).length + " items (" + SAVED_MEL.length + " melodies, notebook, bass lines, practice days, range, past plays, lyrics, songwriter, settings).";
-      try { localStorage.setItem("pmx-lastbk", String(Date.now())); } catch (er) {} bkAge();
-    });
-    $("bk-file").addEventListener("change", function (e) {
-      var f = e.target.files && e.target.files[0]; if (!f) return;
-      f.text().then(function (t) {
-        var o = JSON.parse(t); if (!o || o.app !== "pitchy" || !o.data) throw new Error("bad");
-        if (!confirm("Load this backup from " + (o.date || "").slice(0, 10) + "? It replaces the melodies, notebook, bass lines and settings on this device.")) return;
-        Object.keys(o.data).forEach(function (k) { if (/^pm[.-]/.test(k)) localStorage.setItem(k, o.data[k]); });
-        $("bk-msg").textContent = "Loaded. Reloading…"; setTimeout(function () { location.reload(); }, 600);
-      }).then(null, function () { $("bk-msg").textContent = "That file isn't a Pitchy backup."; });
-      e.target.value = "";
-    });
-  })();
+  /* (saving and loading: see "recordings in the backup" near the end) */
 
   /* how long since the last backup file */
   function bkAge() {
@@ -12024,7 +12044,7 @@ body.lay-focus #trace-card { position: relative; }
   function nbDb(fn) { try { var rq = indexedDB.open("pitchy-notebook", 1); rq.onupgradeneeded = function () { rq.result.createObjectStore("rec"); }; rq.onsuccess = function () { fn(rq.result); }; } catch (e) {} }
   function nbPid() { var n = NB[nbCur]; if (!n) return null; if (!n.id) { n.id = "p" + Date.now(); nbSave(); } return n.id; }
   function nbRecGet(fn) { var id = nbPid(); if (!id) return fn([]); nbDb(function (db) { var rq = db.transaction("rec").objectStore("rec").get(id); rq.onsuccess = function () { fn(rq.result || []); }; }); }
-  function nbRecPut(list) { var id = nbPid(); if (!id) return; nbDb(function (db) { db.transaction("rec", "readwrite").objectStore("rec").put(list, id); nbRecShow(); }); }
+  function nbRecPut(list) { var id = nbPid(); if (!id) return; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} nbDb(function (db) { db.transaction("rec", "readwrite").objectStore("rec").put(list, id); nbRecShow(); }); }
   function nbRecAdd(blob, name) { nbRecGet(function (L) { L.push({ name: name, date: new Date().toLocaleString(), blob: blob }); nbRecPut(L); }); }
   function nbRecShow() {
     var host = $("nb-recs"); if (!host) return;
@@ -12197,7 +12217,7 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- play-along view: big current chord, next chord, beat count and shapes ---------- */
   var PA = { on: false, inst: prefs.pa || "guitar", tag: "" };
   $("pa-inst").value = PA.inst;
-  function paCanvas(id) { var cv = $(id), dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 100, H = cv.clientHeight || 100; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return { g: g, W: W, H: H }; }
+  function paCanvas(id) { var cv = $(id), dpr = pxr(), W = cv.clientWidth || 100, H = cv.clientHeight || 100; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return { g: g, W: W, H: H }; }
   function paCol() { return { ink: TH.text, mut: TH.muted, dot: TH.note }; }
   function paShape(id, ch) { $(id).style.width = PA.inst === "piano" ? (id === "pa-c1" ? "150px" : "96px") : (id === "pa-c1" ? "96px" : "72px"); var c = paCanvas(id); $(id).hidden = PA.inst === "none"; if (ch && PA.inst !== "none") miniChord(c.g, 2, 2, c.W - 4, c.H - 4, ch, PA.inst, paCol()); }
   function paRhythm(bar) {
@@ -12352,7 +12372,8 @@ body.lay-focus #trace-card { position: relative; }
     });
     $("learn-prog").textContent = n + " of " + total + " done";
   }
-  learnRender();
+  /* the lessons are built when the Compose tab is first opened (they are about a fifth of the page) */
+  function learnNeed() { if (!$("learn-host").firstChild) learnRender(); }
   /* ---------- bass lines: choose a different bass part for any groove ----------
      Each note is [position in the bar from 0 to 1, what to play]. r root, 5 fifth above, 5d fifth below, 3 third, 6 sixth, 7 the chord's seventh,
      8 octave up, a approach from a half step below the next chord, ab approach from above, an the next chord's root early. */
@@ -13264,7 +13285,7 @@ body.lay-focus #trace-card { position: relative; }
   function rhDraw() {
     var cv = $("rh-canvas"), w = cv.clientWidth, h = cv.clientHeight;
     if (!w) return;
-    var dpr = window.devicePixelRatio || 1, c = cv.getContext("2d"), d = rh.on || rh.exp.length ? (rh.cur || rh.def) : rh.def;
+    var dpr = pxr(), c = cv.getContext("2d"), d = rh.on || rh.exp.length ? (rh.cur || rh.def) : rh.def;
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = TH.chart; c.fillRect(0, 0, w, h);
     var bars = rh.exp.length ? rh.bars : 4, pad = 10, bw = (w - pad * 2) / bars, i, b;
@@ -13352,7 +13373,8 @@ body.lay-focus #trace-card { position: relative; }
     if (m === "jam" && SF.on !== !!prefs.sfJam) { if (GV.on || GV.ending) gvStop(); SF.on = !!prefs.sfJam; $("sf-on").checked = SF.on; $("sf-body").hidden = !SF.on; $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; setTimeout(gvWho, 0); }
     document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio"; card.hidden = m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio"; toggle.hidden = (m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio") && !running;
     sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || m === "songw" || m === "studio" || !sw("kb");
-    if (m === "exercise") { setFlats(); renderChips(); }
+    if (m === "exercise") { setFlats(); renderChips(); mapRender(); }
+    if (m === "learn") learnNeed();
     kbHint();
     $("panel-song").hidden = m !== "song";
     if (m !== "song") ytPause();
@@ -13458,7 +13480,11 @@ body.lay-focus #trace-card { position: relative; }
   }
   $("smooth-sel").value = String(smLevel()); $("smooth-sel").addEventListener("change", function () { prefs.smooth = +this.value; savePrefs(); psm = null; });
   function frameDraw() {
-    shownCents += (targetCents - shownCents) * SMOOTH[smLevel()].arrow;
+    var fnow = performance.now(), act = soundOn();
+    if (!LITE.test && liteWatch(fnow, act && !document.hidden)) liteTrip();
+    if (LITE.on && fnow - (frameDraw.at || 0) < (act ? 30 : 95)) { requestAnimationFrame(frameDraw); return; }
+    frameDraw.at = fnow;
+    shownCents += (targetCents - shownCents) * ease(SMOOTH[smLevel()].arrow);
     /* move the arrow with a transform (no page layout); only when it moved at least a tenth of a pixel */
     var arW = cvSize(arrow.parentNode).w, arX = Math.round(shownCents / (2 * R) * arW * 10) / 10;
     if (arX !== frameDraw.arX) { frameDraw.arX = arX; arrow.style.transform = "translateX(" + arX + "px)"; }
@@ -13604,7 +13630,7 @@ body.lay-focus #trace-card { position: relative; }
     if (wrap.hidden === on) { wrap.hidden = !on; $("tz-ctl").hidden = !on; $("tc-play").hidden = !on; $("trace-note").style.display = on ? "none" : ""; }
     if (on) { var pl = song.playing ? "❚❚ Pause" : "▶ Play"; if ($("tc-play").textContent !== pl) $("tc-play").textContent = pl; }
     if (!on || (SMINI.frame++ % 4)) return;
-    var cv = $("song-mini"), dpr = window.devicePixelRatio || 1, cz = cvSize(cv), W = cz.w, H = cz.h; if (!W) return;
+    var cv = $("song-mini"), dpr = pxr(), cz = cvSize(cv), W = cz.w, H = cz.h; if (!W) return;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); SMINI.for = null; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     var key = (song.shift || 0) + "|" + W + "|" + TH.bg + "|" + guideCents();
@@ -13637,7 +13663,7 @@ body.lay-focus #trace-card { position: relative; }
     cv.addEventListener("pointerup", function () { dn = false; clearTimeout(hold); });
   })();
   function drawTrace() {
-    var dpr = window.devicePixelRatio || 1, csz = cvSize(canvas), w = csz.w, h = csz.h;
+    var dpr = pxr(), csz = cvSize(canvas), w = csz.w, h = csz.h;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }
@@ -13649,11 +13675,11 @@ body.lay-focus #trace-card { position: relative; }
     var ref = modeRef(now);
     var spT = null;
     if (sp) { var s0 = songTime(); for (var la = 0; la <= 2 && spT == null; la += 0.1) spT = trackAt(s0 + la); }
-    if (gl) center += (ex.root + ex.gMid - center) * 0.15;
-    else if (spT != null) center += (spT - center) * 0.06;
-    else if (ref != null && !earActive()) center += (ref - center) * 0.1;
+    if (gl) center += (ex.root + ex.gMid - center) * ease(0.15);
+    else if (spT != null) center += (spT - center) * ease(0.06);
+    else if (ref != null && !earActive()) center += (ref - center) * ease(0.1);
     else for (var k = history.length - 1; k >= 0; k--) {
-      if (history[k].midi != null) { center += (history[k].midi - center) * 0.04; break; }
+      if (history[k].midi != null) { center += (history[k].midi - center) * ease(0.04); break; }
     }
     var full = !gl && fullMode(mode);
     if (full) {
@@ -13662,7 +13688,7 @@ body.lay-focus #trace-card { position: relative; }
       if (ft != null && sw("centercam") && sw("follow") && mode !== "exercise") fgoal = ft;
       else if (ft != null && (sw("follow") || mode === "exercise")) { if (ft > fgoal + edge) fgoal = ft - edge; else if (ft < fgoal - edge) fgoal = ft + edge; }
       fgoal = clamp(fgoal, fmin, Math.max(fmin, fmax));
-      fcen = clamp(fcen + (fgoal - fcen) * (sw("centercam") && sw("follow") && mode !== "exercise" ? 0.3 : sw("steadycam") ? 0.06 : 0.12), fmin, Math.max(fmin, fmax));
+      fcen = clamp(fcen + (fgoal - fcen) * ease(sw("centercam") && sw("follow") && mode !== "exercise" ? 0.3 : sw("steadycam") ? 0.06 : 0.12), fmin, Math.max(fmin, fmax));
     }
     var cc = full ? fcen : center, lo2 = cc - span / 2, hi2 = cc + span / 2;
     function yOf(m) { return h - ((m - lo2) / (hi2 - lo2)) * h; }
@@ -14333,12 +14359,13 @@ body.lay-focus #trace-card { position: relative; }
   function describeShift(n) { return n === 0 ? "nowhere" : (n > 0 ? "up " : "down ") + Math.abs(n) + (Math.abs(n) === 1 ? " half step" : " half steps"); }
   var st0 = GV.style.id; gvFill(); $("gv-bpm").value = GV.bpm; gvApply(GV.style.id !== st0 ? "style" : ""); rhFill(); rhApply(true);
   document.querySelectorAll("main > details").forEach(function (d) { $("drawer-slot").appendChild(d); });
-  function drawerOpen(on) { $("drawer").hidden = !on; if (on) { renderProgress(); $("drawer").scrollTop = 0; } }
+  function drawerOpen(on) { $("drawer").hidden = !on; if (on) { renderProgress(); themeUI(); $("drawer").scrollTop = 0; } }
   $("menu-btn").addEventListener("click", function () { drawerOpen(true); });
   $("menu-close").addEventListener("click", function () { drawerOpen(false); });
   $("drawer").addEventListener("click", function (e) { if (e.target === $("drawer")) drawerOpen(false); });
   var SKIN_GROUPS = [["Dark classics", ["midnight", "galaxy", "slate", "mono", "gold"]], ["Reds and fire", ["wine", "burgundy", "garnet", "red", "redblack", "blackred", "fire", "lava", "rose", "cherry"]], ["Blues", ["blueflame", "ocean", "deepblue", "arctic", "navy", "storm"]], ["Greens and teals", ["forest", "emerald", "teal", "turquoise", "jungle", "aurora", "jade"]], ["Purples and pinks", ["purple", "neon", "sunset", "synthwave", "lavender", "magenta", "hotpink", "plum"]], ["Warm", ["copper", "desert", "coffee", "fiesta", "mango"]], ["Jewels and metals", ["ruby", "sapphire", "amethyst", "diamond", "gold", "rosegold", "bronze", "platinum", "obsidian"]], ["Neon, retro and cars", ["cyberpunk", "vaporwave", "matrix", "carbon", "chrome"]], ["Light", ["paper", "mint", "cloud", "peach", "sakura", "sunrise"]]];
   function themeUI() {
+    if ($("drawer").hidden) return;   /* the skins are drawn when the menu opens */
     var t = curTheme(), host = $("theme-grid"), q = ($("skin-q").value || "").toLowerCase();
     host.innerHTML = "";
     var placed = {};
@@ -14817,7 +14844,7 @@ body.lay-focus #trace-card { position: relative; }
   var LR_COL = { Intro: "#78909c", Verse: "#42a5f5", "Pre-chorus": "#ab47bc", Chorus: "#ef5350", Bridge: "#ffb300", Outro: "#78909c" };
   function lrSecDraw() {
     var cv = $("lr-secbar"); if (!cv) return; var S = LR.sec; cv.hidden = !S; if (!S) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = 30; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var dpr = pxr(), W = cv.clientWidth, H = 30; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     S.forEach(function (s3) { var x0 = s3.a / song.dur * W, x1 = s3.b / song.dur * W; g.fillStyle = LR_COL[s3.name] || "#26a69a"; g.fillRect(x0 + 1, 0, x1 - x0 - 2, H); g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "center"; if (x1 - x0 > 30) g.fillText(s3.name, (x0 + x1) / 2, H / 2); });
     if (song.buf) { var px = songTime() / song.dur * W; g.fillStyle = TH.text; g.fillRect(px - 1, 0, 2, H); }
   }
@@ -14834,30 +14861,31 @@ body.lay-focus #trace-card { position: relative; }
   function sgmAll() { try { return JSON.parse(localStorage.getItem("pm-songmap") || "{}") || {}; } catch (e) { return {}; } }
   function sgmSave() {
     if (!SGM.key || !SGM.secs) return; var A = sgmAll();
-    A[SGM.key] = { secs: SGM.secs.map(function (s) { return { a: +s.a.toFixed(2), b: +s.b.toFixed(2), name: s.name }; }), edited: SGM.edited, hist: SGM.hist.slice(-20), at: Date.now() };
+    A[SGM.key] = { secs: SGM.secs.map(function (s) { return { a: +s.a.toFixed(2), b: +s.b.toFixed(2), name: s.name }; }), edited: SGM.edited, hist: SGM.hist.slice(-40), at: Date.now() };
     var ks = Object.keys(A); if (ks.length > 60) ks.sort(function (x, y) { return (A[x].at || 0) - (A[y].at || 0); }).slice(0, ks.length - 60).forEach(function (k) { delete A[k]; });
     try { localStorage.setItem("pm-songmap", JSON.stringify(A)); } catch (e) {}
   }
   /* a new song is charted: the saved map, else one block for the whole song */
   function sgmLoad() {
-    SGM.key = sgmKey(); SGM.sel = -1; SGM.coach = null; var o = sgmAll()[SGM.key];
+    SGM.key = sgmKey(); SGM.sel = -1; SGM.coach = null; SGM.recAt = 0; var o = sgmAll()[SGM.key];
     if (o && o.secs && o.secs.length && Math.abs(o.secs[o.secs.length - 1].b - song.dur) < 1) { SGM.secs = o.secs; SGM.edited = !!o.edited; SGM.hist = o.hist || []; }
     else { SGM.secs = [{ a: 0, b: song.dur, name: "Whole song" }]; SGM.edited = false; SGM.hist = []; }
-    LR.sec = SGM.secs.length > 1 ? SGM.secs : null; $("sgm-box").hidden = false; $("sgm-out").innerHTML = ""; sgmSelUI(); sgmDraw();
+    LR.sec = SGM.secs.length > 1 ? SGM.secs : null; $("sgm-box").hidden = false; $("sgm-out").innerHTML = ""; sgmSelUI(); sgmDraw(); thShow();
     sgmMsg(SGM.secs.length > 1 ? "Your map of this song is back. Sing along, then tap Coach me." : "Tap “Find the sections for me”, or play the song and tap “Add a marker here” where each part starts.");
   }
   function sgmMsg(t) { $("sgm-msg").textContent = t; }
-  function sgmSet(secs, edited) { SGM.secs = secs; if (edited) SGM.edited = true; LR.sec = secs.length > 1 ? secs : null; if (SGM.sel >= secs.length) SGM.sel = -1; sgmSave(); sgmSelUI(); sgmDraw(); try { lrSecDraw(); } catch (e) {} }
+  function sgmSet(secs, edited) { SGM.secs = secs; if (edited) SGM.edited = true; LR.sec = secs.length > 1 ? secs : null; if (SGM.sel >= secs.length) SGM.sel = -1; sgmSave(); sgmSelUI(); sgmDraw(); thShow(); try { lrSecDraw(); } catch (e) {} }
   function sgmAt(t) { for (var i = 0; i < SGM.secs.length; i++) if (t < SGM.secs[i].b || i === SGM.secs.length - 1) return i; return 0; }
   /* "Verse 2", "Chorus 3": the n-th time a name comes up */
-  function sgmLabel(i) {
-    var s = SGM.secs[i], n = 0, tot = 0; SGM.secs.forEach(function (x, j) { if (x.name === s.name) { tot++; if (j <= i) n++; } });
+  function sgmLabel(i) { return sgmSecLabel(SGM.secs, i); }
+  function sgmSecLabel(secs, i) {
+    var s = secs[i], n = 0, tot = 0; secs.forEach(function (x, j) { if (x.name === s.name) { tot++; if (j <= i) n++; } });
     return s.name + (tot > 1 ? " " + n : "");
   }
   var SGM_COL = { Intro: "#78909c", Verse: "#42a5f5", "Pre-chorus": "#ab47bc", Chorus: "#ef5350", Bridge: "#ffb300", Solo: "#26c6da", Tag: "#8d6e63", Outro: "#78909c", "Whole song": "#5c6bc0" };
   function sgmDraw() {
     var cv = $("sgm-bar"); if (!cv || !SGM.secs || !song.dur || $("sgm-box").hidden || !$("sgm-box").open) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = 64; if (!W) return;
+    var dpr = pxr(), W = cv.clientWidth, H = 64; if (!W) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== H * dpr) { cv.width = Math.round(W * dpr); cv.height = H * dpr; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var X = function (t) { return t / song.dur * W; }, top = 4, bh = 38, sc = SGM.coach;
@@ -15041,12 +15069,12 @@ body.lay-focus #trace-card { position: relative; }
     var order = sung.slice().sort(function (a, b) { return a.score - b.score; });
     order.forEach(function (r, k) { r.flag = r.score < 70 || (k < 2 && r.score < 85); });
     SGM.coach = { secs: res, at: Date.now() }; sgmMsg("Tap a part on the map to jump there. ⚑ marks the parts to practise; the colored line under each part shows how it went.");
-    /* history: one entry per coaching, kept per song */
-    SGM.hist.push({ d: Date.now(), s: sung.map(function (r) { return [+SGM.secs[r.i].a.toFixed(1), +SGM.secs[r.i].b.toFixed(1), r.score]; }) }); if (SGM.hist.length > 20) SGM.hist.shift(); sgmSave();
+    /* the scores are kept per song by thRecord; compare with the last one from before this pass */
+    try { thRecord(); } catch (e) {} sgmSave();
     var before = function (r) {
-      var s = SGM.secs[r.i], best = null;
-      for (var k = SGM.hist.length - 2; k >= 0; k--) { SGM.hist[k].s.forEach(function (x) { var ov = Math.min(x[1], s.b) - Math.max(x[0], s.a); if (best == null && ov > 0.6 * (s.b - s.a)) best = x[2]; }); if (best != null) break; }
-      return best;
+      var L = thList(SGM.hist, SGM.secs[r.i]), pw = sgmPass(SGM.secs[r.i].a, SGM.secs[r.i].b), t0 = pw.length ? pw[0].w : 0;
+      for (var k = L.length - 1; k >= 0; k--) if (!t0 || L[k].d < t0) return L[k].v;
+      return null;
     };
     var flagged = order.filter(function (r) { return r.flag; }), avg = Math.round(sung.reduce(function (a, r) { return a + r.score; }, 0) / sung.length);
     h("p", flagged.length ? "Overall " + avg + "% on pitch. Practise these first, hardest first (⚑ on the map):" : "Overall " + avg + "% on pitch. Every part you sang is in good shape. Keep the whole song looping, or try it in a different key.", "margin:6px 0;font-weight:600");
@@ -15133,7 +15161,7 @@ body.lay-focus #trace-card { position: relative; }
     box.appendChild(document.createTextNode("You're singing about an octave " + (dir < 0 ? "below" : "above") + " the song line. "));
     var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "padding:4px 10px;font-size:13px"; b.textContent = "Move the line " + (dir < 0 ? "down" : "up") + " an octave"; b.addEventListener("click", function () { songOct(dir); box.textContent = "Moved the song line " + (dir < 0 ? "down" : "up") + " an octave. Use Song line octave to change it back."; }); box.appendChild(b);
   }
-  function lrRec(m) { var st = songTime() - songLag(); try { soctCheck(m, st); } catch (e) {} LR.rec.push({ st: st, m: m, ok: curGood }); if (LR.rec.length > 40000) LR.rec.splice(0, 10000); if (TK.cur) TK.cur.pts.push({ st: st, ok: curGood }); }
+  function lrRec(m) { var st = songTime() - songLag(); try { soctCheck(m, st); } catch (e) {} LR.rec.push({ st: st, m: m, ok: curGood, w: Date.now(), sp: song.speed || 1 }); if (LR.rec.length > 40000) LR.rec.splice(0, 10000); if (TK.cur) TK.cur.pts.push({ st: st, ok: curGood }); }
   function lrAfter() {
     var out = [];
     /* trouble spots: the three 8-bucket windows with the lowest match */
@@ -15451,7 +15479,7 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- song map ---------- */
   function swDraw() {
     var cv = $("swr-map"); if (!cv || $("panel-songw").hidden) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; cv.width = W * dpr; cv.height = H * dpr;
+    var dpr = pxr(), W = cv.clientWidth, H = cv.clientHeight; if (!W) return; cv.width = W * dpr; cv.height = H * dpr;
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var tot = SWS.secs.reduce(function (z, s) { return z + s.bars; }, 0) || 1, x = 0, now = swNow(); SWS._hit = [];
     SWS.secs.forEach(function (s, i) {
@@ -15504,7 +15532,7 @@ body.lay-focus #trace-card { position: relative; }
   var SW_CATC = { safe: "#43a047", hope: "#ffb300", sad: "#42a5f5", surp: "#ab47bc" }, SW_CATN = { safe: "Safe (it flows)", hope: "Hopeful (lifts up)", sad: "Sad (pulls down)", surp: "Surprising (fresh color)" };
   function swNextDraw() {
     var cv = $("swr-wheel"); if (!cv || $("panel-songw").hidden || !$("swr-f-next").open) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; cv.width = W * dpr; cv.height = H * dpr;
+    var dpr = pxr(), W = cv.clientWidth, H = cv.clientHeight; if (!W) return; cv.width = W * dpr; cv.height = H * dpr;
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var cx = W / 2, cy = H / 2, R2 = Math.min(W, H) / 2 - 30, cur = swChord(SWS.cur, SWS.key, SWS.minor), opts = swNextOpts(SWS.cur, SWS.minor), t = performance.now();
     SWS._wheel = [];
@@ -15575,7 +15603,7 @@ body.lay-focus #trace-card { position: relative; }
       var ms = document.createElement("select"); ms.style.cssText = "font-size:12px;padding:2px"; ms.innerHTML = '<option value="">mood…</option><option>happy</option><option>sad</option><option>dreamy</option><option>angry</option><option>hopeful</option><option>chill</option>'; ms.value = idea.mood || ""; ms.addEventListener("change", function () { idea.mood = this.value; swSave(); }); row.appendChild(ms);
       mk("✕", function () { SWS.ideas.splice(SWS.ideas.indexOf(idea), 1); swSave(); swIdeasUI(); });
       d.appendChild(row); box.appendChild(d);
-      setTimeout(function () { var W = cv.clientWidth, H = 44, dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); var ms2 = idea.notes.map(function (n) { return n[0]; }), lo = Math.min.apply(null, ms2) - 1, hi = Math.max.apply(null, ms2) + 1, end = idea.notes[idea.notes.length - 1][1] + idea.notes[idea.notes.length - 1][2]; idea.notes.forEach(function (n) { g.fillStyle = noteCol(n[0]); var x = n[1] / end * (W - 4) + 2, w = Math.max(3, n[2] / end * (W - 4) - 1), y = H - 4 - (n[0] - lo) / Math.max(1, hi - lo) * (H - 10); g.fillRect(x, y - 3, w, 6); }); }, 0);
+      setTimeout(function () { var W = cv.clientWidth, H = 44, dpr = pxr(); cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); var ms2 = idea.notes.map(function (n) { return n[0]; }), lo = Math.min.apply(null, ms2) - 1, hi = Math.max.apply(null, ms2) + 1, end = idea.notes[idea.notes.length - 1][1] + idea.notes[idea.notes.length - 1][2]; idea.notes.forEach(function (n) { g.fillStyle = noteCol(n[0]); var x = n[1] / end * (W - 4) + 2, w = Math.max(3, n[2] / end * (W - 4) - 1), y = H - 4 - (n[0] - lo) / Math.max(1, hi - lo) * (H - 10); g.fillRect(x, y - 3, w, 6); }); }, 0);
     });
   }
   /* ---------- words: syllables per line + rhyme colors (asonante and full rhyme) ---------- */
@@ -15725,7 +15753,7 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- mixing room: drag the glowing orbs (left/right = pan, up = farther with more reverb, down = closer and louder) ---------- */
   function stMixDraw() {
     var cv = $("st-mix"); if (!cv || $("panel-studio").hidden || !$("st-f-mix").open) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; }
+    var dpr = pxr(), W = cv.clientWidth, H = cv.clientHeight; if (!W) return; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, mix(TH.chart, "#000000", 0.3)); gr.addColorStop(1, mix(TH.chart, "#3949ab", 0.25)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.strokeStyle = rgba(TH.text, 0.12); g.lineWidth = 1; for (var i = 1; i < 4; i++) { g.beginPath(); g.moveTo(W * i / 4, 0); g.lineTo(W * i / 4, H); g.stroke(); g.beginPath(); g.moveTo(0, H * i / 4); g.lineTo(W, H * i / 4); g.stroke(); }
@@ -15743,7 +15771,7 @@ body.lay-focus #trace-card { position: relative; }
   var EQ_F = [160, 1000, 5000];
   function stEqDraw() {
     var cv = $("st-eq"); if (!cv || $("panel-studio").hidden || !$("st-f-eq").open) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; }
+    var dpr = pxr(), W = cv.clientWidth, H = cv.clientHeight; if (!W) return; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = mix(TH.chart, "#1b5e20", 0.15); g.fillRect(0, 0, W, H);
     var fx = function (f) { return Math.log(f / 30) / Math.log(16000 / 30) * W; }, over = new Float32Array(Math.ceil(W));
     g.fillStyle = TH.muted; g.font = "10px system-ui, sans-serif"; g.textAlign = "center"; [50, 100, 250, 500, 1000, 2500, 5000, 10000].forEach(function (f) { g.fillText(f >= 1000 ? f / 1000 + "k" : f, fx(f), H - 3); g.fillStyle = rgba(TH.text, 0.07); g.fillRect(fx(f), 0, 1, H - 12); g.fillStyle = TH.muted; });
@@ -15764,7 +15792,7 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- sound playground ---------- */
   function stSndDraw() {
     var cv = $("st-wave"); if (!cv || $("panel-studio").hidden || !$("st-f-snd").open) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; }
+    var dpr = pxr(), W = cv.clientWidth, H = cv.clientHeight; if (!W) return; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = TH.chart; g.fillRect(0, 0, W, H);
     var S = SWS.snd, now = performance.now() / 1000; g.strokeStyle = "#66bb6a"; g.lineWidth = 2.5; g.shadowColor = "#66bb6a"; g.shadowBlur = 10; g.beginPath();
     var bright = clamp(Math.log(S.cut / 200) / Math.log(60), 0, 1);
@@ -15809,7 +15837,7 @@ body.lay-focus #trace-card { position: relative; }
   function bdLoop(B, a, b) { var seq = []; B.chords.forEach(function (c) { if (c.t < a || c.t >= b) return; var nmx = c.r + (c.m ? "m" : ""); if (!seq.length || seq[seq.length - 1].k !== nmx) seq.push({ k: nmx, r: c.r, m: c.m }); }); return seq.slice(0, 8); }
   function bdDraw() {
     var cv = $("st-bd"), B = BD; if (!cv || !B) return; cv.hidden = false;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = TH.chart; g.fillRect(0, 0, W, H);
+    var dpr = pxr(), W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = TH.chart; g.fillRect(0, 0, W, H);
     var X = function (t) { return t / B.dur * W; }, eMax = Math.max.apply(null, B.en) || 1;
     B.secs.forEach(function (s) { g.fillStyle = SW_COL[s.name] || LR_COL[s.name] || "#26a69a"; g.globalAlpha = 0.85; g.fillRect(X(s.a) + 1, 0, X(s.b) - X(s.a) - 2, 22); g.globalAlpha = 1; g.fillStyle = "#fff"; g.font = "600 10px system-ui, sans-serif"; g.textAlign = "center"; if (X(s.b) - X(s.a) > 30) g.fillText(s.name, (X(s.a) + X(s.b)) / 2, 15); });
     g.fillStyle = rgba("#ffb300", 0.35); g.strokeStyle = "#ffb300"; g.beginPath(); g.moveTo(0, H - 22); B.en.forEach(function (e, i) { g.lineTo(X(i * 0.5), H - 22 - e / eMax * (H - 60)); }); g.lineTo(W, H - 22); g.closePath(); g.fill();
@@ -16114,7 +16142,7 @@ body.lay-focus #trace-card { position: relative; }
   /* ---------- fretboard drawing ---------- */
   function gtDraw() {
     var cv = $("gt-fb"); if (!cv || $("panel-guitar").hidden) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+    var dpr = pxr(), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     var tun = gtTun(), key = gtKey(), S = gtScale(), NF = 15, L = 26, Rm = 8, T = 16, B = 28, fw = (W - L - Rm) / (NF + 0.6), sh = (H - T - B) / 5, now = performance.now();
@@ -17716,6 +17744,354 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   vrPanelSetup();
+
+  /* ======================= Screen awake, Lite mode, recordings in the backup, take history, daily practice ======================= */
+  /* a short note at the bottom of the screen; it goes away by itself unless it has a button */
+  function toast(txt, btn, fn, id) {
+    var old = $(id || "pm-toast"); if (old) old.remove();
+    var el = document.createElement("div"), s = document.createElement("span"); el.id = id || "pm-toast"; el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:70;width:min(460px,calc(100vw - 20px));display:flex;gap:8px;align-items:center;background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.45)";
+    s.textContent = txt; s.style.cssText = "flex:1;font-size:14px"; el.appendChild(s);
+    function add(t, f) { var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:7px 12px;font-size:13px"; b.textContent = t; b.addEventListener("click", function () { el.remove(); if (f) f(); }); el.appendChild(b); }
+    if (btn) add(btn, fn); else setTimeout(function () { el.remove(); }, 9000);
+    add("✕"); document.body.appendChild(el); return el;
+  }
+
+  /* ---------- keep the screen on while you sing or play ----------
+     A phone doesn't count listening as "being used", so it dims in the middle of a song. The browser's wake lock holds the
+     screen on while something is going, and lets go 15 s after it stops. */
+  var WAKE = { lock: null, last: -1e9, ask: 0, busy: false };
+  function wakeTick() {
+    if (!navigator.wakeLock) return; var now = performance.now();
+    if (soundOn()) WAKE.last = now;
+    var want = prefs.awake !== false && !document.hidden && now - WAKE.last < 15000;
+    if (want && !WAKE.lock && !WAKE.busy && now >= WAKE.ask) {
+      WAKE.busy = true; WAKE.ask = now + 10000;
+      navigator.wakeLock.request("screen").then(function (l) { WAKE.busy = false; WAKE.lock = l; l.addEventListener("release", function () { if (WAKE.lock === l) { WAKE.lock = null; WAKE.ask = 0; } }); }, function () { WAKE.busy = false; });
+    } else if (!want && WAKE.lock) { var l0 = WAKE.lock; WAKE.lock = null; WAKE.ask = 0; l0.release().then(null, function () {}); }
+  }
+  setInterval(wakeTick, 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { WAKE.ask = 0; wakeTick(); } });
+
+  /* ---------- Lite mode: the menu, and turning itself on ---------- */
+  function liteApply() {
+    LITE.on = LITE.set === "on" || (LITE.set === "auto" && LITE.auto);
+    root.classList.toggle("lite", LITE.on);
+    /* blurred glows are the slowest thing on the chart: in Lite mode setting one does nothing */
+    if (LITE.on) Object.defineProperty(ctx2d, "shadowBlur", { configurable: true, get: function () { return 0; }, set: function () {} }); else delete ctx2d.shadowBlur;
+    $("lite-sel").value = LITE.set;
+    $("lite-msg").textContent = LITE.set === "auto" ? (LITE.auto ? "Lite is on now: this device was struggling to keep up." : "Lite is off now. It turns itself on if this device can't keep up while you sing or play.") : LITE.on ? "Lite is always on for this device." : "Lite is always off for this device.";
+    window.dispatchEvent(new Event("resize"));
+  }
+  function liteStore() { try { localStorage.setItem("pmx-lite", LITE.set); localStorage.setItem("pmx-lite-auto", LITE.auto ? "1" : ""); } catch (e) {} }
+  $("lite-sel").addEventListener("change", function () { LITE.set = this.value; if (LITE.set === "auto") LITE.auto = false; LITE.w = null; LITE.bad = 0; liteStore(); liteApply(); });
+  function liteTrip() {
+    LITE.auto = true; liteStore(); liteApply();
+    toast("This device was struggling to keep up, so I turned on Lite mode (simpler graphics and sounds).", "Turn it off", function () { LITE.set = "off"; liteStore(); liteApply(); });
+  }
+  $("awake-on").checked = prefs.awake !== false; $("awake-on").addEventListener("change", function () { prefs.awake = this.checked; savePrefs(); wakeTick(); });
+  if (LITE.on) liteApply(); else $("lite-sel").value = LITE.set;
+
+  /* ---------- recordings in the backup: one plain .zip with backup.json and every recording as a normal audio file ---------- */
+  function zipMake(files) {
+    var parts = [], cd = [], off = 0, enc = new TextEncoder(), i = 0;
+    function next() {
+      if (i >= files.length) {
+        var len = cd.reduce(function (a, x) { return a + x.length; }, 0), e = new DataView(new ArrayBuffer(22));
+        e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, len, true); e.setUint32(16, off, true);
+        return new Blob(parts.concat(cd, [e.buffer]), { type: "application/zip" });
+      }
+      var f = files[i++];
+      return f.blob.arrayBuffer().then(function (ab) {
+        var nm8 = enc.encode(f.name), crc = crc32(new Uint8Array(ab)), n = ab.byteLength, h = new DataView(new ArrayBuffer(30)), c = new DataView(new ArrayBuffer(46));
+        h.setUint32(0, 0x04034b50, true); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true);
+        [[h, 4], [c, 6]].forEach(function (p) { var d = p[0], o = p[1]; d.setUint16(o, 20, true); d.setUint16(o + 2, 0x800, true); d.setUint16(o + 8, 33, true); d.setUint32(o + 10, crc, true); d.setUint32(o + 14, n, true); d.setUint32(o + 18, n, true); d.setUint16(o + 22, nm8.length, true); });
+        c.setUint32(42, off, true);
+        parts.push(h.buffer, nm8, f.blob); var row = new Uint8Array(46 + nm8.length); row.set(new Uint8Array(c.buffer)); row.set(nm8, 46); cd.push(row);
+        off += 30 + nm8.length + n; return next();
+      });
+    }
+    return Promise.resolve().then(next);
+  }
+  /* returns { name: function () → Promise of its Blob }; also opens zips packed again by another app */
+  function zipOpen(file) {
+    return file.slice(Math.max(0, file.size - 66000)).arrayBuffer().then(function (ab) {
+      var d = new DataView(ab), i = ab.byteLength - 22; while (i >= 0 && d.getUint32(i, true) !== 0x06054b50) i--; if (i < 0) throw new Error("not a zip");
+      var len = d.getUint32(i + 12, true), at = d.getUint32(i + 16, true);
+      return file.slice(at, at + len).arrayBuffer();
+    }).then(function (ab) {
+      var d = new DataView(ab), o = 0, out = {}, dec = new TextDecoder();
+      while (o + 46 <= ab.byteLength && d.getUint32(o, true) === 0x02014b50) {
+        (function (how, size, nl, at) {
+          var name = dec.decode(new Uint8Array(ab, o + 46, nl));
+          out[name] = function () {
+            return file.slice(at, at + 30).arrayBuffer().then(function (hb) {
+              var h = new DataView(hb), s = at + 30 + h.getUint16(26, true) + h.getUint16(28, true), b = file.slice(s, s + size);
+              return how === 0 ? b : new Response(b.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+            });
+          };
+        })(d.getUint16(o + 10, true), d.getUint32(o + 20, true), d.getUint16(o + 28, true), d.getUint32(o + 42, true));
+        o += 46 + d.getUint16(o + 28, true) + d.getUint16(o + 30, true) + d.getUint16(o + 32, true);
+      }
+      return out;
+    });
+  }
+  /* read or write one of the recording databases; a browser without storage just counts as having no recordings */
+  function bkDb(name, st) {
+    return new Promise(function (res, rej) {
+      try { var rq = indexedDB.open(name, 1); rq.onupgradeneeded = function () { rq.result.createObjectStore(st); }; rq.onsuccess = function () { res(rq.result); }; rq.onerror = function () { rej(rq.error); }; } catch (e) { rej(e); }
+    });
+  }
+  function bkAll(name, st) {
+    return bkDb(name, st).then(function (db) {
+      return new Promise(function (res, rej) { var out = {}, rq = db.transaction(st).objectStore(st).openCursor(); rq.onsuccess = function () { var c = rq.result; if (!c) { db.close(); res(out); return; } out[c.key] = c.value; c.continue(); }; rq.onerror = function () { db.close(); rej(rq.error); }; });
+    });
+  }
+  function bkPut(name, st, vals) {
+    return bkDb(name, st).then(function (db) {
+      return new Promise(function (res, rej) { var tx = db.transaction(st, "readwrite"), o = tx.objectStore(st); Object.keys(vals).forEach(function (k) { o.put(vals[k], k); }); tx.oncomplete = function () { db.close(); res(); }; tx.onerror = tx.onabort = function () { db.close(); rej(tx.error || new Error("full")); }; });
+    });
+  }
+  /* looper layers go in as 32-bit WAV files, so they come back exactly and still play anywhere */
+  function f32Wav(x, sr) {
+    var h = new DataView(new ArrayBuffer(44)), w = function (o, s) { for (var i = 0; i < 4; i++) h.setUint8(o + i, s.charCodeAt(i)); }, n = x.length * 4;
+    w(0, "RIFF"); h.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); h.setUint32(16, 16, true); h.setUint16(20, 3, true); h.setUint16(22, 1, true); h.setUint32(24, sr, true); h.setUint32(28, sr * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 32, true); w(36, "data"); h.setUint32(40, n, true);
+    return new Blob([h.buffer, x], { type: "audio/wav" });
+  }
+  function bkRecs() {
+    var none = function () { return {}; };
+    return Promise.all([bkAll("pitchy-notebook", "rec").then(null, none), bkAll("pitchy-looper", "kv").then(null, none)]).then(function (r) {
+      var title = {}, out = { rec: [], loop: null, files: [], bytes: 0 }; NB.forEach(function (n) { if (n.id) title[n.id] = n.title; });
+      var clean = function (s) { return String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "").trim().slice(0, 50) || "recording"; };
+      var put = function (dir, name, ext, blob) { var f = "recordings/" + ("0" + (out.files.length + 1)).slice(-2) + " " + clean(dir) + " - " + clean(name) + ext; out.files.push({ name: f, blob: blob }); out.bytes += blob.size; return f; };
+      Object.keys(r[0]).forEach(function (pg) {
+        (r[0][pg] || []).forEach(function (x) {
+          if (!x || !x.blob || !x.blob.size) return; var t = x.blob.type || "";
+          out.rec.push({ page: pg, name: x.name, date: x.date, type: t, file: put(title[pg] || "Notebook", x.name, /wav/.test(t) ? ".wav" : /mp4|aac|m4a/.test(t) ? ".m4a" : /mpeg|mp3/.test(t) ? ".mp3" : /ogg/.test(t) ? ".ogg" : /flac/.test(t) ? ".flac" : ".webm", x.blob) });
+        });
+      });
+      var L = r[1].loop; if (L && L.layers && L.layers.length) out.loop = { bars: L.bars, bpm: L.bpm, style: L.style, layers: L.layers.map(function (y, i) { return { sr: y.sr, mute: !!y.mute, file: put("Looper", "layer " + (i + 1), ".wav", f32Wav(y.pcm, y.sr)) }; }) };
+      return out;
+    });
+  }
+  function bkRecUI() {
+    bkRecs().then(function (R2) {
+      var n = R2.files.length; $("bk-reclab").hidden = !n;
+      $("bk-rectxt").textContent = " Include my recordings (" + n + ", " + mb(R2.bytes) + ")";
+    }, function () {});
+  }
+  /* put a backup's recordings back. Ones already on this device stay; the same recording isn't added twice */
+  function bkRestoreRecs(o, zip, base) {
+    var need = (o.rec || []).slice(), pages = {};
+    var get = function (f) { var z = zip[base + f]; if (!z) throw new Error("missing " + f); return z(); };
+    return bkAll("pitchy-notebook", "rec").then(function (have) {
+      return need.reduce(function (p, x) {
+        return p.then(function () { return get(x.file); }).then(function (b) {
+          var L = pages[x.page] || (pages[x.page] = (have[x.page] || []).slice());
+          /* copy the bytes: a slice of the picked file stops working once that file is gone */
+          if (!L.some(function (y) { return y.name === x.name && y.date === x.date && y.blob && y.blob.size === b.size; })) return b.arrayBuffer().then(function (ab) { L.push({ name: x.name, date: x.date, blob: new Blob([ab], { type: x.type || "" }) }); });
+        });
+      }, Promise.resolve());
+    }).then(function () { return Object.keys(pages).length ? bkPut("pitchy-notebook", "rec", pages) : null; }).then(function () {
+      if (!o.loop) return null;
+      return Promise.all(o.loop.layers.map(function (y) { return get(y.file).then(function (b) { return b.slice(44).arrayBuffer(); }).then(function (ab) { return { sr: y.sr, mute: y.mute, pcm: new Float32Array(ab) }; }); })).then(function (ls) { return bkPut("pitchy-looper", "kv", { loop: { bars: o.loop.bars, bpm: o.loop.bpm, style: o.loop.style, layers: ls } }); });
+    });
+  }
+  function bkSave() {
+    var data = {}, btn = $("bk-save"); for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^pm[.-]/.test(k)) data[k] = localStorage.getItem(k); }
+    var d = new Date(), name = "pitchy-backup-" + dKey(d), o = { app: "pitchy", v: 1, date: d.toISOString(), data: data };
+    btn.disabled = true; $("bk-msg").textContent = "Packing your backup…";
+    return ($("bk-rec").checked ? bkRecs() : Promise.resolve({ files: [] })).then(function (R2) {
+      if (!R2.files.length) return { n: 0, blob: new Blob([JSON.stringify(o)], { type: "application/json" }), ext: ".json" };
+      o.v = 2; o.rec = R2.rec; o.loop = R2.loop;
+      return zipMake([{ name: "backup.json", blob: new Blob([JSON.stringify(o)], { type: "application/json" }) }].concat(R2.files)).then(function (z) { return { n: R2.files.length, blob: z, ext: ".zip" }; });
+    }).then(function (r) {
+      btn.disabled = false;
+      fileOut(r.blob, name + r.ext, "bk-msg", r.n ? "your progress and " + r.n + " recording" + (r.n > 1 ? "s" : "") : "your progress");
+      try { localStorage.setItem("pmx-lastbk", String(Date.now())); } catch (er) {} bkAge();
+    }).then(null, function () { btn.disabled = false; $("bk-msg").textContent = "The backup didn't work, so nothing was saved. If you have a lot of recordings, untick them and try again."; });
+  }
+  function bkLoad(f) {
+    var msgB = $("bk-msg"), zip = null, base = "";
+    return f.slice(0, 2).text().then(function (h) {
+      if (h !== "PK") return f.text();
+      return zipOpen(f).then(function (z) { zip = z; var j = Object.keys(z).filter(function (n) { return /(^|\/)backup\.json$/.test(n) && !/__MACOSX/.test(n); })[0]; if (!j) throw new Error("bad"); base = j.slice(0, -11); return z[j]().then(function (b) { return b.text(); }); });
+    }).then(function (t) {
+      var o = JSON.parse(t); if (!o || o.app !== "pitchy" || !o.data) throw new Error("bad");
+      var n = zip ? (o.rec || []).length + (o.loop ? o.loop.layers.length : 0) : 0;
+      if (!confirm("Load this backup from " + (o.date || "").slice(0, 10) + "? It replaces the melodies, notebook, bass lines and settings on this device." + (n ? " It also brings back " + n + " recording" + (n > 1 ? "s" : "") + (o.loop ? " and replaces the looper's layers" : "") + "." : ""))) return;
+      msgB.textContent = "Loading…";
+      return (n ? bkRestoreRecs(o, zip, base) : Promise.resolve()).then(function () {
+        Object.keys(o.data).forEach(function (k) { if (/^pm[.-]/.test(k)) localStorage.setItem(k, o.data[k]); });
+        msgB.textContent = "Loaded. Reloading…"; setTimeout(function () { location.reload(); }, 600);
+      }, function () { msgB.textContent = "The recordings in that backup couldn't be loaded (the file may be damaged, or this device is out of space). Your settings weren't changed."; });
+    }).then(null, function () { msgB.textContent = "That file isn't a Pitchy backup."; });
+  }
+  $("bk-save").addEventListener("click", bkSave);
+  $("bk-file").addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) bkLoad(f); });
+  $("ds-backup").addEventListener("toggle", function () { if (this.open) bkRecUI(); });
+  $("menu-btn").addEventListener("click", function () { if ($("ds-backup").open) bkRecUI(); });
+
+  /* ---------- take history: every full-speed pass through a part of a song is scored and kept with its song map ---------- */
+  /* the newest good pass through a-b that isn't saved yet. pts: what you sang ({st, m, ok, w: when, sp: speed}), since: last saved moment */
+  function thPass(pts, a, b, guide, since) {
+    var list = [], cur = null, last = null, i, p, need = Object.keys(guide).length; if (!need) return null;
+    for (i = 0; i < pts.length; i++) {
+      p = pts[i]; if (!(p.w > since) || p.st < a || p.st >= b) { if (p.w > since) last = null; continue; }
+      if (!cur || !last || p.st < last.st - 0.25) { cur = { n: 0, ok: 0, w: 0, slow: 0, got: {} }; list.push(cur); }
+      cur.n++; if (p.ok) cur.ok++; if (p.sp && p.sp < 0.95) cur.slow++; cur.w = p.w; if (guide[Math.floor(p.st * 10)]) cur.got[Math.floor(p.st * 10)] = 1; last = p;
+    }
+    for (i = list.length - 1; i >= 0; i--) { var x = list[i]; if (x.n >= 15 && !x.slow && Object.keys(x.got).length >= need * 0.5) return { score: Math.round(x.ok / x.n * 100), w: x.w }; }
+    return null;
+  }
+  function thGuide(s) { var g = {}; for (var q = Math.floor(s.a / song.hop); q < Math.min(song.track.length, s.b / song.hop); q++) if (song.track[q] != null) g[Math.floor(q * song.hop * 10)] = 1; return g; }
+  function thRecord() {
+    var R2 = LR.rec, n = R2.length; if (!SGM.secs || !song.track || !n || SGM.key !== sgmKey() || !(R2[n - 1].w > (SGM.recAt || 0))) return;
+    var row = []; SGM.secs.forEach(function (s) { var x = thPass(R2, s.a, s.b, thGuide(s), SGM.recAt || 0); if (x) row.push([+s.a.toFixed(1), +s.b.toFixed(1), x.score]); });
+    SGM.recAt = R2[n - 1].w; if (!row.length) return;
+    SGM.hist.push({ d: Date.now(), s: row }); if (SGM.hist.length > 40) SGM.hist.splice(0, SGM.hist.length - 40);
+    sgmSave(); thShow();
+  }
+  /* a part's scores over time; a part that was moved still matches while most of it overlaps */
+  function thList(hist, s) {
+    var out = []; (hist || []).forEach(function (h) { var best = null, bo = 0; h.s.forEach(function (x) { var ov = Math.min(x[1], s.b) - Math.max(x[0], s.a); if (ov > 0.6 * Math.max(s.b - s.a, x[1] - x[0]) && ov > bo) { bo = ov; best = x[2]; } }); if (best != null) out.push({ d: h.d, v: best }); });
+    return out;
+  }
+  /* first day against last day (each day's average); on the first day, first pass against last pass */
+  function thTrend(L) {
+    if (!L.length) return null; var by = {}, ks = [], avg = function (x) { return Math.round(x.reduce(function (a, b) { return a + b; }, 0) / x.length); };
+    L.forEach(function (e) { var k = dKey(new Date(e.d)); if (!by[k]) { by[k] = []; ks.push(k); } by[k].push(e.v); });
+    var many = ks.length > 1, T = { n: L.length, days: ks.length, first: many ? avg(by[ks[0]]) : L[0].v, last: many ? avg(by[ks[ks.length - 1]]) : L[L.length - 1].v, span: Math.round((L[L.length - 1].d - L[0].d) / 864e5) };
+    T.gain = T.last - T.first; T.tag = T.last >= 85 ? "solid" : T.gain >= 8 ? "up" : T.n >= 4 && many && T.last < 75 && T.gain < 5 ? "stuck" : "";
+    return T;
+  }
+  function thShow() {
+    var box = $("sgm-hist"); if (!box) return; box.innerHTML = ""; if (!SGM.secs || !song.track) return;
+    var rows = []; SGM.secs.forEach(function (s, i) { var L = thList(SGM.hist, s), T = thTrend(L); if (T) rows.push({ s: s, i: i, L: L, T: T }); });
+    if (!rows.length) return;
+    var h = document.createElement("div"); h.style.cssText = "font-weight:600;margin:10px 0 2px"; h.textContent = "Your progress on this song"; box.appendChild(h);
+    rows.forEach(function (r) {
+      var T = r.T, d = document.createElement("div"), nmEl = document.createElement("span"), cv = document.createElement("canvas"), tx = document.createElement("span"), col = SGM_COL[r.s.name] || "#26a69a";
+      d.className = "th-row"; d.style.cssText = "display:grid;grid-template-columns:minmax(74px,auto) 84px minmax(0,1fr);gap:8px;align-items:center;font-size:13px;padding:3px 0";
+      nmEl.textContent = sgmLabel(r.i); nmEl.style.cssText = "border-left:4px solid " + col + ";padding-left:6px"; cv.style.cssText = "width:84px;height:24px;display:block";
+      tx.textContent = (T.n > 1 ? T.first + "% → " + T.last + "%" + (T.days > 1 ? " over " + (T.span < 14 ? Math.max(1, T.span) + (T.span > 1 ? " days" : " day") : Math.round(T.span / 7) + " weeks") : " today") : T.last + "% (1 pass)") + (T.tag === "solid" ? " · ✓ solid" : T.tag === "up" ? " · 📈 getting better" : T.tag === "stuck" ? " · ⚑ still stuck" : "");
+      d.appendChild(nmEl); d.appendChild(cv); d.appendChild(tx); box.appendChild(d);
+      var dpr = pxr(), g = cv.getContext("2d"), P = r.L.slice(-20); cv.width = Math.round(84 * dpr); cv.height = Math.round(24 * dpr); g.scale(dpr, dpr);
+      var X = function (i) { return P.length > 1 ? 4 + 76 * i / (P.length - 1) : 42; }, Y = function (v) { return 21 - 18 * v / 100; };
+      g.strokeStyle = TH.grid; g.lineWidth = 1; g.beginPath(); g.moveTo(0, Y(85)); g.lineTo(84, Y(85)); g.stroke();
+      g.strokeStyle = g.fillStyle = col; g.lineWidth = 2; g.lineJoin = "round"; g.beginPath(); P.forEach(function (p, i) { if (i) g.lineTo(X(i), Y(p.v)); else g.moveTo(X(i), Y(p.v)); }); g.stroke();
+      g.beginPath(); g.arc(X(P.length - 1), Y(P[P.length - 1].v), 3, 0, 6.3); g.fill();
+    });
+    var f = document.createElement("div"); f.className = "small"; f.style.opacity = ".8"; f.textContent = "The share of each part you sang on pitch. It saves by itself when you pause or finish; slowed-down practice isn't counted. The thin line is 85%."; box.appendChild(f);
+  }
+
+  /* ---------- daily practice: about 10 minutes from your weak spots, started with one button ---------- */
+  var DP = { on: false, steps: [], i: 0, acc: 0, at: 0, live: false, half: false, tok: 0, iv: 0, before: null };
+  /* the hardest parts of your songs (from the take history), hardest first; recent songs come before old ones */
+  function dpParts(maps, have, now) {
+    var out = []; Object.keys(maps).forEach(function (key) {
+      var M = maps[key]; if (!M || !M.secs || !M.hist || !have[key]) return;
+      M.secs.forEach(function (s, i) {
+        var L = thList(M.hist, s), T = thTrend(L); if (!T || T.last >= 85 || s.b - s.a < 2) return;
+        out.push({ key: key, song: have[key], a: s.a, b: s.b, label: sgmSecLabel(M.secs, i), score: T.last, tag: T.tag, rank: T.last - (T.tag === "stuck" ? 10 : 0) + Math.min(30, (now - L[L.length - 1].d) / 864e5) });
+      });
+    });
+    return out.sort(function (x, y) { return x.rank - y.rank; });
+  }
+  function dpBuild(parts) {
+    var S = [], ex0 = coPlan().slice(1), pick = [];
+    var addEx = function (n, why, sec) { if (n && coEx(n) >= 0) S.push({ k: "ex", n: n, why: why, s: sec }); };
+    addEx("Lip trill fifth slide", "Warm up: air and voice together.", 90);
+    if (ex0[0]) addEx(ex0[0].n, ex0[0].why, 120);
+    if (parts.length) { pick.push(parts[0]); var p2 = parts.slice(1).filter(function (p) { return p.key === parts[0].key; })[0] || parts[1]; if (p2) pick.push(p2); }
+    pick.forEach(function (p) {
+      /* a long part (or a song with no parts marked) is practised from its start, up to 45 s */
+      S.push({ k: "song", n: p.label + " · " + p.song, why: "You were at " + p.score + "%. Slow first, then full speed.", s: pick.length > 1 ? 150 : 240, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score });
+    });
+    if (!pick.length) { if (ex0[1]) addEx(ex0[1].n, ex0[1].why, 150); addEx("1-5-8-5-1 on goog", "Range, step by step.", 120); }
+    addEx("Siren through the break (oo / ng)", "Cool down: light and easy.", 60);
+    return S;
+  }
+  function dpPlan() {
+    return fdbAll("recent").then(function (all) { var have = {}; all.forEach(function (r) { have[r.id] = (r.label || r.name.replace(/\.[^.]+$/, "")).slice(0, 40); }); return have; }, function () { return {}; }).then(function (have) { return dpBuild(dpParts(sgmAll(), have, Date.now())); });
+  }
+  function dpLog() { return store.get("pm.daily", {}) || {}; }
+  function dpStreak(D, now) { var n = 0, d = new Date(now); if (!D[dKey(d)]) d.setDate(d.getDate() - 1); while (D[dKey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
+  function dpRender() {
+    var host = $("dp-card"); if (!host) return; var tok = ++DP.tok;
+    dpPlan().then(function (S) {
+      if (tok !== DP.tok) return; host.innerHTML = ""; var D = dpLog(), td = D[dKey(new Date())], st = dpStreak(D, Date.now()), sum = S.reduce(function (a, x) { return a + x.s; }, 0), p = document.createElement("div");
+      p.className = "small"; p.textContent = (td ? "✓ Done today" + (td.res ? " (" + td.res + ")" : "") + ". " : "") + (st > 1 ? "🔥 " + st + " days in a row. " : "") + "About " + Math.round(sum / 60) + " minutes, built from your weak spots:"; host.appendChild(p);
+      S.forEach(function (x, i) { var r = document.createElement("div"); r.className = "dp-step"; r.style.cssText = "font-size:14px;padding:3px 0"; var b = document.createElement("b"); b.textContent = (i + 1) + ". " + x.n; r.appendChild(b); var w = document.createElement("span"); w.className = "small"; w.textContent = "  " + (x.s % 60 ? (x.s / 60).toFixed(1) : x.s / 60) + " min · " + x.why; r.appendChild(w); host.appendChild(r); });
+      if (!S.some(function (x) { return x.k === "song"; })) { var t = document.createElement("div"); t.className = "small"; t.textContent = "Sing along to a song in Sing › Song and your hardest parts get added here."; host.appendChild(t); }
+      var go = document.createElement("button"); go.type = "button"; go.className = "big"; go.id = "dp-go"; go.style.marginTop = "6px"; go.textContent = DP.on ? "Practice is running" : td ? "Practice again" : "Start today's practice"; go.disabled = DP.on; go.addEventListener("click", function () { dpStart(S); }); host.appendChild(go);
+    });
+  }
+  function dpStart(S) {
+    if (DP.on || !S.length) return; stopPlaying();
+    var go = function () { DP.on = true; DP.steps = S.map(function (x) { return Object.assign({ used: 0 }, x); }); DP.rep = $("ex-rep").value; dpBar(); clearInterval(DP.iv); DP.iv = setInterval(dpTick, 250); dpGo(0); };
+    if (running) go(); else startMic().then(function (ok) { if (ok) go(); else toast(msg.textContent || "I need the microphone to hear you practise."); });
+  }
+  function stopPlaying() { try { exStop(); songPause(); if (GV.on) gvStop(); } catch (e) {} }
+  function dpBar() {
+    var el = $("dp-bar"); if (el) el.remove(); el = document.createElement("div"); el.id = "dp-bar";
+    el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:58;width:min(560px,calc(100vw - 16px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:14px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.45)";
+    el.innerHTML = '<div style="display:flex;gap:6px;align-items:center"><div style="flex:1;min-width:0"><b id="dp-t" style="display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span id="dp-s" class="small"></span></div><button type="button" class="ghost" id="dp-pause">Pause</button><button type="button" class="ghost" id="dp-next">Next</button><button type="button" class="ghost" id="dp-stop">Stop</button></div><div style="height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden"><div id="dp-f" style="height:100%;width:0;background:var(--good)"></div></div>';
+    [].forEach.call(el.querySelectorAll("button"), function (b) { b.style.cssText = "width:auto;min-height:0;padding:7px 10px;font-size:13px"; });
+    document.body.appendChild(el);
+    $("dp-pause").addEventListener("click", function () { if (DP.live) { DP.live = false; stopPlaying(); this.textContent = "Resume"; } else { this.textContent = "Pause"; if (!running) startMic().then(function (ok) { if (ok) dpGo(DP.i); }); else dpGo(DP.i); } });
+    $("dp-next").addEventListener("click", function () { dpGo(DP.i + 1); });
+    $("dp-stop").addEventListener("click", function () { dpEnd(false); });
+  }
+  function dpGo(i) {
+    var st = DP.steps[i], tok = ++DP.run; stopPlaying(); DP.live = false; if (!st) { dpEnd(true); return; }
+    DP.i = i; DP.half = st.used >= st.s / 2; $("dp-pause").textContent = "Pause"; $("dp-t").textContent = (i + 1) + "/" + DP.steps.length + " · " + st.n; dpPaint();
+    var ok = function () { return DP.on && tok === DP.run; };
+    if (st.k === "ex") {
+      coGo(st.n); $("ex-rep").value = CO.set.ad ? "coach" : "same";
+      setTimeout(function () { if (!ok()) return; if (ex.state !== "running") $("ex-start").click(); DP.at = performance.now(); DP.live = true; }, 300); return;
+    }
+    goTab("song"); $("dp-s").textContent = "Opening the song…";
+    var ready2 = function () { return song.track && SGM.key === st.key && !$("song-player").hidden; }, t0 = performance.now();
+    var play = function () { if (!ok()) return; lrLoop(st.a, st.b, DP.half ? 1 : 0.75, st.n); DP.at = performance.now(); DP.live = true; };
+    if (ready2()) { play(); return; }
+    recentFile(st.key).then(function (f) {
+      if (!ok()) return; songLoadFile(f);
+      (function wait() { if (!ok()) return; if (ready2()) play(); else if (performance.now() - t0 > 120000) skip(); else setTimeout(wait, 200); })();
+    }, skip);
+    function skip() { if (!ok()) return; toast("I couldn't open that song, so I skipped it."); dpGo(i + 1); }
+  }
+  DP.run = 0;
+  function dpPaint() {
+    var st = DP.steps[DP.i], left = Math.max(0, Math.ceil(st.s - st.used)), next = DP.steps[DP.i + 1];
+    $("dp-f").style.width = Math.min(100, st.used / st.s * 100) + "%";
+    $("dp-s").textContent = fmt(left) + " left" + (st.k === "song" ? (DP.half ? " · full speed" : " · slow (75%)") : "") + (next && left <= 10 ? " · next: " + next.n : "");
+  }
+  function dpTick() {
+    if (!DP.on || !DP.live) return; var st = DP.steps[DP.i], now = performance.now(), dt = Math.min(1, (now - DP.at) / 1000); DP.at = now;
+    if (document.hidden) return;
+    if (!running) { DP.live = false; stopPlaying(); $("dp-pause").textContent = "Resume"; $("dp-s").textContent = "Paused (listening is off)"; return; }
+    st.used += dt; dpPaint();
+    if (st.used >= st.s) { dpGo(DP.i + 1); return; }
+    if (st.k === "song" && !DP.half && st.used >= st.s / 2) { DP.half = true; lrLoop(st.a, st.b, 1, st.n); }
+  }
+  function dpEnd(done) {
+    DP.run++; stopPlaying(); DP.on = DP.live = false; clearInterval(DP.iv); var b = $("dp-bar"); if (b) b.remove(); if (DP.rep) $("ex-rep").value = DP.rep;
+    if (DP.steps.some(function (x) { return x.k === "song"; }) && song.buf) { $("sp-speed").value = "1"; $("sp-speed").dispatchEvent(new Event("change")); song.loopOn = false; if ($("lp-on")) $("lp-on").checked = false; lpShow(); }
+    var used = DP.steps.reduce(function (a, x) { return a + x.used; }, 0), D, k, res = "", M = sgmAll();
+    DP.steps.forEach(function (x) { if (x.k !== "song" || x.used < x.s / 2 || !M[x.key]) return; var L = thList(M[x.key].hist, x), v = L[L.length - 1]; if (v && Date.now() - v.d < 36e5) res += (res ? ", " : "") + x.n.split(" · ")[0] + " " + x.score + "% → " + v.v + "%"; });
+    /* counts as the day's practice once you've done at least half of it */
+    if (done || used >= DP.steps.reduce(function (a, x) { return a + x.s; }, 0) / 2) { if (used >= 60) { D = dpLog(); D[dKey(new Date())] = { min: Math.round(used / 60), res: res }; k = Object.keys(D).sort(); while (k.length > 400) delete D[k.shift()]; store.set("pm.daily", D); } }
+    goTab("coach"); window.scrollTo(0, 0);
+    toast(done && used >= 60 ? "Practice done: " + Math.round(used / 60) + " min. " + (res ? res + "." : "Nice work!") : "Practice stopped.");
+  }
+
+  /* ---------- a new version of the app is ready (told by sw.js; the app opens from its saved copy, so opening never waits) ---------- */
+  function newVersion() {
+    if (soundOn()) { setTimeout(newVersion, 5000); return; }
+    toast("A new version of the app is ready.", "Refresh now", function () { location.reload(); }, "pm-newver");
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.pm === "new-version") newVersion(); });
 
   /* Works offline and can be added to the home screen (see sw.js). Add ?nosw to the address to skip it. */
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !/[?&]nosw\b/.test(location.search)) {
