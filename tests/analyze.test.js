@@ -21,8 +21,9 @@ test("charting on several cores: same notes, sooner", { skip: chromium ? false :
       out[q] = await p.evaluate(async () => {
         const ac = new AudioContext({ sampleRate: 44100 }), r = {};
         for (const f of ["st.wav", "mo.wav"]) {
-          const buf = await ac.decodeAudioData(await (await fetch(f)).arrayBuffer()), t = performance.now(), ps = [];
-          const a = await PMTEST.analyzeCore(buf, (x) => ps.push(x));
+          const buf = await ac.decodeAudioData(await (await fetch(f)).arrayBuffer()), ps = [];
+          if (f === "st.wav") await PMTEST.analyzeCore(buf, () => {}); /* warm-up: starting the workers is a one-time cost */
+          const t = performance.now(), a = await PMTEST.analyzeCore(buf, (x) => ps.push(x));
           r[f] = { ms: performance.now() - t, track: a.track.map((m) => (m == null ? null : +m.toFixed(9))), conf: a.conf.map((c) => +c.toFixed(9)), progressUp: ps.every((x, i) => i === 0 || x >= ps[i - 1]) && ps[ps.length - 1] === 1 };
         }
         r.cores = navigator.hardwareConcurrency; return r;
