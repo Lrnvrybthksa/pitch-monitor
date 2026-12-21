@@ -14,6 +14,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/engine.test.js`: the live pitch finder gets the right notes, its fast FFT maths equals the plain version, silence stays silent.
 - `tests/songs.test.js`: uploaded-song analysis finds the right notes on made-up songs with a known melody (voice only, with a band, a phone recording...), with pass marks just under today's scores.
 - `tests/browser.test.js`: the app in a real browser: hears a sung A3, screens switch, an uploaded song is charted, Compare lines up a cover and plays smoothly, no page errors.
+- `tests/analyze.test.js`: charting a song on several cores gives exactly the same notes as on the page (`?noanw`), and is faster.
 - `tests/tap.test.js`: live readings are timed by the audio (pm-tap.js), so freezing the page for 300 ms leaves no stretch of singing unread; compared with the old screen-timed loop (`?notap`).
 - `tests/live.test.js`: live mic with music leaking in from a speaker: "Find my voice over the speakers" clearly beats the plain finder, and changes nothing with headphones.
 - `tests/save.test.js`: on a phone, an MP3 saves straight to Downloads (with a Share link beside it); pictures open the share sheet.
