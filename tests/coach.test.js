@@ -28,7 +28,7 @@ test("song map and coach", { skip: chromium ? false : "Playwright not installed"
     await page.goto(srv.url + "?test&nosw"); await page.waitForTimeout(400); await load();
 
     await t.test("the map shows for a charted song", async () => {
-      assert.ok(!(await page.$eval("#sm-box", (e) => e.hidden)));
+      assert.ok(!(await page.$eval("#sgm-box", (e) => e.hidden)));
       assert.deepStrictEqual(await secs(), [[0, 40, "Whole song"]]);
     });
 
@@ -39,8 +39,8 @@ test("song map and coach", { skip: chromium ? false : "Playwright not installed"
         T.LR.rec = [];
         for (let x = 0; x < T.song.dur; x += 0.033) { const g = T.trackAt(x); if (g == null) continue; const d = x >= 10 && x < 20 ? (Math.sin(x * 7) > 0 ? 1.1 : 0.7) : x >= 30 ? -0.32 : 0; T.LR.rec.push({ st: x, m: g + d, ok: Math.abs(d) < 0.25 }); }
       });
-      await page.click("#sm-coach");
-      const out = await page.$eval("#sm-out", (e) => e.innerText);
+      await page.click("#sgm-coach");
+      const out = await page.$eval("#sgm-out", (e) => e.innerText);
       assert.match(out, /1\. Chorus 1 · 0:10–0:20/);
       assert.match(out, /2\. Chorus 2 · 0:30–0:40[\s\S]*A little flat \(about 3\d¢\)/);
       assert.match(out, /In good shape: Verse 1 100% · Verse 2 100%/);
@@ -49,19 +49,19 @@ test("song map and coach", { skip: chromium ? false : "Playwright not installed"
     });
 
     await t.test("a practice button loops the part at 75%", async () => {
-      await page.click("#sm-out >> text=Loop it at 75%"); await page.waitForTimeout(300);
+      await page.click("#sgm-out >> text=Loop it at 75%"); await page.waitForTimeout(300);
       const st = await page.evaluate(() => { const s = PMTEST.sm().song; return [s.loopOn, s.loopA, s.loopB, document.getElementById("sp-speed").value]; });
       assert.deepStrictEqual(st, [true, 10, 20, "0.75"]);
       await page.click("#song-play").catch(() => {});
     });
 
     await t.test("drag a handle, rename a part, and it's remembered", async () => {
-      await page.$eval("#sm-bar", (e) => e.scrollIntoView({ block: "center" })); await page.waitForTimeout(100);
-      const box = await (await page.$("#sm-bar")).boundingBox(), y = box.y + 25, X = (s) => box.x + box.width * s / 40;
+      await page.$eval("#sgm-bar", (e) => e.scrollIntoView({ block: "center" })); await page.waitForTimeout(100);
+      const box = await (await page.$("#sgm-bar")).boundingBox(), y = box.y + 25, X = (s) => box.x + box.width * s / 40;
       await page.mouse.move(X(20), y); await page.mouse.down(); await page.mouse.move(X(22), y, { steps: 3 }); await page.mouse.move(X(24), y, { steps: 3 }); await page.mouse.up();
       assert.deepStrictEqual((await secs())[2].slice(0, 2), [24, 30]);
       await page.mouse.click(X(27), y);
-      await page.fill("#sm-sel input", "Bridge"); await page.$eval("#sm-sel input", (e) => e.dispatchEvent(new Event("change")));
+      await page.fill("#sgm-sel input", "Bridge"); await page.$eval("#sgm-sel input", (e) => e.dispatchEvent(new Event("change")));
       await page.reload(); await page.waitForTimeout(400); await load();
       assert.deepStrictEqual(await secs(), [[0, 10, "Verse"], [10, 24, "Chorus"], [24, 30, "Bridge"], [30, 40, "Chorus"]]);
     });
