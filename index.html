@@ -263,6 +263,7 @@ body.lay-focus #trace-card { position: relative; }
 
   <div class="seg" id="tab-groups" role="group" aria-label="Tab group" style="margin-bottom:6px"><button type="button" data-g="sing">Sing</button><button type="button" data-g="play">Play</button><button type="button" data-g="write">Write</button></div>
   <div class="seg" id="mode-seg" role="group" aria-label="Mode">
+    <button type="button" data-mode="coach" aria-pressed="false">🧑‍🏫 Coach</button>
     <button type="button" data-mode="free" aria-pressed="true">Free</button>
     <button type="button" data-mode="target" aria-pressed="false">Keyboard</button>
     <button type="button" data-mode="key" aria-pressed="false">Key</button>
@@ -795,6 +796,7 @@ body.lay-focus #trace-card { position: relative; }
         <option value="same">Repeat the same</option>
         <option value="up">A half step higher each time</option>
         <option value="ladder">Up 5 half steps, then back down</option>
+        <option value="coach">🧑‍🏫 Coach picks (up after 2 good rounds, down if too hard)</option>
       </select></label>
     </div>
     <div class="row">
@@ -1220,6 +1222,45 @@ body.lay-focus #trace-card { position: relative; }
     </div>
   </section>
 
+  <section class="panel" id="panel-coach" hidden>
+    <div id="co-prof" style="display:flex;gap:12px;align-items:center">
+      <canvas id="co-av" width="240" height="240" style="width:96px;height:96px;border-radius:50%;flex:0 0 auto"></canvas>
+      <div style="min-width:0"><b id="co-name" style="font-size:20px;display:block"></b><span class="small" id="co-title"></span><p class="small" id="co-quote" style="margin:4px 0 0;font-style:italic"></p></div>
+    </div>
+    <p id="co-hello" style="margin:10px 0 0"></p>
+    <details class="builder" id="co-edit" style="margin:8px 0 0"><summary><b>Customize my coach</b> · look, name, personality</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+      <div class="row"><label class="fld">Name<input type="text" id="co-i-name" maxlength="24"></label><label class="fld">Personality<select id="co-i-style"><option value="kind">Kind and encouraging</option><option value="hype">Hype (lots of energy)</option><option value="straight">Straight talk (short and direct)</option><option value="funny">Funny</option></select></label></div>
+      <div class="row"><label class="fld">Specialty<select id="co-i-spec"><option value="all">All-round voice coach</option><option value="pitch">Pitch and ear</option><option value="high">High notes and range</option><option value="style">Vibrato and style</option><option value="stage">Performance and confidence</option></select></label><label class="fld">Catchphrase<input type="text" id="co-i-quote" maxlength="60"></label></div>
+      <div class="row"><label class="fld">Skin<select id="co-i-skin"></select></label><label class="fld">Hair<select id="co-i-hair"><option value="short">Short</option><option value="long">Long</option><option value="curly">Curly</option><option value="bun">Bun</option><option value="spiky">Spiky</option><option value="bald">None</option></select></label><label class="fld">Hair color<input type="color" id="co-i-hc"></label></div>
+      <div class="row"><label class="fld">Eyes<select id="co-i-eyes"><option value="round">Round</option><option value="happy">Happy</option><option value="star">Stars</option><option value="cool">Cool</option></select></label><label class="fld">Extra<select id="co-i-acc"><option value="none">Nothing</option><option value="headphones">Headphones</option><option value="glasses">Glasses</option><option value="shades">Sunglasses</option><option value="hat">Hat</option><option value="mic">Microphone</option><option value="crown">Crown</option></select></label></div>
+      <div class="row"><label class="fld">Shirt<input type="color" id="co-i-shirt"></label><label class="fld">Background<input type="color" id="co-i-bg"></label><label class="fld">Mouth<select id="co-i-mouth"><option value="smile">Smile</option><option value="grin">Big grin</option><option value="sing">Singing</option><option value="calm">Calm</option></select></label></div>
+      <button type="button" class="ghost" id="co-i-rand">🎲 Surprise me</button>
+    </div></details>
+
+    <h3 style="margin:14px 0 4px">Today's plan</h3>
+    <div id="co-plan" style="display:flex;flex-direction:column;gap:6px"></div>
+
+    <h3 style="margin:14px 0 4px">Strengths</h3>
+    <div id="co-str" style="display:flex;flex-direction:column;gap:4px"></div>
+    <h3 style="margin:14px 0 4px">To work on</h3>
+    <div id="co-weak" style="display:flex;flex-direction:column;gap:6px"></div>
+
+    <h3 style="margin:14px 0 4px">Your progress</h3>
+    <canvas id="co-chart" style="width:100%;height:190px;display:block"></canvas>
+    <p class="small" id="co-chart-cap" style="margin:4px 0 0"></p>
+    <div id="co-songs" style="display:flex;flex-direction:column;gap:4px;margin-top:6px"></div>
+
+    <h3 style="margin:14px 0 4px">Debriefs</h3>
+    <div id="co-dbs" style="display:flex;flex-direction:column;gap:6px"></div>
+
+    <details class="builder" style="margin:12px 0 0"><summary><b>Coach settings</b></summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+      <label class="check"><input type="checkbox" id="co-s-db" checked> Show a debrief card after each exercise, song and session</label>
+      <label class="check"><input type="checkbox" id="co-s-ad" checked> Coach picks start notes (moves up after 2 good rounds, down when it's too hard)</label>
+      <div class="row"><button type="button" class="ghost" id="co-copy">Copy my report (to ask another AI or a teacher)</button><button type="button" class="ghost" id="co-reset">Reset coach notes</button></div>
+      <p class="small" id="co-msg" style="margin:0"></p>
+      <p class="small" style="margin:0;opacity:.8">The coach is built into the app: it studies your singing on this device (notes, how sharp or flat, how steady, exercises, song plays, practice days) and picks tips and exercises from that. It isn't a chat AI and nothing leaves your device. Your coach notes are in the Backup file.</p>
+    </div></details>
+  </section>
   <section class="panel" id="panel-songw" hidden>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;align-items:end">
       <label class="fld">Key<select id="swr-key"></select></label>
@@ -3116,7 +3157,8 @@ body.lay-focus #trace-card { position: relative; }
   }
   function exBegin(auto) {
     var def = curDef(), rootM = +rootSel.value;
-    if (auto !== true) { ex.repDir = 1; ex.repN = 0; }
+    if (auto !== true) { ex.repDir = 1; ex.repN = 0; if ($("ex-rep").value === "coach" && CO.set.ad && !def.abs && !def.custom && !def.ear) { var cr = coRoot(def); if ([].some.call(rootSel.options, function (o) { return +o.value === cr; })) { rootSel.value = String(cr); rootM = cr; } } }
+    COS.run = {};
     clearTimeout(ex.repT); ex.repT = 0;
     ex.def = def; ex.kind = def.glide ? "glide" : "steps"; ex.root = rootM; ex.past = [];
     ex.hold = (def.hold || 0.7) * ((player === "guitar" || player === "bass") && def.hold > 0.45 ? 0.55 : 1);
@@ -3161,13 +3203,15 @@ body.lay-focus #trace-card { position: relative; }
     var rec = dayRec(); rec.ex.push({ n: ex.def.name + (ex.kind === "steps" && ex.harm ? " (harmony)" : ""), s: Math.round(avg * 100) });
     if (rec.ex.length > 60) rec.ex.shift();
     saveDays(); renderProgress();
+    ex.coNext = coAfterExercise(avg);
     exRepeat();
   }
   function exRepeat() {
     var r = $("ex-rep").value, d = ex.def; if (r === "off") return;
     var cur = +rootSel.value, next = cur;
     if (r !== "same" && !d.abs && !d.custom) {
-      if (r === "up") next = cur + 1;
+      if (r === "coach") next = ex.coNext != null ? ex.coNext : cur;
+      else if (r === "up") next = cur + 1;
       else { if (ex.repN >= 5) ex.repDir = -1; next = cur + ex.repDir; ex.repN += ex.repDir; if (ex.repN < 0) { ex.repDir = 1; ex.repN = 0; return; } }
       var has = [].some.call(rootSel.options, function (o) { return +o.value === next; });
       if (!has) { $("ex-summary").textContent += " · Reached the end of your range"; return; }
@@ -3247,6 +3291,352 @@ body.lay-focus #trace-card { position: relative; }
     else playTone(+rootSel.value, 1.2);
   });
   $("ex-skip").addEventListener("click", function () { if (ex.state === "running" && ex.kind === "steps") exAdvance(); });
+
+
+  /* ================= Coach: studies your singing on this device, gives debriefs, plans, strengths/weaknesses, adapts difficulty ================= */
+  var CO = (function () {
+    var d = store.get("pm.coach", null) || {};
+    d.p = d.p || { name: "Coach Nova", style: "kind", spec: "all", quote: "Small steps, every day.", skin: 2, hair: "curly", hc: "#3b2417", eyes: "happy", acc: "headphones", shirt: "#7c5cff", bg: "#2a2f45", mouth: "smile", since: Date.now() };
+    d.n = d.n || {}; d.f = d.f || {}; d.ad = d.ad || {}; d.db = d.db || []; d.eh = d.eh || []; d.cnt = d.cnt || 0;
+    d.set = d.set || { db: true, ad: true };
+    /* older notes count less: fade by day so the coach follows how you sing now */
+    var today = Math.floor(Date.now() / 864e5);
+    if (d.day && d.day < today) { var fd = Math.pow(0.94, today - d.day); [d.n, d.f].forEach(function (M) { Object.keys(M).forEach(function (k) { var s = M[k]; s.t *= fd; s.ok *= fd; s.b *= fd; s.a *= fd; s.j *= fd; s.jt *= fd; if (s.t < 200) delete M[k]; }); }); }
+    d.day = today;
+    return d;
+  })();
+  var COS = { run: null, ses: null, prevN: null, prevDev: 0, lastSave: 0 };
+  function coSave() { store.set("pm.coach", CO); COS.lastSave = performance.now(); }
+  function coNew() { return { t: 0, ok: 0, b: 0, a: 0, j: 0, jt: 0 }; }
+  function coAdd(M, k, good, dev, dt, jit) { var s = M[k] || (M[k] = coNew()); s.t += dt; if (good) s.ok += dt; s.b += dev * dt; s.a += Math.abs(dev) * dt; if (jit != null) { s.j += jit * dt; s.jt += dt; } }
+  /* called for every voiced frame from the main loop */
+  function coTick(sm, ref, dev, good, dt) {
+    if (ungraded() || dt > 200) return;
+    var k = Math.round(ref != null ? ref : sm), jit = null;
+    if (COS.prevN === k) jit = Math.min(60, Math.abs(dev - COS.prevDev) / Math.max(0.01, dt / 1000) / 20);
+    COS.prevN = k; COS.prevDev = dev;
+    coAdd(ref != null ? CO.n : CO.f, k, good, dev, dt, jit);
+    if (!COS.ses) COS.ses = { st: Date.now(), m: {}, mode: mode }; COS.ses.mode = mode;
+    coAdd(COS.ses.m, k, good, dev, dt, jit);
+    if (COS.run) coAdd(COS.run, k, good, dev, dt, jit);
+    if (performance.now() - COS.lastSave > 8000) coSave();
+  }
+  function coUnvoiced() { COS.prevN = null; }
+
+  /* ---------- analysis ---------- */
+  function coStats(M, minT) {
+    return Object.keys(M).map(function (k) { var s = M[k]; return { m: +k, t: s.t, acc: s.t ? s.ok / s.t : 0, bias: s.t ? s.b / s.t : 0, abs: s.t ? s.a / s.t : 0, jit: s.jt ? s.j / s.jt : 0 }; }).filter(function (x) { return x.t >= (minT || 2500); }).sort(function (a, b) { return a.m - b.m; });
+  }
+  function coMerged() {
+    var M = {}; [CO.n, CO.f].forEach(function (S, i) { Object.keys(S).forEach(function (k) { var s = S[k], w = i ? 0.6 : 1, o = M[k] || (M[k] = coNew()); o.t += s.t * w; o.ok += s.ok * w; o.b += s.b * w; o.a += s.a * w; o.j += s.j * w; o.jt += s.jt * w; }); });
+    return coStats(M, 2500);
+  }
+  function coRange() {
+    var r = savedRange ? { lo: savedRange.low, hi: savedRange.high } : null;
+    if (!r) { var st = coMerged(); if (st.length >= 3) r = { lo: st[0].m, hi: st[st.length - 1].m }; }
+    return r;
+  }
+  function coWeekly(n) {
+    var out = [], now = new Date(); now.setHours(0, 0, 0, 0);
+    for (var w = n - 1; w >= 0; w--) {
+      var o = { sing: 0, good: 0, ex: 0, days: 0, hi: null, lo: null, end: new Date(now.getTime() - w * 7 * 864e5) };
+      for (var d = 0; d < 7; d++) {
+        var dt = new Date(o.end.getTime() - d * 864e5), k = dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" + ("0" + dt.getDate()).slice(-2), r = days[k];
+        if (!r) continue; o.sing += r.sing || 0; o.good += r.good || 0; o.ex += (r.ex || []).length; if ((r.sing || 0) > 60000) o.days++;
+        if (r.hi != null && (o.hi == null || r.hi > o.hi)) o.hi = r.hi; if (r.lo != null && (o.lo == null || r.lo < o.lo)) o.lo = r.lo;
+      }
+      out.push(o);
+    }
+    return out;
+  }
+  /* exercises the coach can send you to, by name (from the exercise list) */
+  function coEx(name) { for (var i = 0; i < EX.length; i++) if (EX[i].name === name) return i; return -1; }
+  function coSpan(def) { var v = def.steps ? def.steps : def.glide ? def.glide.map(function (p) { return p[1]; }) : [0]; return Math.max.apply(null, v.concat([0])); }
+  function coRoot(def) {
+    var a = CO.ad[def.name]; if (a && a.root != null) return a.root;
+    var r = coRange(), span = coSpan(def);
+    if (r) return clamp(Math.round(r.lo + (r.hi - r.lo - span) * 0.35), r.lo + 2, Math.max(r.lo + 2, r.hi - span - 1));
+    return +rootSel.value;
+  }
+  function coFindings() {
+    var st = coMerged(), F = { str: [], weak: [], pats: [] };
+    if (!st.length) return F;
+    var tot = st.reduce(function (a, x) { return a + x.t; }, 0);
+    st.filter(function (x) { return x.acc >= 0.72 && x.abs < 28; }).sort(function (a, b) { return b.acc - a.acc || b.t - a.t; }).slice(0, 4).forEach(function (x) { F.str.push(noteLabel(x.m) + " is solid: " + Math.round(x.acc * 100) + "% on pitch" + (x.jit < 6 ? ", nice and steady" : "") + "."); });
+    var weak = st.filter(function (x) { return x.acc < 0.6 || Math.abs(x.bias) > 22; }).sort(function (a, b) { return a.acc - b.acc; }).slice(0, 4);
+    weak.forEach(function (x) {
+      var why = x.bias < -18 ? "you tend to be flat (" + Math.round(x.bias) + "¢)" : x.bias > 18 ? "you tend to be sharp (+" + Math.round(x.bias) + "¢)" : x.jit > 9 ? "it wobbles when you hold it" : "it lands in different places each time";
+      F.weak.push({ text: noteLabel(x.m) + ": " + Math.round(x.acc * 100) + "% on pitch — " + why + ".", m: x.m, kind: x.bias < -18 ? "flat" : x.bias > 18 ? "sharp" : "steady" });
+    });
+    /* patterns across your range */
+    if (st.length >= 5) {
+      var n3 = Math.max(2, Math.floor(st.length / 3)), lo = st.slice(0, n3), hi = st.slice(-n3), wavg = function (L, f) { var t = 0, s = 0; L.forEach(function (x) { t += x.t; s += f(x) * x.t; }); return t ? s / t : 0; };
+      var hb = wavg(hi, function (x) { return x.bias; }), lb = wavg(lo, function (x) { return x.bias; }), ha = wavg(hi, function (x) { return x.acc; }), la = wavg(lo, function (x) { return x.acc; });
+      if (hb < -14) F.pats.push({ id: "highflat", text: "Your higher notes (" + noteLabel(hi[0].m) + " and up) tend to go flat. Usually that means pushing or a wide vowel — get lighter as you go up.", ex: ["Narrow vowel climb", "Short high holds"] });
+      else if (hb > 14) F.pats.push({ id: "highsharp", text: "Your higher notes tend to go sharp — often from squeezing or too much air. Come in from above and keep it light.", ex: ["Come in from the top", "Siren through the break (oo / ng)"] });
+      if (lb < -14) F.pats.push({ id: "lowflat", text: "Low notes (" + noteLabel(lo[lo.length - 1].m) + " and down) sag flat. Keep a little more energy and brightness down low.", ex: ["Grow and shrink one note"] });
+      if (la - ha > 0.15) F.pats.push({ id: "highacc", text: "You're about " + Math.round((la - ha) * 100) + "% more accurate low than high. High notes are the main thing to build.", ex: ["1-5-8-5-1 on goog", "Short high holds"] });
+      var brk = st.filter(function (x) { return x.m >= 63 && x.m <= 69; }), rest = st.filter(function (x) { return x.m < 63 || x.m > 69; });
+      if (brk.length >= 2 && rest.length >= 2 && wavg(rest, function (x) { return x.acc; }) - wavg(brk, function (x) { return x.acc; }) > 0.12) F.pats.push({ id: "break", text: "Around " + noteLabel(63) + "–" + noteLabel(69) + " (where many voices switch) you're less accurate. Smooth out the switch.", ex: ["Siren through the break (oo / ng)", "Even volume across the flip"] });
+      var jit = wavg(st, function (x) { return x.jit; });
+      if (jit > 8) F.pats.push({ id: "shaky", text: "Held notes shake a bit. Steady air and long tones will calm them.", ex: ["Grow and shrink one note", "Lip trill fifth slide"] });
+      else if (jit < 4.5 && tot > 120000) F.str.push("Your held notes are steady — good breath control.");
+    }
+    /* exercise groups */
+    var G = {}; CO.eh.slice(-60).forEach(function (e) { var g = G[e.g] || (G[e.g] = { n: 0, s: 0 }); g.n++; g.s += e.s; });
+    Object.keys(G).forEach(function (g) { var x = G[g]; if (x.n >= 3) { var a = x.s / x.n; if (a >= 80) F.str.push(g + " exercises: " + Math.round(a) + "% average."); else if (a < 55) F.pats.push({ id: "grp", text: g + " exercises average " + Math.round(a) + "%. Slow them down: try Exercise mode › Hold each note longer.", ex: [] }); } });
+    return F;
+  }
+  function coSongTrends() {
+    var H = ssHistAll(), out = [];
+    Object.keys(H).forEach(function (k) { var L = H[k]; if (!L || !L.length) return; var first = L[0].m, last = L[L.length - 1].m, best = L.reduce(function (b, x) { return Math.max(b, x.m); }, 0); out.push({ k: k, n: L.length, first: first, last: last, best: best, d: L[L.length - 1].d }); });
+    return out.sort(function (a, b) { return b.d - a.d; }).slice(0, 6);
+  }
+
+  /* ---------- voice of the coach ---------- */
+  function coSay(kind) {
+    var s = CO.p.style, P = {
+      kind: { hi: ["Good to see you!", "Hey, welcome back!", "Ready when you are."], good: ["Nice work:", "Lovely:", "Good job:"], fix: ["Let's polish:", "Next to work on:", "One thing to try:"], next: ["Next step:", "Try this:", "Up next:"] },
+      hype: { hi: ["LET'S GOOO! 🔥", "You're back! Let's make some noise! 🎤", "Time to shine! ✨"], good: ["BIG win:", "That was fire 🔥:", "Crushed it:"], fix: ["Level up this:", "Next boss to beat:", "Let's attack:"], next: ["Next mission:", "Go go go:", "Run it:"] },
+      straight: { hi: ["Let's work.", "Here's where you are.", "Today's focus:"], good: ["Good:", "Working:", "Solid:"], fix: ["Fix:", "Weak spot:", "Needs work:"], next: ["Do:", "Next:", "Assignment:"] },
+      funny: { hi: ["The voice has entered the chat 🎶", "Warm up those pipes, superstar 🦆", "Mic check, one two... you're on!"], good: ["Look at you go:", "Somebody call a record label:", "Chef's kiss 🤌:"], fix: ["Plot twist:", "Our little gremlin today:", "Tiny boss fight:"], next: ["Homework (the fun kind):", "Side quest:", "Next episode:"] }
+    }[s] || {};
+    var L = P[kind] || [""]; return L[Math.floor(Math.random() * L.length)];
+  }
+
+  /* ---------- avatar ---------- */
+  var CO_SKIN = ["#ffe0c2", "#f5c9a0", "#e0a878", "#c68a5a", "#9a6340", "#6e4429", "#4a2c1a", "#9fd3c7", "#b9a7ff"];
+  function coDraw(cv, P) {
+    var g = cv.getContext("2d"), W = cv.width, c = W / 2; g.clearRect(0, 0, W, W);
+    g.save(); g.beginPath(); g.arc(c, c, c, 0, 7); g.clip();
+    g.fillStyle = P.bg; g.fillRect(0, 0, W, W);
+    var sk = CO_SKIN[P.skin] || CO_SKIN[2], hr = W * 0.27, hy = W * 0.44;
+    /* shirt + neck */
+    g.fillStyle = P.shirt; g.beginPath(); g.ellipse(c, W * 1.02, W * 0.42, W * 0.3, 0, 0, 7); g.fill();
+    g.fillStyle = sk; g.fillRect(c - W * 0.07, hy + hr * 0.7, W * 0.14, W * 0.12);
+    /* hair behind */
+    g.fillStyle = P.hc;
+    if (P.hair === "long") { g.beginPath(); g.ellipse(c, hy + hr * 0.45, hr * 1.18, hr * 1.35, 0, 0, 7); g.fill(); }
+    if (P.hair === "bun") { g.beginPath(); g.arc(c, hy - hr * 1.12, hr * 0.42, 0, 7); g.fill(); }
+    if (P.hair === "curly") for (var i = 0; i < 11; i++) { var a = Math.PI * (1.05 + i * 0.09); g.beginPath(); g.arc(c + Math.cos(a) * hr * 1.0, hy + Math.sin(a) * hr * 1.0, hr * 0.3, 0, 7); g.fill(); }
+    /* ears + head */
+    g.fillStyle = sk; g.beginPath(); g.arc(c - hr * 0.98, hy + hr * 0.1, hr * 0.17, 0, 7); g.arc(c + hr * 0.98, hy + hr * 0.1, hr * 0.17, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(c, hy, hr * 0.95, hr * 1.05, 0, 0, 7); g.fill();
+    /* hair on top */
+    g.fillStyle = P.hc;
+    if (P.hair === "short" || P.hair === "long" || P.hair === "bun") { g.beginPath(); g.ellipse(c, hy - hr * 0.55, hr * 0.98, hr * 0.55, 0, Math.PI, 0); g.fill(); g.beginPath(); g.ellipse(c - hr * 0.3, hy - hr * 0.55, hr * 0.55, hr * 0.3, -0.3, 0, 7); g.fill(); }
+    if (P.hair === "spiky") for (var j = 0; j < 7; j++) { var x0 = c - hr * 0.9 + j * hr * 0.3; g.beginPath(); g.moveTo(x0 - hr * 0.18, hy - hr * 0.45); g.lineTo(x0 + hr * 0.05, hy - hr * 1.3 + (j % 2) * hr * 0.15); g.lineTo(x0 + hr * 0.25, hy - hr * 0.45); g.fill(); }
+    if (P.hair === "curly") { g.beginPath(); g.ellipse(c, hy - hr * 0.6, hr * 0.9, hr * 0.45, 0, Math.PI, 0); g.fill(); }
+    /* eyes */
+    var ey = hy - hr * 0.05, ex2 = hr * 0.38; g.fillStyle = "#1b1b24"; g.strokeStyle = "#1b1b24"; g.lineWidth = W * 0.018; g.lineCap = "round";
+    [-1, 1].forEach(function (sd) {
+      var x = c + sd * ex2;
+      if (P.eyes === "happy") { g.beginPath(); g.arc(x, ey + hr * 0.06, hr * 0.13, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+      else if (P.eyes === "star") { g.fillStyle = "#ffd54a"; g.beginPath(); for (var q = 0; q < 10; q++) { var rr = q % 2 ? hr * 0.07 : hr * 0.17, aa = -Math.PI / 2 + q * Math.PI / 5; g.lineTo(x + Math.cos(aa) * rr, ey + Math.sin(aa) * rr); } g.fill(); g.fillStyle = "#1b1b24"; }
+      else if (P.eyes === "cool") { g.beginPath(); g.moveTo(x - hr * 0.14, ey); g.lineTo(x + hr * 0.14, ey); g.stroke(); }
+      else { g.fillStyle = "#fff"; g.beginPath(); g.arc(x, ey, hr * 0.15, 0, 7); g.fill(); g.fillStyle = "#1b1b24"; g.beginPath(); g.arc(x + hr * 0.02, ey + hr * 0.02, hr * 0.08, 0, 7); g.fill(); }
+    });
+    /* cheeks + mouth */
+    g.fillStyle = "rgba(255,120,120,.25)"; g.beginPath(); g.arc(c - hr * 0.55, hy + hr * 0.3, hr * 0.13, 0, 7); g.arc(c + hr * 0.55, hy + hr * 0.3, hr * 0.13, 0, 7); g.fill();
+    var my = hy + hr * 0.45; g.strokeStyle = "#5a2330"; g.fillStyle = "#5a2330";
+    if (P.mouth === "grin") { g.beginPath(); g.arc(c, my - hr * 0.08, hr * 0.3, 0.1 * Math.PI, 0.9 * Math.PI); g.closePath(); g.fill(); g.fillStyle = "#fff"; g.fillRect(c - hr * 0.2, my - hr * 0.06, hr * 0.4, hr * 0.07); }
+    else if (P.mouth === "sing") { g.beginPath(); g.ellipse(c, my, hr * 0.13, hr * 0.17, 0, 0, 7); g.fill(); }
+    else if (P.mouth === "calm") { g.beginPath(); g.moveTo(c - hr * 0.15, my); g.lineTo(c + hr * 0.15, my); g.stroke(); }
+    else { g.beginPath(); g.arc(c, my - hr * 0.12, hr * 0.24, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke(); }
+    /* extras */
+    if (P.acc === "glasses" || P.acc === "shades") { g.strokeStyle = "#222"; g.lineWidth = W * 0.014; g.fillStyle = P.acc === "shades" ? "rgba(15,15,25,.92)" : "rgba(255,255,255,.12)"; [-1, 1].forEach(function (sd) { g.beginPath(); g.arc(c + sd * ex2, ey, hr * 0.24, 0, 7); g.fill(); g.stroke(); }); g.beginPath(); g.moveTo(c - ex2 + hr * 0.24, ey); g.lineTo(c + ex2 - hr * 0.24, ey); g.stroke(); }
+    if (P.acc === "headphones") { g.strokeStyle = "#2b2b38"; g.lineWidth = W * 0.035; g.beginPath(); g.arc(c, hy - hr * 0.1, hr * 1.12, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); g.fillStyle = P.shirt; [-1, 1].forEach(function (sd) { g.beginPath(); g.ellipse(c + sd * hr * 1.08, hy + hr * 0.1, hr * 0.2, hr * 0.32, 0, 0, 7); g.fill(); }); }
+    if (P.acc === "hat") { g.fillStyle = P.shirt; g.beginPath(); g.ellipse(c, hy - hr * 0.62, hr * 1.25, hr * 0.2, 0, 0, 7); g.fill(); g.fillRect(c - hr * 0.7, hy - hr * 1.3, hr * 1.4, hr * 0.7); }
+    if (P.acc === "crown") { g.fillStyle = "#ffcf3f"; g.beginPath(); g.moveTo(c - hr * 0.6, hy - hr * 0.75); [[-0.6, -1.3], [-0.3, -0.95], [0, -1.4], [0.3, -0.95], [0.6, -1.3], [0.6, -0.75]].forEach(function (p) { g.lineTo(c + p[0] * hr, hy + p[1] * hr); }); g.fill(); }
+    if (P.acc === "mic") { g.fillStyle = "#555"; g.save(); g.translate(c + hr * 0.75, hy + hr * 1.05); g.rotate(-0.5); g.fillRect(-hr * 0.06, 0, hr * 0.12, hr * 0.6); g.fillStyle = "#999"; g.beginPath(); g.arc(0, 0, hr * 0.17, 0, 7); g.fill(); g.restore(); }
+    g.restore();
+  }
+  function coAvatarSmall() { var cv = document.createElement("canvas"); cv.width = cv.height = 120; cv.style.cssText = "width:44px;height:44px;border-radius:50%;flex:0 0 auto"; coDraw(cv, CO.p); return cv; }
+
+  /* ---------- debriefs ---------- */
+  function coGo(name, root) {
+    var i = coEx(name); if (i < 0) return;
+    goTab("exercise"); exSel.value = String(i); exSel.dispatchEvent(new Event("change"));
+    var r = root != null ? root : coRoot(EX[i]);
+    if ([].some.call(rootSel.options, function (o) { return +o.value === r; })) { rootSel.value = String(r); rootSel.dispatchEvent(new Event("change")); }
+    if (CO.set.ad) $("ex-rep").value = "coach";
+    setTimeout(function () { var p = $("panel-ex"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+  }
+  function coLoopSpot(a, b) {
+    if (!song.buf) return; goTab("song");
+    song.loopA = Math.max(0, a); song.loopB = Math.min(song.dur, b); song.loopOn = true; if ($("lp-on")) $("lp-on").checked = true; if (typeof lpShow === "function") lpShow();
+    var sp = $("lp-speed"); if (sp && +sp.value > 0.8) { sp.value = [].some.call(sp.options, function (o) { return o.value === "0.75"; }) ? "0.75" : sp.value; sp.dispatchEvent(new Event("change")); }
+    songPause(); song.offset = song.loopA; songPlay();
+  }
+  function coCard(D) {
+    D.d = Date.now(); CO.db.push(D); if (CO.db.length > 20) CO.db.shift(); CO.cnt++; coSave();
+    if (!$("panel-coach").hidden) coRender();
+    if (!CO.set.db) return;
+    var old = $("co-card"); if (old) old.remove();
+    var el = document.createElement("div"); el.id = "co-card";
+    el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:60;width:min(460px,calc(100vw - 20px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:6px";
+    var top = document.createElement("div"); top.style.cssText = "display:flex;gap:10px;align-items:center"; top.appendChild(coAvatarSmall());
+    var tt = document.createElement("div"); tt.innerHTML = "<b></b><div class='small'></div>"; tt.querySelector("b").textContent = CO.p.name; tt.querySelector("div").textContent = D.title; top.appendChild(tt);
+    var x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = "✕"; x.style.cssText = "margin-left:auto;width:auto;min-height:0;padding:4px 10px"; x.addEventListener("click", function () { el.remove(); }); top.appendChild(x);
+    el.appendChild(top); coLines(el, D, true);
+    document.body.appendChild(el);
+    var rep = mode === "exercise" && $("ex-rep").value !== "off";
+    clearTimeout(coCard.t); coCard.t = setTimeout(function () { if (el.parentNode) el.remove(); }, rep ? 9000 : 25000);
+  }
+  function coLines(host, D, live) {
+    [["✅", D.good], ["🔧", D.fix], ["➡️", D.next]].forEach(function (r) { if (!r[1]) return; var p = document.createElement("div"); p.className = "small"; p.style.lineHeight = "1.4"; p.textContent = r[0] + " " + r[1]; host.appendChild(p); });
+    if (D.act && live) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "big"; b.style.cssText = "min-height:40px;font-size:14px"; b.textContent = D.act.label;
+      b.addEventListener("click", function () { var c = $("co-card"); if (c) c.remove(); if (D.act.ex) coGo(D.act.ex, D.act.root); else if (D.act.loop) coLoopSpot(D.act.loop[0], D.act.loop[1]); });
+      host.appendChild(b);
+    }
+  }
+  /* after an exercise */
+  function coAfterExercise(avg) {
+    var def = ex.def; if (!def || def.ear || def.call) { COS.run = null; return; }
+    var s = Math.round(avg * 100), grp = def.group || "Exercises";
+    CO.eh.push({ d: Date.now(), n: def.name, g: grp, s: s, r: ex.root }); if (CO.eh.length > 300) CO.eh.splice(0, CO.eh.length - 300);
+    var st = COS.run ? coStats(COS.run, 250) : []; COS.run = null;
+    var best = st.slice().sort(function (a, b) { return b.acc - a.acc; })[0], worst = st.slice().sort(function (a, b) { return a.acc - b.acc; })[0];
+    var D = { title: "Debrief · " + def.name + " from " + noteLabel(ex.root) + " · " + s + "%" };
+    D.good = coSay("good") + " " + (s >= 85 ? "that was clean — " + s + "% on pitch." : best && best.acc >= 0.7 ? noteLabel(best.m) + " landed well (" + Math.round(best.acc * 100) + "%)." : "you finished it — every round wires it in.");
+    if (worst && worst.acc < 0.75) D.fix = coSay("fix") + " " + noteLabel(worst.m) + " — " + (worst.bias < -15 ? "a bit flat (" + Math.round(worst.bias) + "¢). Lighter and a narrower vowel help." : worst.bias > 15 ? "a bit sharp (+" + Math.round(worst.bias) + "¢). Relax and use less air." : "it moved around. Listen to the note first, then hold it calmly.");
+    var a = CO.ad[def.name] || (CO.ad[def.name] = { root: ex.root, ok: 0 });
+    var r = coRange(), span = coSpan(def), cap = r ? r.hi - span : 99;
+    if (s >= 80) { a.ok = (a.ok || 0) + 1; a.root = ex.root; if (a.ok >= 2 && ex.root + 1 <= cap) { a.root = ex.root + 1; a.ok = 0; D.next = coSay("next") + " two good rounds — I'm moving you up to " + noteLabel(a.root) + "."; } else D.next = coSay("next") + (a.ok >= 2 ? " you're at the top of your comfortable range here. Hold the longest note a bit longer next time." : " one more good round at " + noteLabel(ex.root) + " and we move up."); }
+    else if (s < 50) { a.ok = 0; a.root = Math.max(ex.root - 1, r ? r.lo : 0); D.next = coSay("next") + (a.root < ex.root ? " let's go down to " + noteLabel(a.root) + " and make it easy first. Easy wins build it." : " stay at " + noteLabel(a.root) + ", listen to each note first, and try Exercise mode › Hold each note longer."); }
+    else { a.ok = 0; a.root = ex.root; D.next = coSay("next") + " same start note again — aim for 80%."; }
+    if (!$("ex-rep") || $("ex-rep").value !== "coach") D.act = { label: "▶ Next round from " + noteLabel(a.root), ex: def.name, root: a.root };
+    coCard(D);
+    return a.root;
+  }
+  /* after a song play or a free session */
+  function coAfterSession(reason) {
+    var S = COS.ses; COS.ses = null; if (!S) return;
+    var st = coStats(S.m, 400), tot = st.reduce(function (a, x) { return a + x.t; }, 0); if (tot < (S.mode === "song" ? 8000 : 15000)) return;
+    var ok = st.reduce(function (a, x) { return a + x.acc * x.t; }, 0) / tot, D = {};
+    if (S.mode === "song" && SS.ct && SS.n > 10000) {
+      var N = SS.N, win = Math.max(3, Math.round(N * 8 / Math.max(10, song.dur || 60))), worst = null, bestS = null;
+      for (var k = 0; k + win <= N; k += Math.max(1, Math.floor(win / 2))) { var t = 0, o = 0; for (var q = k; q < k + win; q++) { t += SS.ct[q]; o += SS.cok[q]; } if (t < 2.5) continue; var r = o / t; if (!worst || r < worst.r) worst = { r: r, k: k }; if (!bestS || r > bestS.r) bestS = { r: r, k: k }; }
+      var tAt = function (k) { return k / N * song.dur; };
+      D.title = "Debrief · " + (song.gname || "Song") + " · " + Math.round(SS.ok / SS.n * 100) + "% on pitch";
+      D.good = coSay("good") + " " + (bestS ? fmt(tAt(bestS.k)) + "–" + fmt(tAt(bestS.k + win)) + " was your best part (" + Math.round(bestS.r * 100) + "%)." : "you sang it through.");
+      if (worst && worst.r < 0.65) { D.fix = coSay("fix") + " " + fmt(tAt(worst.k)) + "–" + fmt(tAt(worst.k + win)) + " was " + Math.round(worst.r * 100) + "% on pitch."; D.act = { label: "🔁 Loop " + fmt(tAt(worst.k)) + "–" + fmt(tAt(worst.k + win)) + " slower", loop: [tAt(worst.k) - 0.5, tAt(worst.k + win) + 0.5] }; D.next = coSay("next") + " loop that part at 75% speed until it's 70%+, then back to full speed."; }
+      else D.next = coSay("next") + " sing it 2–3 more times so it gets automatic — then try it with the guide voice faded.";
+    } else {
+      var best = st.slice().sort(function (a, b) { return b.acc * Math.min(1, b.t / 4000) - a.acc * Math.min(1, a.t / 4000); })[0], worst2 = st.filter(function (x) { return x.t > 1500; }).sort(function (a, b) { return a.acc - b.acc; })[0];
+      D.title = "Debrief · " + Math.round(tot / 60000 * 10) / 10 + " min singing · " + Math.round(ok * 100) + "% on pitch";
+      D.good = coSay("good") + " " + (best ? noteLabel(best.m) + " was your most solid note (" + Math.round(best.acc * 100) + "%)." : "nice session.");
+      if (worst2 && worst2.acc < 0.65) D.fix = coSay("fix") + " " + noteLabel(worst2.m) + " (" + Math.round(worst2.acc * 100) + "%" + (Math.abs(worst2.bias) > 15 ? ", " + (worst2.bias < 0 ? "flat" : "sharp") : "") + ").";
+      var F = coFindings(), p = F.pats[0];
+      D.next = coSay("next") + " " + (p && p.ex.length ? p.ex[0] + " — it targets " + (p.id === "break" ? "the switch in your voice" : p.id === "shaky" ? "steady held notes" : "your high notes") + "." : "an exercise from Today's plan in the Coach tab.");
+      if (p && p.ex.length) D.act = { label: "▶ " + p.ex[0], ex: p.ex[0] };
+    }
+    coCard(D);
+  }
+
+  /* ---------- Coach tab ---------- */
+  function coPlan() {
+    var F = coFindings(), plan = [], used = {};
+    function add(name, why) { if (used[name] || coEx(name) < 0) return; used[name] = 1; plan.push({ n: name, why: why }); }
+    add("Lip trill fifth slide", "Warm-up: gets air and voice working together.");
+    F.pats.forEach(function (p) { p.ex.forEach(function (n) { if (plan.length < 3) add(n, p.text.split(". ")[0] + "."); }); });
+    if (plan.length < 3) F.weak.slice(0, 1).forEach(function (w) { add(w.kind === "steady" ? "Grow and shrink one note" : w.kind === "flat" ? "Narrow vowel climb" : "Come in from the top", "For " + noteLabel(w.m) + "."); });
+    if (plan.length < 3) add("1-5-8-5-1 on goog", "Builds range step by step.");
+    if (plan.length < 3) add("Siren through the break (oo / ng)", "Smooths the switch between chest and head voice.");
+    return plan.slice(0, 3);
+  }
+  function coRender() {
+    var P = CO.p; coDraw($("co-av"), P);
+    $("co-name").textContent = P.name;
+    var spec = { all: "All-round voice coach", pitch: "Pitch and ear coach", high: "High notes and range coach", style: "Vibrato and style coach", stage: "Performance and confidence coach" }[P.spec] || "Voice coach";
+    var since = Math.max(1, Math.round((Date.now() - (P.since || Date.now())) / 864e5));
+    $("co-title").textContent = spec + " · coaching you for " + since + (since === 1 ? " day" : " days") + " · " + CO.cnt + " debriefs";
+    $("co-quote").textContent = P.quote ? "“" + P.quote + "”" : "";
+    var wk = coWeekly(8), tw = wk[wk.length - 1], r = coRange();
+    $("co-hello").textContent = coSay("hi") + " " + (tw.days ? "You sang on " + tw.days + (tw.days === 1 ? " day" : " days") + " this week." : "Let's get a session in today — even 10 minutes counts.") + (r ? " Your working range: " + noteLabel(r.lo) + "–" + noteLabel(r.hi) + "." : " Try Range › Find my range so I can pick the right notes for you.");
+    /* plan */
+    var host = $("co-plan"); host.innerHTML = "";
+    coPlan().forEach(function (it, i) {
+      var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center";
+      var t = document.createElement("div"); t.style.flex = "1"; t.innerHTML = "<b></b><div class='small'></div>"; var def = EX[coEx(it.n)];
+      t.querySelector("b").textContent = (i + 1) + ". " + it.n; t.querySelector("div").textContent = it.why + " Start: " + noteLabel(coRoot(def)) + ".";
+      var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:6px 12px"; b.textContent = "▶ Do it"; b.addEventListener("click", function () { coGo(it.n); });
+      d.appendChild(t); d.appendChild(b); host.appendChild(d);
+    });
+    /* strengths / weaknesses */
+    var F = coFindings(), S = $("co-str"), W = $("co-weak"); S.innerHTML = ""; W.innerHTML = "";
+    var line = function (h, txt) { var p = document.createElement("div"); p.className = "small"; p.textContent = txt; h.appendChild(p); return p; };
+    if (!F.str.length && !F.weak.length && !F.pats.length) { line(S, "I need a bit more singing to know you — about 5 minutes of exercises or songs. Then strengths show up here."); }
+    F.str.forEach(function (s) { line(S, "💪 " + s); });
+    F.pats.forEach(function (p) {
+      var box = document.createElement("div"); box.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:7px 10px"; line(box, "🎯 " + p.text);
+      p.ex.forEach(function (n) { if (coEx(n) < 0) return; var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b.textContent = "▶ " + n; b.addEventListener("click", function () { coGo(n); }); box.appendChild(b); });
+      W.appendChild(box);
+    });
+    F.weak.forEach(function (w) { line(W, "🔧 " + w.text); });
+    if (!F.weak.length && !F.pats.length && F.str.length) line(W, "Nothing big right now. Keep stretching your range a half step at a time.");
+    /* chart */
+    coChart(wk);
+    var trs = coSongTrends(), SG = $("co-songs"); SG.innerHTML = "";
+    trs.forEach(function (x) { line(SG, "🎵 " + x.k + ": " + (x.n > 1 ? x.first + "% → " + x.last + "% over " + x.n + " plays" + (x.last > x.first + 4 ? " 📈" : "") : x.last + "% (1 play)") + " · best " + x.best + "%"); });
+    /* debriefs */
+    var DB = $("co-dbs"); DB.innerHTML = "";
+    if (!CO.db.length) line(DB, "After you finish an exercise, a song, or a session of 30 s+, I'll write a short debrief here.");
+    CO.db.slice(-6).reverse().forEach(function (D) {
+      var box = document.createElement("div"); box.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:7px 10px;display:flex;flex-direction:column;gap:3px";
+      var h = document.createElement("b"); h.className = "small"; h.textContent = new Date(D.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + D.title; box.appendChild(h); coLines(box, D, false); DB.appendChild(box);
+    });
+  }
+  function coChart(wk) {
+    var cv = $("co-chart"), w = cv.clientWidth || 360, h = 190, dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr;
+    var g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+    var maxMin = Math.max(10, Math.max.apply(null, wk.map(function (o) { return o.sing / 60000; }))), L = 30, B = h - 22, T = 12, bw = (w - L - 8) / wk.length;
+    g.font = "11px system-ui, sans-serif"; g.fillStyle = TH.muted || "#999"; g.textAlign = "right";
+    [0, 50, 100].forEach(function (p) { var y = B - (B - T) * p / 100; g.fillText(p + "%", L - 4, y + 4); g.strokeStyle = rgba(TH.text || "#fff", 0.08); g.beginPath(); g.moveTo(L, y); g.lineTo(w - 4, y); g.stroke(); });
+    var pts = [];
+    wk.forEach(function (o, i) {
+      var x = L + i * bw + bw * 0.15, bh = (B - T) * (o.sing / 60000) / maxMin;
+      g.fillStyle = rgba(GOOD, 0.28); g.fillRect(x, B - bh, bw * 0.7, bh);
+      g.fillStyle = TH.muted || "#999"; g.textAlign = "center"; g.fillText(i === wk.length - 1 ? "now" : "-" + (wk.length - 1 - i) + "w", x + bw * 0.35, h - 6);
+      if (o.sing > 30000) pts.push([x + bw * 0.35, B - (B - T) * (o.good / o.sing)]);
+    });
+    g.strokeStyle = GOOD; g.lineWidth = 2.5; g.beginPath(); pts.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.stroke();
+    g.fillStyle = GOOD; pts.forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 3.5, 0, 7); g.fill(); });
+    var tw = wk[wk.length - 1], lw = wk[wk.length - 2];
+    var cap = "Bars: minutes singing per week (most " + Math.round(maxMin) + " min). Line: % on pitch.";
+    if (tw.sing > 30000 && lw && lw.sing > 30000) { var d1 = Math.round(tw.good / tw.sing * 100 - lw.good / lw.sing * 100); cap += " This week vs last: " + (d1 >= 0 ? "+" : "") + d1 + "% on pitch."; }
+    if (tw.hi != null) cap += " Highest steady note this week: " + noteLabel(tw.hi) + ".";
+    $("co-chart-cap").textContent = cap;
+  }
+  function coReport() {
+    var F = coFindings(), r = coRange(), wk = coWeekly(4), L = ["My singing report (Pitchy App coach) — " + new Date().toLocaleDateString()];
+    if (r) L.push("Working range: " + noteLabel(r.lo) + "–" + noteLabel(r.hi));
+    wk.forEach(function (o, i) { if (o.sing > 0) L.push("Week " + (i - 3 || "this") + ": " + Math.round(o.sing / 60000) + " min, " + Math.round(o.good / Math.max(1, o.sing) * 100) + "% on pitch, " + o.ex + " exercises"); });
+    L.push("Per note (on pitch %, average cents off, wobble):");
+    coMerged().forEach(function (x) { L.push("  " + noteLabel(x.m) + ": " + Math.round(x.acc * 100) + "%, " + (x.bias >= 0 ? "+" : "") + Math.round(x.bias) + "¢, wobble " + x.jit.toFixed(1)); });
+    if (F.str.length) L.push("Strengths: " + F.str.join(" "));
+    if (F.pats.length) L.push("Patterns: " + F.pats.map(function (p) { return p.text; }).join(" "));
+    coSongTrends().forEach(function (x) { L.push("Song " + x.k + ": " + x.first + "% → " + x.last + "% over " + x.n + " plays"); });
+    return L.join("\n");
+  }
+  (function () {
+    var P = CO.p, ids = { name: "co-i-name", style: "co-i-style", spec: "co-i-spec", quote: "co-i-quote", skin: "co-i-skin", hair: "co-i-hair", hc: "co-i-hc", eyes: "co-i-eyes", acc: "co-i-acc", shirt: "co-i-shirt", bg: "co-i-bg", mouth: "co-i-mouth" };
+    $("co-i-skin").innerHTML = CO_SKIN.map(function (c, i) { return '<option value="' + i + '">' + ["Light", "Fair", "Medium", "Tan", "Brown", "Deep", "Dark", "Mint (alien)", "Lavender (alien)"][i] + "</option>"; }).join("");
+    function load() { Object.keys(ids).forEach(function (k) { $(ids[k]).value = P[k]; }); }
+    load();
+    Object.keys(ids).forEach(function (k) { $(ids[k]).addEventListener(k === "name" || k === "quote" ? "input" : "change", function () { P[k] = k === "skin" ? +this.value : this.value; if (k === "name" && !P.name.trim()) P.name = "Coach"; coSave(); coRender(); }); });
+    $("co-i-rand").addEventListener("click", function () {
+      var pick = function (sel) { var o = $(sel).options; return o[Math.floor(Math.random() * o.length)].value; }, hex = function () { return "#" + [0, 0, 0].map(function () { return ("0" + Math.floor(40 + Math.random() * 200).toString(16)).slice(-2); }).join(""); };
+      P.skin = +pick("co-i-skin"); P.hair = pick("co-i-hair"); P.eyes = pick("co-i-eyes"); P.acc = pick("co-i-acc"); P.mouth = pick("co-i-mouth"); P.hc = hex(); P.shirt = hex(); P.bg = hex();
+      load(); coSave(); coRender();
+    });
+    $("co-s-db").checked = CO.set.db; $("co-s-ad").checked = CO.set.ad;
+    $("co-s-db").addEventListener("change", function () { CO.set.db = this.checked; coSave(); });
+    $("co-s-ad").addEventListener("change", function () { CO.set.ad = this.checked; coSave(); });
+    $("co-copy").addEventListener("click", function () { var t = coReport(); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { $("co-msg").textContent = "Copied. Paste it into a chat with another AI or send it to a teacher."; }, function () { $("co-msg").textContent = t; }); });
+    $("co-reset").addEventListener("click", function () { if (!confirm("Clear what the coach has learned about your notes? (Your coach's look, debriefs and practice history stay.)")) return; CO.n = {}; CO.f = {}; CO.ad = {}; CO.eh = []; coSave(); coRender(); });
+  })();
 
   /* ---------- progress history ---------- */
   var days = store.get("pm.days", {}), daysDirty = false, lastSave = 0;
@@ -3424,7 +3814,7 @@ body.lay-focus #trace-card { position: relative; }
       if (song.offset >= song.dur - 0.1) song.offset = 0;
       var n = ac.createBufferSource(), stf = song.stretch || 1; n.buffer = song.playBuf || song.buf; n.playbackRate.value = song.rate; n.connect(mxIn());
       if (song.loopOn && song.loopB > song.loopA) { if (song.offset >= song.loopB || song.offset < song.loopA - 0.05) song.offset = song.loopA; n.loop = true; n.loopStart = song.loopA * stf; n.loopEnd = song.loopB * stf; }
-      n.onended = function () { if (song.node === n && song.playing) { ssSave(); if (IREC) irecStop(true); ghostEnd(); song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
+      n.onended = function () { if (song.node === n && song.playing) { ssSave(); setTimeout(function () { coAfterSession("song"); }, 50); if (IREC) irecStop(true); ghostEnd(); song.playing = false; song.offset = 0; $("song-play").textContent = "Play"; } };
       if (!$("nm-box").hidden && NM.play === "notes") { n.disconnect(); }
       var t0 = ac.currentTime + 0.03 + countIn(); n.start(t0, song.offset * stf); setTimeout(tkStart, 0); song.node = n; song.startAt = t0; song.playing = true;
       bkStart(t0);
@@ -9174,7 +9564,7 @@ body.lay-focus #trace-card { position: relative; }
   slShow(); plogShow();
   $("sb-name").addEventListener("input", plogShow);
   /* ---------- Compose tab: short lessons, each with a hands-on task ---------- */
-  var TG_OF = { free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", compare: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", guitar: "play", build: "write", learn: "write", songw: "write", studio: "write" };
+  var TG_OF = { coach: "sing", free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", compare: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", guitar: "play", build: "write", learn: "write", songw: "write", studio: "write" };
   function tgShow(gp) {
     document.querySelectorAll("#tab-groups button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-g") === gp)); });
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.hidden = TG_OF[b.getAttribute("data-mode")] !== gp; });
@@ -11558,6 +11948,8 @@ body.lay-focus #trace-card { position: relative; }
     $("panel-song").hidden = m !== "song";
     if (m !== "song") ytPause();
     setFlats(); renderKeyChips(true); rfRender(); applyScale(); showIdle();
+    $("panel-coach").hidden = m !== "coach";
+    if (m === "coach") { document.querySelector(".trace-wrap").hidden = true; card.hidden = true; $("kb-card").hidden = true; coRender(); }
   }
   document.querySelectorAll("#mode-seg button").forEach(function (b) {
     b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
@@ -12231,6 +12623,7 @@ body.lay-focus #trace-card { position: relative; }
     history.push({ t: now, midi: plot, good: good, plain: ungraded(), db: curDb, vib: vibOn(now), brk: !!(hp && hp.midi != null && Math.abs(plot - hp.midi) > 0.75) });
     hmAdd(ref != null ? ref : sm, good, dt);
     if (ref != null) ssVoiced(good, gdiff * 100, dt);
+    coTick(sm, ref, gdiff * 100, good, dt);
     ncTick(now, sm, plot);
     if (mode === "tune") tuUpdate(now, sm);
     voicedMs += dt;
@@ -12264,7 +12657,7 @@ body.lay-focus #trace-card { position: relative; }
   }
   function unvoiced(now, dt) {
     LOCK.since = 0; if (mode === "song" && song.playing && trackAt(songTime() - songLag()) != null) { LOCK.miss += dt; if (LOCK.miss > 700) LOCK.streak = 0; }
-    holdGap += dt; if (holdGap > 200) holdCur = 0; ssUnvoiced(dt);
+    holdGap += dt; if (holdGap > 200) holdCur = 0; ssUnvoiced(dt); coUnvoiced();
     if (log.length < 60000) log.push({ t: now - logStart, m: null, g: false, r: modeRef(now) });
     if (now - lastVoice > 250) {
       steady = []; steadyNote = null;
@@ -12324,6 +12717,8 @@ body.lay-focus #trace-card { position: relative; }
     toggle.textContent = "Start listening"; toggle.classList.remove("stop");
     if (masterOut && DUCK !== 1) { DUCK = 1; masterOut.gain.setTargetAtTime(1, ac.currentTime, 0.2); }
     if (daysDirty) saveDays();
+    if (mode !== "exercise") coAfterSession("stop"); else COS.ses = null;
+    coSave();
     renderProgress(); showIdle();
     if (log.length) { showReview(log, mode === "song" && song.gname ? "My take · " + song.gname : "Last take", true); log = []; }
   }
