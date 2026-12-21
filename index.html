@@ -2124,12 +2124,18 @@ body.lay-focus #trace-card { position: relative; }
   var CORR = {"piano":{"36":4.4,"39":4.9,"42":-0.1,"45":2.1,"48":-2.6,"51":0.4,"54":0.7,"57":4.8,"60":2,"63":6.4,"66":0.6,"69":6.4,"72":5.4,"75":5.1,"78":4.5,"81":7.9,"84":11.1},"guitar":{"38":-2.7,"41":-2.7,"44":-5.3,"47":-1.2,"50":-0.8,"53":-2.1,"56":-6.4,"59":-1.4,"62":-2.1,"65":5.1,"68":5,"71":4.2,"74":1.4},"bass":{"25":5.5,"28":6.3,"31":-3.6,"34":-0.7,"37":0.3,"40":-0.9,"43":-3.3,"46":-0.9,"49":0.2,"52":-1.8,"55":0.4,"58":0.4,"61":-0.9,"64":-1.4,"67":0.5,"70":3,"73":0.7},"sax":{"49":-0.3,"52":-0.1,"55":0.2,"58":-0.7,"61":-0.2,"64":0.8,"67":1.2,"70":-1.1,"73":-0.6,"76":-0.7,"79":0.8,"80":0.4},"trumpet":{"53":-10.5,"57":-3.5,"63":-3.3,"65":7.1,"67":-6.3,"74":-3.3,"77":1.4,"81":0.4,"84":0.6},"trombone":{"34":-0.2,"37":0.1,"39":0,"41":-0.9,"44":4.9,"46":-2.3,"48":-0.5,"50":-0.9,"51":1.3,"53":-0.1,"56":2.1,"58":-8.6,"60":0.2,"61":-0.1,"62":0.8,"63":0.2,"65":0.6},"violin":{"55":-0.2,"57":2.6,"60":-8,"64":4.5,"67":4.4,"69":12.8,"72":1.4,"76":20,"79":5.3,"81":-4.4,"84":-10.1,"88":8.5},"harp":{"35":-15.1,"38":-5.8,"41":-6.5,"45":-3.3,"52":-4.5,"55":-7.8,"59":-12.6,"62":-12.1,"65":-1.3,"69":-9.2,"72":-9.5,"76":-10.9,"79":-6.6,"83":-7.7,"86":-7.6,"89":-5.4},"cello":{"36":-0.4,"39":-1.9,"43":-0.5,"45":-2.8,"48":1.1,"51":1.4,"54":-1.7,"57":7.1,"60":3.9,"63":-1.6,"66":-0.5,"69":4.5,"72":-2.8},"clarinet":{"50":4.4,"53":1.1,"58":0.5,"62":2.6,"65":5.6,"70":3,"74":3.8,"77":7.1,"82":5,"86":6.2},"contrabass":{"30":1.1,"31":-5.9,"34":0.4,"36":1.4,"38":0.2,"40":0.4,"42":-1.8,"44":-6.4,"45":0.3,"49":3.1,"52":0.2,"56":2.9,"59":1.9},"nylon":{"38":-3.1,"42":1.9,"45":0.6,"49":1,"52":0.7,"55":1.1,"59":0.6,"63":0.5,"66":1.7,"69":1.9,"73":11.8,"76":-2.3,"79":-3.8,"82":-10.8},"tuba":{"29":-10.6,"34":-5.6,"39":-0.1,"41":-8.5,"46":4.9,"50":-2,"53":1.4,"58":-4.6,"62":-2.4},"horn":{"33":0.4,"36":-0.4,"39":0,"43":2.1,"50":2,"53":0,"60":0.1,"74":-0.4,"77":-0.0},"elec":{"37":-0.2,"40":-0.9,"42":-0.8,"45":-0.6,"48":0.4,"51":-0.4,"54":-1.3,"57":-2.7,"60":-2,"63":-0.5,"66":-0.5,"69":-0.1,"72":-0.4,"75":-4,"78":6.7},"tenorsax":{"46":5.8,"50":19.4,"52":4.4,"53":9.2,"55":10.4,"57":11.6,"60":11.4,"61":25.2,"62":18.1,"63":11.2,"65":10.6,"66":15.4,"67":5.4,"69":9.6,"70":14.2,"72":14.1,"74":17.8,"76":18.6,"77":11.1,"79":-1.1}};
   /* sustain loops (seconds after the note starts) for samples made from long held notes */
   var SLOOP = { tenorsax: {"46":[0.2546,0.6695],"50":[1.1539,1.9295],"52":[0.2058,0.4115],"53":[0.1122,0.3234],"55":[0.1995,0.7072],"57":[0.6893,1.7914],"60":[0.2533,0.6415],"61":[0.1322,0.2841],"62":[0.5563,1.3234],"63":[0.0856,0.2356],"65":[0.3992,0.8526],"66":[0.086,0.2439],"67":[0.3283,0.4784],"69":[0.4862,1.0765],"70":[1.0062,1.9622],"72":[0.8039,1.8077],"74":[1.5509,3.0812],"76":[0.2278,0.6426],"77":[0.3533,0.6611],"79":[0.1059,0.3344]} };
-  var loaded = {}, loading = {};
+  var loaded = {}, loading = {}, sampRaw = {};
+  /* The sample file itself. It can be fetched before the audio is switched on; it is dropped once turned into sound. */
+  function sampFile(set) {
+    if (!sampRaw[set]) { sampRaw[set] = fetch("samples/" + set + ".json").then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); sampRaw[set].then(null, function () { delete sampRaw[set]; }); }
+    return sampRaw[set];
+  }
   function loadSamples(inst) {
     var set = SAMPLED[inst];
     if (!set || loaded[set] || !window.fetch) return Promise.resolve();
     if (!loading[set]) {
-      loading[set] = fetch("samples/" + set + ".json").then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }).then(function (obj) {
+      loading[set] = sampFile(set).then(function (obj) {
+        delete sampRaw[set];
         return Promise.all(Object.keys(obj).map(function (k) {
           var bin = atob(obj[k]), bytes = new Uint8Array(bin.length);
           for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -2177,6 +2183,17 @@ body.lay-focus #trace-card { position: relative; }
     var src = ctx.createBufferSource(); src.buffer = b; src.playbackRate.value = rate; return src;
   }
 
+  /* One oscillator that already holds several harmonics. It sounds the same as one oscillator per harmonic but costs a
+     fraction of the work, so organs and basses do not crackle on slower phones. Built once per audio context. */
+  var HWAVE = typeof WeakMap === "function" ? new WeakMap() : null;
+  function harmWave(ctx, name, mults, amps) {
+    var m = HWAVE && HWAVE.get(ctx); if (!m) { m = {}; if (HWAVE) HWAVE.set(ctx, m); }
+    var k = name + mults.length; if (m[k]) return m[k];
+    var n = mults[mults.length - 1] + 1, im = new Float32Array(n), sum = 0, i;
+    for (i = 0; i < mults.length; i++) sum += amps[i];
+    for (i = 0; i < mults.length; i++) im[mults[i]] = amps[i] / sum;
+    return (m[k] = ctx.createPeriodicWave(new Float32Array(n), im, { disableNormalization: true }));
+  }
   function synth(ctx, dest, inst0, midi, t0, dur) {
     if (inst0 === "subbass") while (midi > 47) midi -= 12;
     if (inst0 === "requinto") while (midi < 57) midi += 12;
@@ -2317,9 +2334,10 @@ body.lay-focus #trace-card { position: relative; }
     if (inst === "organ") { mults = [1, 2, 3, 4, 6, 8]; amps = [1, 0.8, 0.4, 0.5, 0.2, 0.25]; }
     else if (inst === "subbass") { mults = [1, 2, 3]; amps = [1, 0.4, 0.15]; }
     else { mults = [1]; amps = [1]; }
-    sum = 0;
-    for (i = 0; i < mults.length; i++) if (f * mults[i] < 8000) sum += amps[i];
-    for (i = 0; i < mults.length; i++) if (f * mults[i] < 8000) partial(f * mults[i], amps[i] / sum, master);
+    var nh = 0; while (nh < mults.length && f * mults[nh] < 8000) nh++;
+    if (nh < 2) { partial(f, 1, master); return; }
+    var ho = ctx.createOscillator(); ho.setPeriodicWave(harmWave(ctx, inst, mults.slice(0, nh), amps.slice(0, nh)));
+    ho.frequency.value = f; ho.connect(master); run(ho);
   }
 
   var outGain = null, vol = 1;
@@ -6964,7 +6982,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -7445,7 +7463,8 @@ body.lay-focus #trace-card { position: relative; }
   var DRUMS = null, drumsLoading = null, DR_LVL = { ride: 0.4, conga: 0.75, guiro: 0.45, kick: 1.05, snare: 0.8, hat: 0.4, ohat: 0.4, rim: 0.7, shaker: 0.5, crash: 0.55, htom: 0.85, ltom: 0.9 };
   function loadDrums() {
     if (DRUMS || !window.fetch) return Promise.resolve();
-    if (!drumsLoading) drumsLoading = fetch("samples/drums.json").then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }).then(function (obj) {
+    if (!drumsLoading) drumsLoading = sampFile("drums").then(function (obj) {
+      delete sampRaw.drums;
       var out = {};
       return Promise.all(Object.keys(obj).map(function (k) {
         var bin = atob(obj[k]), bytes = new Uint8Array(bin.length);
@@ -7539,19 +7558,22 @@ body.lay-focus #trace-card { position: relative; }
       pre.connect(sh); sh.connect(lp); lp.connect(g); g.connect(bus);
       return;
     }
-    if (voice === "ep" || voice === "pad") {
+    if (voice === "pad") {
+      /* every note has the same filter and the same swell, so the whole chord shares one of each */
+      var pf = ac.createBiquadFilter(), pe = ac.createGain(), po = ac.createGain();
+      pf.type = "lowpass"; pf.frequency.value = 1500; po.gain.value = 0.4; po.connect(pf); pf.connect(pe); pe.connect(bus);
+      pe.gain.setValueAtTime(0, t); pe.gain.linearRampToValueAtTime(0.045, t + 0.14); pe.gain.setValueAtTime(0.045, t + Math.max(0.2, dur - 0.05)); pe.gain.linearRampToValueAtTime(0, t + dur + 0.2);
+      notes.forEach(function (m) {
+        [1.0035, 0.9965, 2.002].forEach(function (r, k2) { var o1 = ac.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = a4 * Math.pow(2, (m - 69) / 12) * r; o1.connect(k2 === 2 ? po : pf); o1.start(t); o1.stop(t + dur + 0.3); });
+      });
+      return;
+    }
+    if (voice === "ep") {
       notes.forEach(function (m) {
         var f0 = a4 * Math.pow(2, (m - 69) / 12), g1 = ac.createGain(), stop = t + Math.max(0.4, dur) + 0.3;
-        if (voice === "ep") {
-          g1.gain.setValueAtTime(0, t); g1.gain.linearRampToValueAtTime(0.16, t + 0.004); g1.gain.exponentialRampToValueAtTime(0.02, t + Math.max(0.4, dur)); g1.gain.linearRampToValueAtTime(0, t + Math.max(0.4, dur) + 0.15);
-          [[1, 1], [2, 0.3], [4, 0.1], [1.003, 0.5]].forEach(function (pv2) { var o1 = ac.createOscillator(), og = ac.createGain(); o1.frequency.value = f0 * pv2[0]; og.gain.value = pv2[1]; o1.connect(og); og.connect(g1); o1.start(t); o1.stop(stop); });
-          g1.connect(bus);
-        } else {
-          var lp2 = ac.createBiquadFilter(); lp2.type = "lowpass"; lp2.frequency.value = 1500;
-          g1.gain.setValueAtTime(0, t); g1.gain.linearRampToValueAtTime(0.045, t + 0.14); g1.gain.setValueAtTime(0.045, t + Math.max(0.2, dur - 0.05)); g1.gain.linearRampToValueAtTime(0, t + dur + 0.2);
-          [1.0035, 0.9965, 2.002].forEach(function (r, k2) { var o1 = ac.createOscillator(), og = ac.createGain(); o1.type = "sawtooth"; o1.frequency.value = f0 * r; og.gain.value = k2 === 2 ? 0.4 : 1; o1.connect(og); og.connect(lp2); o1.start(t); o1.stop(t + dur + 0.3); });
-          lp2.connect(g1); g1.connect(bus);
-        }
+        g1.gain.setValueAtTime(0, t); g1.gain.linearRampToValueAtTime(0.16, t + 0.004); g1.gain.exponentialRampToValueAtTime(0.02, t + Math.max(0.4, dur)); g1.gain.linearRampToValueAtTime(0, t + Math.max(0.4, dur) + 0.15);
+        [[1, 1], [2, 0.3], [4, 0.1], [1.003, 0.5]].forEach(function (pv2) { var o1 = ac.createOscillator(), og = ac.createGain(); o1.frequency.value = f0 * pv2[0]; og.gain.value = pv2[1]; o1.connect(og); og.connect(g1); o1.start(t); o1.stop(stop); });
+        g1.connect(bus);
       });
       return;
     }
@@ -7652,12 +7674,23 @@ body.lay-focus #trace-card { position: relative; }
     if (P.crash && st === 0 && (S.k || S.s)) dCrash(t, 1);
     GV.marks.push({ t: t, bar: bar, st: st, P: P, ci: CI.ci });
   }
+  /* How far ahead the band is scheduled. Sounds already handed to the audio engine stay in time even if the screen
+     freezes for a moment, so this is comfortably longer than a normal hiccup, and grows on a device that hiccups more. */
+  var AHEAD = { base: 0.35, max: 0.9 };
+  function aheadOf(S) {
+    var n = performance.now(), gap = S.pumpAt ? (n - S.pumpAt) / 1000 : 0; S.pumpAt = n;
+    S.ahead = Math.max(AHEAD.base, Math.min(AHEAD.max, gap * 1.5 + 0.1), (S.ahead || 0) - gap * 0.01);
+    return S.ahead;
+  }
+  /* After a very long freeze, carry on from now instead of playing everything that was missed in one burst. */
+  function catchUp(t) { return t < ac.currentTime ? ac.currentTime + 0.04 : t; }
   function gvPump() {
     if (!GV.on) return;
-    while (GV.t < ac.currentTime + 0.16) {
+    var hz = ac.currentTime + aheadOf(GV); if (GV.lead) GV.lead.push(GV.t - ac.currentTime); GV.t = catchUp(GV.t);
+    while (GV.t < hz) {
       if (GV.step === 0 && gvDone(GV.bar)) {
         gvFinal(GV.t); GV.on = false; GV.ending = true; clearInterval(GV.timer);
-        GV.endTimer = setTimeout(function () { gvStop(); songEnded(); }, Math.max(600, (GV.t - ac.currentTime) * 1000 + 2200)); return;
+        GV.endTimer = setTimeout(function () { gvStop(true); songEnded(); }, Math.max(600, (GV.t - ac.currentTime) * 1000 + 2200)); return;
       }
       if (GV.step === 0 && GV.kc && GV.bar >= GV.kc.bar) kcCommit();
       if (fxIsEndBar()) { if (GV.endKind === "slow") { if (GV.rate0 == null) GV.rate0 = GV.rate || 1; GV.rate = GV.rate0 * (1 - 0.45 * GV.step / GV.style.steps); } }
@@ -7672,18 +7705,36 @@ body.lay-focus #trace-card { position: relative; }
       if (GV.step >= GV.style.steps) { GV.step = 0; GV.bar++; }
     }
   }
-  function gvStop() {
+  /* Stop means stop: fade the band out quickly and give the next start fresh, empty buses. */
+  function gvCut() {
+    var o = GV.bus; if (!o) return;
+    try { o.gain.cancelScheduledValues(ac.currentTime); o.gain.setTargetAtTime(0, ac.currentTime, 0.04); } catch (e) {}
+    setTimeout(function () { try { o.disconnect(); } catch (e) {} }, 400);
+    GV.bus = GV.melBus = GV.chBus = GV.baBus = GV.wet = null;
+    Object.keys(GV).forEach(function (k) { if (k.slice(0, 3) === "tk_") delete GV[k]; });
+  }
+  function gvLabels() {
+    [["gv-play", SF.on ? "Play the song" : "Play groove"], ["sb-play", "Play the song"]].forEach(function (x) { progBtn($(x[0]), x[1]); });
+  }
+  function gvStop(ended) {
+    GV.startN = (GV.startN || 0) + 1; if (GV.waiting) { GV.waiting = false; gvLabels(); }
     if (typeof LPR !== "undefined" && LPR) lpStopAll();
     if (typeof SC !== "undefined" && SC && SC.on) setTimeout(scEnd, 0);
     if (!GV.on && !GV.ending) return;
     if (GV.song && typeof plogSave === "function") plogSave();
-    if (GV.rate0 != null) { GV.rate = GV.rate0; GV.rate0 = null; } GV.kc = null; GV.fxb = {}; GV.endKind = null; clearTimeout(GV.fadeTimer); if (GV.bus) { try { GV.bus.gain.cancelScheduledValues(ac.currentTime); GV.bus.gain.setValueAtTime(0.7, ac.currentTime); } catch (e) {} } kcShow();
+    if (GV.rate0 != null) { GV.rate = GV.rate0; GV.rate0 = null; } GV.kc = null; GV.fxb = {}; GV.endKind = null; clearTimeout(GV.fadeTimer); if (GV.bus) { try { GV.bus.gain.cancelScheduledValues(ac.currentTime); GV.bus.gain.setValueAtTime(0.7, ac.currentTime); } catch (e) {} } if (ended !== true) gvCut(); kcShow();
     GV.on = false; GV.ending = false; clearInterval(GV.timer); clearTimeout(GV.endTimer); GV.marks = []; GV.shown = ""; GV.endBar = null; GV.fillBar = null; GV.ck = null; GV.song = false; if (typeof PA !== "undefined" && PA.on) setTimeout(function () { PA.si = null; plShow(); }, 0);
     $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; $("gv-play").classList.remove("stop"); gvChips(-1);
     SF.cur = -1; SB.now = null; sbScoreShow(); $("sb-play").textContent = "Play the song"; $("sb-play").classList.remove("stop"); sfRender(); $("sf-now").textContent = "Ready"; GV.nowCh = null; csDraw(); sbDraw(); gvGridIdle();
   }
   function gvStart(si) {
-    ensureContext().then(gvLoadMel).then(function () {
+    /* Only the newest start counts, so a second tap while the sounds load can't start two bands at once. */
+    var me = GV.startN = (GV.startN || 0) + 1, t0 = performance.now(); GV.waiting = true; clearInterval(GV.timer);
+    var say = function (f) { if (me === GV.startN && GV.waiting && performance.now() - t0 > 150) { progBtn($("gv-play"), "Loading the sounds…", f); progBtn($("sb-play"), "Loading the sounds…", f); } };
+    var late = new Promise(function (res) { setTimeout(res, 10000); });   /* on a very slow connection, start with the simple built-in sounds */
+    ensureContext().then(function () { return Promise.race([gvLoadMel(say), late]); }).then(function () {
+      if (me !== GV.startN) return;
+      GV.waiting = false; gvLabels(); GV.pumpAt = 0; GV.ahead = 0;
       GV.song = SF.on; GV.plan = SF.on ? gvBuildPlan() : null; GV.endBar = null; GV.fillBar = null; GV.ending = false; clearTimeout(GV.endTimer);
       GV.on = true; GV.step = 0; GV.bar = GV.song && si > 0 ? sbFirst(GV.plan, si) : 0; GV.curSi = null; SB.now = null; SB.trail = []; SB.score = {}; SB.melBar = -1; sbScoreShow(); GV.arp = 0; GV.marks = []; GV.t = ac.currentTime + 0.1;
       GV.key0 = GV.key; GV.mode0 = GV.prog.mode; GV.fxb = {}; GV.kc = null; GV.intro = 0; GV.endKind = null;
@@ -12838,12 +12889,29 @@ body.lay-focus #trace-card { position: relative; }
   function gvEraOf(g) { var c = g.indexOf(": "); return c > 0 ? g.slice(c + 2) : g.indexOf(" style") > 0 ? "Overview (general feel)" : g; }
   function gvPick(id) { var S = STYLES.filter(function (st) { return st.id === id; })[0]; if (S && S !== GV.style) { GV.style = S; gvFill(); } $("gv-style").value = id; }
   function gvGoGroup(g) { var shown = GV.listed || []; var S = STYLES.filter(function (st) { return st.group === g && shown.indexOf(st.id) >= 0; })[0]; if (!S) return; GV.style = S; gvFill(); $("gv-style").value = S.id; gvApply("style"); }
-  function gvLoadMel() {
-    if (!ac) return Promise.resolve();
+  function gvNeed() {
     var VV = gvVoices(), need = voiceSets(VV.cv).concat(voiceSets(VV.bv), voiceSets(GV.style.cv2));
     if (GV.mel !== "none" || SF.on) (MEL_VOICES[GV.by] || []).forEach(function (v) { if (SAMPLED[v[0]]) need.push(v[0]); });
+    return need;
+  }
+  function gvLoadMel(say) {
+    if (!ac) return Promise.resolve();
     busOf("chBus", 0.3);
-    return Promise.all(need.map(function (x) { return loadSamples(x); }).concat(GV.kitNow === "ac" ? [loadDrums()] : []));
+    var ps = gvNeed().map(function (x) { return loadSamples(x); }).concat(GV.kitNow === "ac" ? [loadDrums()] : []), n = 0;
+    if (typeof say === "function") { ps.forEach(function (p) { p.then(function () { n++; say(n / ps.length); }); }); setTimeout(function () { say(n / ps.length); }, 200); }
+    return Promise.all(ps);
+  }
+  /* Fetch the chosen groove's instruments while you are still looking at it, so Play starts right away.
+     Waits until you settle on a style, and leaves metered (data saver) connections alone. */
+  function gvWarm() {
+    clearTimeout(GV.warmT);
+    GV.warmT = setTimeout(function () {
+      if (mode !== "jam" && mode !== "build") return;
+      if (navigator.connection && navigator.connection.saveData) return;
+      if (ac) { gvLoadMel(); return; }
+      gvNeed().forEach(function (x) { if (SAMPLED[x] && !loaded[SAMPLED[x]]) sampFile(SAMPLED[x]).then(null, function () {}); });
+      if (GV.kitNow === "ac" && !DRUMS) sampFile("drums").then(null, function () {});
+    }, 700);
   }
   function gvApply(from) {
     var S = STYLES.filter(function (s) { return s.id === $("gv-style").value; })[0] || STYLES[0];
@@ -12865,7 +12933,7 @@ body.lay-focus #trace-card { position: relative; }
     if (from === "style" || !SF.secs.length) sfLoad(); else sfRender();
     if (!GV.on) $("gv-play").textContent = SF.on ? "Play the song" : "Play groove";
     GV.shown = ""; if (!GV.on) gvChips(-1);
-    if (GV.on) gvLoadMel();
+    if (GV.on) gvLoadMel(); else gvWarm();
     if (typeof gvGridIdle === "function") { gvGridIdle(); gvWho(); favShow(); jmDraw(); }
     prefs.gv = { style: S.id, prog: GV.prog.id, key: GV.key, bpm: GV.bpm, mel: GV.mel, by: GV.by }; savePrefs();
   }
@@ -13079,6 +13147,7 @@ body.lay-focus #trace-card { position: relative; }
     $("panel-ex").hidden = m !== "exercise";
     $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-guitar").hidden = m !== "guitar"; if (m !== "guitar") gtLeave(); else setTimeout(gtDraw, 0); $("panel-songw").hidden = m !== "songw"; $("panel-studio").hidden = m !== "studio"; if (m !== "songw" && m !== "studio") swLeave(); if (m === "songw") setTimeout(swEnter, 0); if (m === "studio") setTimeout(stEnter, 0); $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
     if (m === "jam") setTimeout(function () { gvGridIdle(); jmDraw(); }, 0);
+    if (m === "jam" || m === "build") gvWarm();
     if (m === "build") {
       if (GV.on && !GV.song) gvStop();
       if (!SF.on) { SF.on = true; $("sf-on").checked = true; $("gv-play").textContent = "Play the song"; }
@@ -15141,14 +15210,15 @@ body.lay-focus #trace-card { position: relative; }
     ensureContext().then(function () {
       ["rhodes", "bass", "nylon", "piano"].forEach(function (x) { loadSamples(x).then(null, function () {}); });
       SWP.bus = ac.createGain(); SWP.bus.gain.value = 0.7; SWP.bus.connect(master()); stBuild(SWP.bus);
-      SWP.plan = swPlan(only); SWP.loop = !!loop; SWP.beat = 0; SWP.next = ac.currentTime + 0.12; SWP.on = true; SWP.ev = [];
+      SWP.plan = swPlan(only); SWP.loop = !!loop; SWP.beat = 0; SWP.next = ac.currentTime + 0.12; SWP.pumpAt = 0; SWP.on = true; SWP.ev = [];
       SWP.iv = setInterval(swSched, 30); $("swr-play").textContent = "Stop";
     });
   }
   function swStop() { if (!SWP.on) return; SWP.on = false; clearInterval(SWP.iv); BAND.ext = false; setTimeout(function () { if (!SWP.on) stRelease(); }, 300); try { SWP.bus.gain.setTargetAtTime(0, ac.currentTime, 0.08); } catch (e) {} $("swr-play").textContent = "Play the song"; SWP.ev = []; swDraw(); }
   function swSched() {
     var P = 60 / SWS.bpm, ct = ac.currentTime, sty = SWS.sty;
-    while (SWP.on && SWP.next < ct + 0.15) {
+    var hz = ct + aheadOf(SWP); SWP.next = catchUp(SWP.next);
+    while (SWP.on && SWP.next < hz) {
       var bi = Math.floor(SWP.beat / 4), bt = SWP.beat % 4;
       if (bi >= SWP.plan.length) { if (SWP.loop) { SWP.beat = 0; bi = 0; } else { var endAt = SWP.next; setTimeout(swStop, Math.max(0, (endAt - ct) * 1000)); return; } }
       var it = SWP.plan[bi], t = SWP.next, c = it.c, e = it.e || 3, bus = stPart("keys"), v = 0.35 + e * 0.12, onK = stArr(it.si, "keys"), onB = stArr(it.si, "bass"), onD = stArr(it.si, "drums");
@@ -15964,7 +16034,8 @@ body.lay-focus #trace-card { position: relative; }
   function gtSoloStop() { var S2 = GT.solo; if (!S2) return; clearInterval(S2.iv); try { S2.bus.gain.setTargetAtTime(0, ac.currentTime, 0.1); } catch (e) {} GT.solo = null; $("gt-solo").textContent = "Start the jam"; var n = GT.inS + GT.outS; $("gt-smsg").textContent = n ? "Nice jam! " + n + " notes · " + Math.round(GT.inS / n * 100) + "% inside the scale." : "Jam stopped."; gtDraw(); }
   function gtSoloSched() {
     var S2 = GT.solo; if (!S2) return; var P = 60 / S2.bpm, ct = ac.currentTime, sw2 = S2.sty === "blues" ? 0.66 : 0.5;
-    while (S2.next < ct + 0.15) {
+    var hz = ct + aheadOf(S2); S2.next = catchUp(S2.next);
+    while (S2.next < hz) {
       var t = S2.next, b = S2.beat, bar = Math.floor(b / 4), bt = b % 4, ch = S2.P[2][bar % S2.P[2].length], root = (S2.key + ch[0]) % 12, q = ch[1], ivs = q === "m" ? [0, 3, 7] : q === "7" ? [0, 4, 7, 10] : [0, 4, 7], bus = S2.bus, sty = S2.sty;
       if (bt === 0) {
         (function (rt, iv2, at) { setTimeout(function () { if (GT.solo) { GT.solo.chord = { pcs: iv2.map(function (x) { return (rt + x) % 12; }), name: nm(rt) + (q === "m" ? "m" : q === "7" ? "7" : "") }; $("gt-smsg").textContent = "Now: " + GT.solo.chord.name + " · next: " + (function () { var c2 = S2.P[2][(bar + 1) % S2.P[2].length]; return nm((S2.key + c2[0]) % 12) + (c2[1] === "m" ? "m" : c2[1] === "7" ? "7" : ""); })(); } }, Math.max(0, (at - ac.currentTime) * 1000)); })(root, ivs, t);
