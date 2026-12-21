@@ -12,4 +12,4 @@ jobs:
       - name: Install the test browser
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Run the tests
-        run: npm test
+        run: npm run test:ci  # one file at a time, so the speed checks get the machine to themselves

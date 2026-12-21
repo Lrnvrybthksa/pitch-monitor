@@ -33,7 +33,8 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 Run them with Node 18 or newer:
 
 ```
-npm test                 # everything (about 30 s)
+npm test                 # everything (about 40 s; files run side by side)
+npm run test:ci          # the same one file at a time (about 2.5 min), as GitHub runs it: fair speed checks
 npm run test:engine      # without a browser
 npm run speed            # speed report: processor use and smoothness with the CPU slowed 4x
 ```

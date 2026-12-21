@@ -4,6 +4,7 @@
   "description": "Checks for the pitch app. The app itself is index.html and needs no build.",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "test:ci": "node --test --test-concurrency=1 tests/*.test.js",
     "test:engine": "node --test tests/engine.test.js tests/songs.test.js",
     "test:browser": "node --test tests/browser.test.js",
     "speed": "node tests/speed-report.js"
