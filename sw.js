@@ -5,7 +5,7 @@
      served from the saved copy straight away and refreshed in the background.
    Nothing here touches your recordings or settings; those live in the browser's own storage. */
 var CACHE = "pm-app-v1";
-var CORE = ["./", "manifest.webmanifest", "lib/WasmMediaEncoder.min.js", "lib/mp3.wasm",
+var CORE = ["./", "manifest.webmanifest", "pm-tap.js", "lib/WasmMediaEncoder.min.js", "lib/mp3.wasm",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 var HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com"];
 var WAIT = 4000;

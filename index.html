@@ -5883,7 +5883,7 @@ body.lay-focus #trace-card { position: relative; }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -12782,12 +12782,43 @@ body.lay-focus #trace-card { position: relative; }
   }
   function tick() {
     if (!running) return;
-    var now = performance.now();
-    if (now - lastRun >= (smLevel() ? 22 : 33)) {
+    /* the audio-thread tap is delivering: it runs step() itself, on the audio clock; this loop just stands by */
+    /* (1.5 s of silence from it, not less: after the page was busy, its waiting slices are still on their way) */
+    if (!(TAP.at && performance.now() - TAP.at < 1500)) step(performance.now(), false);
+    schedTick(tick);
+  }
+  /* Mic tap on the audio thread (pm-tap.js). Each slice is added to the end of buf (the last 4096 samples), and the
+     pitch finder runs on the same schedule as before (every 22 or 33 ms), but timed by the audio clock: if the page
+     was busy for a moment, the slices waiting for it are each analysed in turn, with their own times, instead of
+     only the newest one. Older browsers without it keep the screen-timed loop above. Add ?notap to turn it off. */
+  var TAP = { node: null, at: 0, off: null, loading: false, hop: 512 };
+  function tapSetup() {
+    if (TAP.node || TAP.loading || !ac || !ac.audioWorklet || typeof AudioWorkletNode === "undefined" || /[?&]notap\b/.test(location.search)) return;
+    TAP.loading = true;
+    ac.audioWorklet.addModule("pm-tap.js").then(function () {
+      var n = new AudioWorkletNode(ac, "pm-tap", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { hop: TAP.hop } });
+      var z = ac.createGain(); z.gain.value = 0; analyser.connect(n); n.connect(z); z.connect(ac.destination);
+      n.port.onmessage = tapMsg; TAP.node = n;
+      if (running) n.port.postMessage({ on: true });
+    }).then(null, function (e) { try { console.warn("mic tap unavailable", e); } catch (er) {} }).then(function () { TAP.loading = false; });
+  }
+  function tapMsg(e) {
+    var d = e.data, x = d.x, sr = ac.sampleRate, fMs = d.f / sr * 1000, pn = performance.now();
+    /* audio clock -> page clock: the least-delayed slice tells the offset; it may creep up slowly (clock drift) */
+    var lag = pn - fMs; TAP.off = TAP.off == null || lag < TAP.off ? lag : TAP.off + 0.002;
+    if (!running || !buf) return;
+    buf.copyWithin(0, x.length); buf.set(x, buf.length - x.length);
+    TAP.at = pn;
+    step(fMs + TAP.off, true);
+  }
+  function step(now, filled) {
+    /* screen-timed, a 22 ms target lands on every other frame (about 30 a second) on most screens; audio-timed, the
+       same pace is kept (every third slice, about 32 ms), so the readings, smoothing and battery use stay as they were */
+    if (now - lastRun >= (filled ? 29 : smLevel() ? 22 : 33)) {
       var dt = Math.min(now - lastRun, 100); lastRun = now;
       exClock(now);
       if (now >= ignoreUntil) {
-        analyser.getFloatTimeDomainData(buf);
+        if (!filled) analyser.getFloatTimeDomainData(buf);
         var lvl = rms(buf); curDb = 20 * Math.log10(lvl + 1e-6);
         if (GATE.cal) gateSample(lvl, now);
         if (LAG.on) lagSample(now, lvl);
@@ -12799,7 +12830,6 @@ body.lay-focus #trace-card { position: relative; }
       }
       if (daysDirty && now - lastSave > 5000) saveDays();
     }
-    schedTick(tick);
   }
 
   /* ---------- audio setup ---------- */
@@ -12811,6 +12841,7 @@ body.lay-focus #trace-card { position: relative; }
       analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0;
       buf = new Float32Array(analyser.fftSize);
     }
+    tapSetup();
     return ac.state === "suspended" ? ac.resume() : Promise.resolve();
   }
   function begin() {
@@ -12818,10 +12849,11 @@ body.lay-focus #trace-card { position: relative; }
     log = []; logStart = lastRun; hideReview(); lvReset();
     toggle.textContent = "Stop"; toggle.classList.add("stop");
     showIdle(); schedTick(tick);
+    TAP.at = 0; if (TAP.node) TAP.node.port.postMessage({ on: true });
   }
   function stopAll() {
     recStop();
-    running = false; exStop();
+    running = false; exStop(); TAP.at = 0; if (TAP.node) TAP.node.port.postMessage({ on: false });
     if (rf.step === 1 || rf.step === 2) { rf.step = 0; rfRender(); }
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; audioMode("playback"); }
     if (srcNode) { try { srcNode.disconnect(); } catch (e) {} srcNode = null; }
