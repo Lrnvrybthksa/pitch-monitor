@@ -14,7 +14,7 @@ test("MP3 export: parallel pieces join seamlessly", { skip: chromium ? false : "
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/test-song.wav", (r) => r.fulfill({ body, contentType: "audio/wav" }));
   try {
-    await page.goto(srv.url + "?test"); await page.waitForTimeout(800);
+    await page.goto(srv.url + "?test&nosw"); /* nosw: the offline helper would bypass page.route */ await page.waitForTimeout(800);
     const r = await page.evaluate(async () => {
       const actx = new AudioContext({ sampleRate: 44100 }), song = await actx.decodeAudioData(await (await fetch("test-song.wav")).arrayBuffer());
       const n = song.length * 2, buf = actx.createBuffer(2, n, 44100); /* 2 minutes */

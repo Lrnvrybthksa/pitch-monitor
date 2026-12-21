@@ -1,4 +1,12 @@
 # pitch-monitor
+
+## Install it / use it offline
+Open the site once, then add it to your home screen: on iPhone/iPad tap Share → **Add to Home Screen**; on Android tap the
+⋮ menu → **Install app** (or **Add to Home screen**); on a computer use the install icon in Chrome/Edge's address bar.
+It then opens full-screen like an app and works with no internet. Each time you open it with internet it checks for a
+new version (it waits at most a few seconds before using the saved copy). Instrument sounds are saved the first time
+you use them. Things that need the internet still do: YouTube, and the first download of the AI vocal splitter.
+The offline part is `sw.js`; add `?nosw` to the address to run without it.
 ## Tests
 
 The app is just `index.html` and needs no build. The checks in `tests/` load the real code out of it:
@@ -6,6 +14,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/engine.test.js`: the live pitch finder gets the right notes, its fast FFT maths equals the plain version, silence stays silent.
 - `tests/songs.test.js`: uploaded-song analysis finds the right notes on made-up songs with a known melody (voice only, with a band, a phone recording...), with pass marks just under today's scores.
 - `tests/browser.test.js`: the app in a real browser: hears a sung A3, screens switch, an uploaded song is charted, Compare lines up a cover and plays smoothly, no page errors.
+- `tests/offline.test.js`: the app can be installed, opens with the internet cut, and picks up a new version once back online.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
 
 Run them with Node 18 or newer:
