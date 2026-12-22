@@ -36,6 +36,10 @@ set on two sliders. `ptMatch` lines the two up by words, loudness and melody (dy
 leaves alone any line it can't find in the original; if most lines don't fit, nothing changes. The original sits in the mix as a muted
 guide track; for a full song, the AI vocal splitter pulls the voice out first.
 
+**Compare line by line** (on a matched voice's card) loops one short line, weakest first, with the original, the take as sung and the
+matched version running in step, so switching is only a volume change; they can also play together or take turns. Every track also has
+an on / off button under Play. The guide track is never saved in the mix.
+
 ## Lite mode, screen and backup
 Menu › **Speed and screen**: Lite mode draws the chart 30 times a second, a little less sharp, with no blurred glows, and plays
 one instrument per melody part. On Auto it turns itself on when the device can't keep up (over 30% of pictures late, for 16 s in
@@ -58,7 +62,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/save.test.js`: on a phone, an MP3 saves straight to Downloads (with a Share link beside it); pictures open the share sheet.
 - `tests/offline.test.js`: the app can be installed, opens with the internet cut or very slow, and offers a refresh when a new version is out.
 - `tests/vocal.test.js`: pitch touch-up fixes off notes at every voice height and leaves in-tune singing alone, effects match in loudness, harmonies land on time, automatic harmonies stay in the key, one line can be re-sung and undone, trim and fades, the mix is kept and backed up.
-- `tests/match.test.js`: loose takes land on the original's timing and notes in the singer's own key, ad-libs and different songs are left alone, before / after, and the Compare button.
+- `tests/match.test.js`: loose takes land on the original's timing and notes in the singer's own key, ad-libs and different songs are left alone, before / after, the Compare button, the report on each line, and the line-by-line compare.
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.

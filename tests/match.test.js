@@ -56,6 +56,13 @@ test("a different song, silence and tiny sounds are not changed", () => {
   for (const n of [0, 50, 3000, sr]) { const s = match(new Float32Array(n)); assert.strictEqual(s.v.length, n); assert.ok(s.v.every((x) => x === 0)); }
 });
 
+test("the report finds the weak line, and says what was wrong with it", () => {
+  /* line 2 comes in 0.3 s late, line 3 has two wrong notes, line 4 is flat */
+  const W = WORDS.map((w, i) => ({ ...w, gap: i === 6 ? 1 : i === 12 ? 0.4 : w.gap, m: w.m + (i === 13 || i === 15 ? 2 : 0), e: i >= 18 ? -0.3 : 0 })), S = match(sing(W, { fs: 1.1 }).y).info.secs;
+  assert.strictEqual(S.length, 4); assert.ok(Math.abs(S[0].late) < 0.04 && S[0].wrong < 0.05 && Math.abs(S[0].cents) < 8, JSON.stringify(S[0]));
+  assert.ok(Math.abs(S[1].late - 0.3) < 0.05, "late " + S[1].late); assert.ok(S[2].wrong > 0.2 && S[2].wrong < 0.6 && Math.abs(S[2].late) < 0.05, JSON.stringify(S[2])); assert.ok(Math.abs(S[3].cents + 30) < 10, "cents " + S[3].cents);
+});
+
 function wavFile(name, x) {
   const f = path.join(os.tmpdir(), "pm-" + process.pid + "-" + name + ".wav"), d = Buffer.alloc(44 + x.length * 2);
   d.write("RIFF", 0); d.writeUInt32LE(36 + x.length * 2, 4); d.write("WAVEfmt ", 8); d.writeUInt32LE(16, 16); d.writeUInt16LE(1, 20); d.writeUInt16LE(1, 22); d.writeUInt32LE(sr, 24); d.writeUInt32LE(sr * 2, 28); d.writeUInt16LE(2, 32); d.writeUInt16LE(16, 34); d.write("data", 36); d.writeUInt32LE(x.length * 2, 40);
@@ -98,5 +105,30 @@ test("from Compare, one tap opens both in the studio, matched; a full song witho
     await tab("compare"); await p.setInputFiles("#cp-f1", orig); await p.waitForFunction(() => /Original ready/.test(document.getElementById("cp-msg").textContent), null, { timeout: 30000 }); await p.setInputFiles("#cp-f2", mine); await p.waitForSelector("#cp-match", { state: "visible", timeout: 30000 });
     await p.click("#cp-match"); await msg("^Matched"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks.length), 2);
     const ch = p.waitForEvent("filechooser"); await p.selectOption('[data-k="match0"]', "full"); await (await ch).setFiles(orig); await msg("Couldn't pull the voice out"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks.length), 2); assert.ok(await p.evaluate(() => !!PMTEST.vf().VF.tracks[0].match)); assert.deepStrictEqual(errs, []);
+  } finally { await close(); }
+});
+
+test("compare line by line: weakest first, instant switches, taking turns, and one-tap track buttons", async () => {
+  const { p, errs, tab, msg, close } = await open();
+  try {
+    await tab("vfx"); await p.setInputFiles("#vf-file", mine); await p.waitForSelector('[data-k="match0"]'); const ch = p.waitForEvent("filechooser"); await p.selectOption('[data-k="match0"]', "file"); await (await ch).setFiles(orig); await msg("^Matched");
+    /* track buttons */
+    await p.click("#vf-on button >> nth=1"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks[1].mute), false); assert.ok(await p.evaluate(async () => { const X = PMTEST.vf(), b = await X.vfRender("all"); return b.duration < X.VF.tracks[0].buf.duration + 3; })); await p.click("#vf-on button >> nth=1");
+    await p.click('#vf-list button:has-text("Compare line by line")'); await p.waitForSelector("#vf-cmp:not([hidden])", { timeout: 30000 }); await p.waitForTimeout(400);
+    const o = await p.evaluate(() => { const X = PMTEST.vf(), C = X.VF.cmp; return C.O.map((i) => X.vfcBad(C.L[i])); }); assert.ok(o.length >= 4 && o.every((x, i) => !i || o[i - 1] >= x), "order " + o); assert.match(await p.textContent("#vfc-rep"), /Your take: .*(late|early|on time)/);
+    const gains = () => p.evaluate(() => { const g = PMTEST.vf().VF.cmp.P.g; return ["orig", "raw", "fit"].map((k) => Math.round(g[k].gain.value)); }), tog = async (n) => { await p.click('#vfc-on button:has-text("' + n + '")'); await p.waitForTimeout(150); };
+    await p.click("#vfc-play"); await p.waitForTimeout(300); assert.deepStrictEqual(await gains(), [0, 1, 0]); const t0 = await p.evaluate(() => PMTEST.vf().VF.cmp.P.t0);
+    await tog("Original"); assert.deepStrictEqual(await gains(), [1, 0, 0]); await tog("Matched"); assert.deepStrictEqual(await gains(), [0, 0, 1]); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + "/cmp.png", fullPage: true });
+    await p.selectOption("#vfc-mode", "all"); await tog("Original"); await tog("My take"); assert.ok((await gains()).filter(Boolean).length >= 2);
+    /* a short line, so the turns come round quickly */
+    await p.selectOption("#vfc-mode", "turn"); await p.evaluate(() => { const C = PMTEST.vf().VF.cmp; C.on = { orig: true, raw: true, fit: false }; }); await p.selectOption("#vfc-mode", "one"); await p.selectOption("#vfc-mode", "turn");
+    const on = await p.evaluate(() => { const C = PMTEST.vf().VF.cmp; return ["orig", "raw", "fit"].filter((k) => C.on[k]); }); assert.strictEqual(on.length, 2);
+    const seen = await p.evaluate(async () => { const C = PMTEST.vf().VF.cmp, s = []; for (let i = 0; i < 140; i++) { const g = C.P.g, n = ["orig", "raw", "fit"].filter((k) => g[k].gain.value > 0.5).join("+"); if (n && s[s.length - 1] !== n) s.push(n); await new Promise((q) => setTimeout(q, 60)); } return s; });
+    assert.ok(seen.length >= 2 && seen.every((x) => !x.includes("+")), "turns " + seen); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.cmp.P.t0), t0, "it never restarted");
+    /* the matched line sits on the original in time, my own take doesn't have to */
+    const al = await p.evaluate(() => { const X = PMTEST.vf(), l = X.vfcLine(); return [l.a, l.b, l.x.ra, l.x.rb]; }); assert.ok(al[0] <= al[2] && al[1] >= al[3]);
+    await p.click("#vfc-next"); assert.ok(await p.evaluate(() => PMTEST.vf().VF.cmp.k === 1 && !!PMTEST.vf().VF.cmp.P)); await p.selectOption("#vfc-order", "song"); assert.deepStrictEqual(await p.evaluate(() => PMTEST.vf().VF.cmp.O.slice(0, 3)), [0, 1, 2]);
+    const want = await p.evaluate(() => { const C = PMTEST.vf().VF.cmp; document.getElementById("vfc-next").click(); return C.L[C.O[C.k]].a; }); await p.click("#vfc-fix"); await p.waitForSelector("#vf-fix:not([hidden])"); assert.ok(await p.isHidden("#vf-cmp")); const got = await p.evaluate(() => [PMTEST.vf().VF.fix.a, PMTEST.vf().VF.fix.b]); assert.ok(got[0] <= want + 0.3 && got[1] > want, "fix " + got + " for " + want);
+    assert.deepStrictEqual(errs, []);
   } finally { await close(); }
 });
