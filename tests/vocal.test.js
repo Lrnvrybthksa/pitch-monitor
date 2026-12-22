@@ -117,3 +117,74 @@ test("my last take opens in the studio, and backups carry the voices", async () 
     assert.deepStrictEqual(errs, []);
   } finally { await close(); }
 });
+
+test("automatic harmonies sing the right notes of the key", () => {
+  const MJ = [0, 2, 4, 5, 7, 9, 11];
+  for (const up of [-12, 2]) {
+    const notes = TUNE.map((m, i) => ({ m: m + up, e: OFF[i], d: 0.6 })), y = sing(notes), root = ((up % 12) + 12) % 12;
+    for (const H of [2, -2, 4, -3, 7, -7]) for (const o of [{}, { keys: new Array(12).fill(1), root }]) {
+      const r = tune(y, "medium", Object.assign({ harm: H }, o)), want = notes.map((N) => { const pc = (((N.m - root) % 12) + 12) % 12, q = MJ.indexOf(pc) + H; return { m: N.m - pc + MJ[((q % 7) + 7) % 7] + 12 * Math.floor(q / 7), d: N.d }; });
+      const off = miss(r.v, want); assert.ok(off < 16, "voice " + up + ", step " + H + ": " + off.toFixed(1) + "¢ off");
+      const e = (v) => v.reduce((s, q) => s + q * q, 0); assert.ok(Math.abs(10 * Math.log10(e(r.v) / e(y))) < 1.5, "as loud as the lead");
+    }
+  }
+});
+
+test("a choir from one voice: made, played, saved, and still there after the lead is removed", async () => {
+  const { p, errs, studio, close } = await open();
+  try {
+    await studio(); await p.setInputFiles("#vf-file", wavFile("vocals", voice)); await p.waitForSelector('[data-k="mk0"]'); await p.selectOption('[data-k="mk0"]', "all");
+    await p.waitForFunction(() => /choir is ready/.test(document.getElementById("vf-msg").textContent), null, { timeout: 30000 });
+    const r = await p.evaluate(async () => {
+      const X = PMTEST.vf(), V = X.VF, n = V.tracks.map((t) => t.name), at = V.tracks.map(X.vfAt); await X.vfRender("voices");
+      X.vfRemove(V.tracks[0]); while (V.tracks.length > 3) await new Promise((q) => setTimeout(q, 20)); await new Promise((q) => setTimeout(q, 700)); return { n, at, at2: V.tracks.map(X.vfAt) };
+    });
+    assert.deepStrictEqual(r.n.slice(1), ["Third above", "Fifth above", "Octave below"]); r.at2.forEach((x, i) => assert.ok(Math.abs(x - r.at[i + 1]) < 1e-6));
+    await p.reload(); await studio(); await p.waitForSelector('[data-k="harm0"]');
+    assert.deepStrictEqual(await p.evaluate(async () => { const X = PMTEST.vf(); return (await X.vfReady(X.VF.tracks)).map((t) => [t.harm, t.buf.duration > 5]); }), [[2, true], [4, true], [-7, true]]);
+    assert.deepStrictEqual(errs, []);
+  } finally { await close(); }
+});
+
+test("fixing one line replaces only that line, in time, and can be undone", async () => {
+  const { p, errs, studio, close } = await open();
+  try {
+    await studio();
+    const r = await p.evaluate(async () => {
+      await PMTEST.begin(); const X = PMTEST.vf(), V = X.VF, m = PMTEST.master(), ac = m.context, md = ac.createMediaStreamDestination(), S = ac.sampleRate, wait = (ms) => new Promise((q) => setTimeout(q, ms)), $ = (id) => document.getElementById(id), until = async (f) => { for (let i = 0; i < 1500 && !f(); i++) await wait(20); if (!f()) throw new Error("timed out: " + f); };
+      m.connect(md); navigator.mediaDevices.getUserMedia = () => Promise.resolve(md.stream.clone());
+      /* a voice of three "lines" with pauses, and noise as the music, which the "mic" hears */
+      const v = ac.createBuffer(1, S * 9, S), d = v.getChannelData(0); for (let i = 0; i < d.length; i++) { const t = i / S; d[i] = [[0.5, 2], [3.5, 5], [6.5, 8]].some((l) => t >= l[0] && t < l[1]) ? 0.2 * Math.sin(2 * Math.PI * 220 * t) : 0; }
+      const n = ac.createBuffer(1, S * 9, S), e = n.getChannelData(0); let z = 0; for (let i = 0; i < e.length; i++) { z += 0.2 * ((Math.random() * 2 - 1) - z); e[i] = z * 0.5; }
+      const wav = (b) => { const x = b.getChannelData(0), o = new DataView(new ArrayBuffer(44 + x.length * 2)), s = (k, t) => [...t].forEach((c, i) => o.setUint8(k + i, c.charCodeAt(0))); s(0, "RIFF"); o.setUint32(4, 36 + x.length * 2, true); s(8, "WAVEfmt "); o.setUint32(16, 16, true); o.setUint16(20, 1, true); o.setUint16(22, 1, true); o.setUint32(24, S, true); o.setUint32(28, S * 2, true); o.setUint16(32, 2, true); o.setUint16(34, 16, true); s(36, "data"); o.setUint32(40, x.length * 2, true); x.forEach((q, i) => o.setInt16(44 + i * 2, q * 32767, true)); return new Blob([o.buffer], { type: "audio/wav" }); };
+      const T = await X.vfAdd({ name: "Lead", kind: "voice", clean: "off", fx: "none", recd: 1 }, wav(v), v); await X.vfAdd({ name: "Music", kind: "music" }, wav(n), n);
+      const lines = X.vfLines(v).map((l) => l.map((q) => +q.toFixed(1)));
+      [...document.querySelectorAll("#vf-list button")].find((b) => /Fix one line/.test(b.textContent)).click(); await until(() => V.fix); $("vfx-line").value = "1"; $("vfx-line").dispatchEvent(new Event("change"));
+      $("vfx-rec").click(); await until(() => V.rec); await until(() => V.fix.old && V.playing); const y = T.buf.getChannelData(0).slice(), dur = T.buf.duration; $("vfx-old"); 
+      let out = 0; for (let i = 0; i < d.length; i++) { const t = i / S; if (t < 3.25 || t > 5.4) out = Math.max(out, Math.abs(y[i] - d[i])); }
+      /* where the new sound lies against the music it was "sung" to */
+      let best = 0, bv = 0; const o = Math.round(3.9 * S); for (let l = -5000; l <= 5000; l++) { let s = 0; for (let i = 0; i < 8000; i += 2) s += y[o + i] * e[o + i + l]; if (s > bv) { bv = s; best = l; } }
+      let old = 0, tot = 0; for (let i = o; i < o + S / 2; i++) { old += y[i] * Math.sin(2 * Math.PI * 220 * i / S); tot += y[i] * y[i]; }
+      $("vfx-new").click(); await until(() => T.fixed); const orig = !$("vfx-orig").hidden; $("vfx-orig").click(); await until(() => !T.fixed && T.buf && !V.busy); const back = T.buf.getChannelData(0); let df = 0; for (let i = 0; i < d.length; i++) df = Math.max(df, Math.abs(back[i] - d[i]));
+      return { lines, dur, out, late: best / S * 1000, left: Math.abs(old) / Math.sqrt(tot * S / 4), orig, df };
+    });
+    assert.deepStrictEqual(r.lines, [[0.5, 2], [3.5, 5], [6.5, 8]]); assert.ok(Math.abs(r.dur - 9) < 0.01); assert.ok(r.out < 0.001, "outside the line changed by " + r.out);
+    assert.ok(Math.abs(r.late - 40) < 40, "timing " + r.late); assert.ok(r.left < 0.2, "old line still there: " + r.left); assert.ok(r.orig && r.df < 0.001, "undo " + r.df);
+    assert.deepStrictEqual(errs, []);
+  } finally { await close(); }
+});
+
+test("trim cuts the silence, fades shape the ends, and both are saved with the mix", async () => {
+  const { p, errs, studio, close } = await open();
+  try {
+    await studio(); const x = new Float32Array(sr * 9); for (let i = 2 * sr; i < 6 * sr; i++) x[i] = 0.3 * Math.sin(2 * Math.PI * 220 * i / sr); await p.setInputFiles("#vf-file", wavFile("song", x)); await p.waitForSelector('[data-k="fx0"]');
+    const lv = () => p.evaluate(async () => { const b = await PMTEST.vf().vfRender("all"), d = b.getChannelData(0), at = (t) => { let m = 0; for (let i = Math.round(t * b.sampleRate), e = i + 1200; i < e && i < d.length; i++) m = Math.max(m, Math.abs(d[i])); return m; }; return { dur: b.duration, a: [0.05, 0.4, 0.7, 1.2, 2.5, 3.8, 4.3].map(at) }; });
+    await p.evaluate(() => { document.getElementById("vf-trim").open = true; }); await p.click("#vf-tauto"); await p.waitForFunction(() => PMTEST.vf().VF.trim.b != null);
+    let r = await lv(); assert.ok(Math.abs(r.dur - 4.96) < 0.1, "length " + r.dur); assert.ok(r.a[0] < 0.01 && r.a[1] > 0.8 && r.a[4] > 0.8, JSON.stringify(r));
+    await p.evaluate(() => { for (const [id, v] of [["vf-fi", 1], ["vf-fo", 2]]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")); } });
+    r = await lv(); assert.ok(r.a[1] < 0.55 && r.a[1] < r.a[2] && r.a[2] < r.a[3] && r.a[5] < r.a[4] * 0.75 && r.a[6] < r.a[5], JSON.stringify(r));
+    await p.click("#vf-play"); await p.waitForFunction(() => PMTEST.vf().VF.playing); assert.ok(await p.evaluate(() => PMTEST.vf().vfNow() >= 1.7)); await p.waitForFunction(() => !PMTEST.vf().VF.playing, null, { timeout: 9000 });
+    await p.reload(); await studio(); await p.waitForSelector('[data-k="fx0"]'); assert.ok(await p.evaluate(() => { const V = PMTEST.vf().VF.trim; return V.a > 1.8 && V.fi === 1 && V.fo === 2; }));
+    await p.evaluate(() => { document.getElementById("vf-trim").open = true; }); await p.click("#vf-tx"); assert.ok((await p.textContent("#vf-trl")) === "whole mix, with fades"); assert.deepStrictEqual(errs, []);
+  } finally { await close(); }
+});

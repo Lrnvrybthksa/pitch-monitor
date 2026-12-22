@@ -27,6 +27,10 @@ hall, dreamy, doubled, telephone...), an amount, volume and left/right; voices a
 robot, in the key it hears or one you pick) and clean-up. **Record a harmony** stacks voices over the mix, placed by the audio clock;
 **Save MP3** mixes it all, or only the voices. Originals are kept as they were, on the device (IndexedDB `pitchy-vocal`).
 
+**Automatic harmony** makes a third, fifth, octave (or a whole choir) from one voice, moved along the scale of the key; these tracks
+hold no sound of their own (`src` points to the lead), so they follow it when it changes. **Fix one line** finds the sung lines, lets
+you sing one again and blends it in (the first version stays under `o:`). **Trim and fade** only changes what plays and is saved.
+
 ## Lite mode, screen and backup
 Menu › **Speed and screen**: Lite mode draws the chart 30 times a second, a little less sharp, with no blurred glows, and plays
 one instrument per melody part. On Auto it turns itself on when the device can't keep up (over 30% of pictures late, for 16 s in
@@ -48,7 +52,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/live.test.js`: live mic with music leaking in from a speaker: "Find my voice over the speakers" clearly beats the plain finder, and changes nothing with headphones.
 - `tests/save.test.js`: on a phone, an MP3 saves straight to Downloads (with a Share link beside it); pictures open the share sheet.
 - `tests/offline.test.js`: the app can be installed, opens with the internet cut or very slow, and offers a refresh when a new version is out.
-- `tests/vocal.test.js`: pitch touch-up fixes off notes at every voice height and leaves in-tune singing alone, effects match in loudness, harmonies land on time, the mix is kept and backed up.
+- `tests/vocal.test.js`: pitch touch-up fixes off notes at every voice height and leaves in-tune singing alone, effects match in loudness, harmonies land on time, automatic harmonies stay in the key, one line can be re-sung and undone, trim and fades, the mix is kept and backed up.
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
