@@ -71,6 +71,7 @@ h1 small { font-family: var(--mono); font-weight: 400; font-size: 12px; color: v
 .flat-lbl, .sharp-lbl { position: absolute; top: -18px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .flat-lbl { left: 0; } .sharp-lbl { right: 0; }
 .exhide { display: none !important; }
+#ask-box input, #goal-date { width: 100%; box-sizing: border-box; border-radius: 10px; padding: 10px; font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
 .holdbar { margin: 26px 6px 0; height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; }
 .holdbar i { display: block; height: 100%; width: 0; background: var(--good); border-radius: 4px; }
 
@@ -603,6 +604,14 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       <p class="small" id="sgm-msg" style="margin:6px 0 0"></p>
       <div id="sgm-out"></div>
       <div id="sgm-hist"></div>
+      <details class="builder" id="ask-box" style="margin:10px 0 0"><summary><b>Ask my Claude coach about a spot</b></summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+        <p class="small" id="ask-lbl" style="margin:0"></p>
+        <div class="row"><label class="fld">From (seconds)<input type="number" id="ask-a" min="0" step="0.5" inputmode="decimal"></label><label class="fld">To (seconds)<input type="number" id="ask-b" min="0" step="0.5" inputmode="decimal"></label></div>
+        <button type="button" class="ghost" id="ask-now" style="padding:8px 12px">Use where the song is now (or my loop)</button>
+        <label class="fld">Your question<input type="text" id="ask-q" maxlength="300" placeholder="Why do I go flat here?" autocomplete="off"></label>
+        <a id="ask-go" target="_blank" rel="noopener" href="https://claude.ai/new" style="display:block;text-align:center;text-decoration:none;font:700 15px var(--display);padding:12px;border-radius:14px;background:var(--accent);color:var(--accent-ink)">Copy my question and open my coach</a>
+        <p class="small" id="ask-msg" role="status" style="margin:0"></p>
+      </div></details>
     </div></details>
     <details class="builder fold" id="lr-box" hidden style="margin:0"><summary><b>Learn the song</b></summary><div style="margin-top:8px">
       <label class="check" style="margin:0"><input type="checkbox" id="lr-cr"> Call and response: listen to a line, then sing it back while the song goes silent</label>
@@ -1289,12 +1298,13 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
         <label class="check"><input type="checkbox" id="cl-ly"> Include the lyrics I pasted for this song</label>
         <p class="small" id="cl-msg" role="status" style="margin:0"></p>
         <textarea id="cl-man" rows="5" readonly hidden style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea>
-        <b>Bring the plan back</b>
-        <p class="small" style="margin:0">Copy your coach's reply in Claude and paste it here. The exercises go into your calendar, and Guided practice runs them.</p>
+        <b>Bring the reply back</b>
+        <p class="small" style="margin:0">Copy your coach's reply in Claude and paste it here. Plans go into your calendar, and homework, new exercises and questions go where they belong.</p>
         <button type="button" class="ghost" id="pl-paste" style="padding:8px 12px" hidden>Paste my coach's reply</button>
         <textarea id="pl-in" rows="3" placeholder="…or paste it here" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea>
         <div id="pl-prev" style="display:flex;flex-direction:column;gap:6px"></div>
         <b class="small">Set up (once)</b>
+        <p class="small" style="margin:0">Use your own Claude account: 1. Make a project in Claude. 2. Copy the coach instructions below into it. 3. Paste the project's link here. The link and your progress stay on this device.</p>
         <label class="fld">Link to my coach project or chat<input type="url" id="cl-url" placeholder="https://claude.ai/project/…" autocomplete="off"></label>
         <button type="button" class="ghost" id="cl-ins" style="padding:8px 12px">Copy the coach instructions for my Claude project</button>
       </div>
@@ -1338,6 +1348,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     <div id="co-top" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
     <h3 style="margin:14px 0 4px">Guided practice</h3>
     <div id="dp-card" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px"></div>
+    <h3 style="margin:14px 0 4px">How did it feel?</h3>
+    <div id="co-felt" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:8px"></div>
     <h3 style="margin:14px 0 4px">Today's plan</h3>
     <div id="co-plan" style="display:flex;flex-direction:column;gap:6px"></div>
 
@@ -2987,7 +2999,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (!curCat || pickerRender.last !== exSel.value) curCat = sel.group;
     pickerRender.last = exSel.value;
     cats.innerHTML = ""; grid.innerHTML = "";
-    var secOf = function (g) { return g === "High notes and coordination" ? "high" : MEX_GROUPS.indexOf(g) >= 0 ? "mex" : ARTIST_GROUPS.indexOf(g) >= 0 ? "artists" : /^Songs: /.test(g) ? "songs" : STYLE_GROUPS.indexOf(g) >= 0 ? "styles" : SHAPE_GROUPS.indexOf(g) >= 0 ? "shapes" : "basics"; };
+    var secOf = function (g) { return g === "From my coach" ? "mine" : g === "High notes and coordination" ? "high" : MEX_GROUPS.indexOf(g) >= 0 ? "mex" : ARTIST_GROUPS.indexOf(g) >= 0 ? "artists" : /^Songs: /.test(g) ? "songs" : STYLE_GROUPS.indexOf(g) >= 0 ? "styles" : SHAPE_GROUPS.indexOf(g) >= 0 ? "shapes" : "basics"; };
     if (!pickerRender.sec || pickerRender.curWas !== curCat) pickerRender.sec = secOf(curCat);
     pickerRender.curWas = curCat;
     var secs = $("ex-secs"); secs.innerHTML = "";
@@ -2999,7 +3011,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (vib && vbx) { var rr = $("root-sel").closest(".row"); if (rr && vbx.previousElementSibling !== rr) grid.parentNode.insertBefore(vbx, rr.nextSibling); }
     if (vbx) { if (vib) { vbx.hidden = false; if (!pickerRender.vibOpened) { vbx.open = true; pickerRender.vibOpened = true; } } else vbx.hidden = true; }
     var tb = $("tip-box"); if (tb) { if (pickerRender.sec === "high") { if (tb.previousElementSibling !== grid) grid.parentNode.insertBefore(tb, grid.nextSibling); tb.hidden = false; if (!pickerRender.tipOpened) { tb.open = true; pickerRender.tipOpened = true; } } else tb.hidden = true; }
-    [["basics", "Basics"], ["high", "High notes"], ["vib", "Vibrato and dynamics"], ["breath", "Breathing"], ["mex", "Mexican regional"], ["styles", "Genres"], ["artists", "Artist styles"], ["songs", "Song guides"], ["shapes", "Melody shapes"]].forEach(function (sc) {
+    (EX.some(function (e) { return e.cx; }) ? [["mine", "From my coach"]] : []).concat([["basics", "Basics"], ["high", "High notes"], ["vib", "Vibrato and dynamics"], ["breath", "Breathing"], ["mex", "Mexican regional"], ["styles", "Genres"], ["artists", "Artist styles"], ["songs", "Song guides"], ["shapes", "Melody shapes"]]).forEach(function (sc) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = sc[1];
       b.setAttribute("aria-pressed", String(sc[0] === pickerRender.sec));
       b.addEventListener("click", function () {
@@ -3348,7 +3360,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function exOptionsUI() {
     var d = curDef();
     $("ex-preview").disabled = !!d.ear;
-    $("ex-tip").textContent = d.tip;
+    $("ex-tip").textContent = d.tip; var cxB = $("cx-del"); if (cxB) cxB.remove(); if (d.cx) { cxB = mkBtn("Remove this exercise", function () { if (confirm("Remove " + d.name + "?")) cxDrop(d.name); }); cxB.id = "cx-del"; $("ex-tip").parentNode.insertBefore(cxB, $("ex-tip").nextSibling); }
     $("builder").hidden = !d.custom;
     rootSel.disabled = !!(d.custom || d.abs);
     harmSel.disabled = !!(d.glide || d.gen); tempoOn.disabled = !!d.glide; bpmSel.disabled = !!d.glide;
@@ -3564,7 +3576,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (ungraded() || dt > 200) return;
     var k = Math.round(ref != null ? ref : sm), jit = null;
     if (COS.prevN === k) jit = Math.min(60, Math.abs(dev - COS.prevDev) / Math.max(0.01, dt / 1000) / 20);
-    COS.prevN = k; COS.prevDev = dev; coShape(k, dev, dt);
+    COS.prevN = k; COS.prevDev = dev; coShape(k, dev, dt); if (CO.hw && CO.hw.length) hwTick(k, good, dt);
     coAdd(ref != null ? CO.n : CO.f, k, good, dev, dt, jit);
     if (!COS.ses) COS.ses = { st: Date.now(), m: {}, mode: mode }; COS.ses.mode = mode;
     coAdd(COS.ses.m, k, good, dev, dt, jit);
@@ -3742,7 +3754,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   function coCard(D) {
     D.d = Date.now(); CO.db.push(D); if (CO.db.length > 20) CO.db.shift(); CO.cnt++; coSave();
-    if (!$("panel-coach").hidden) coRender();
+    hwCheck(); if (!$("panel-coach").hidden) coRender();
     if (D.say !== "") say(D.say || [D.fix ? "" : D.good, D.fix, D.next].filter(Boolean).join(" "));
     if (!CO.set.db) return;
     var old = $("co-card"); if (old) old.remove();
@@ -3902,7 +3914,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     $("co-quote").textContent = P.quote ? "“" + P.quote + "”" : "";
     var wk = coWeekly(8), tw = wk[wk.length - 1], r = coRange();
     $("co-hello").textContent = coSay("hi") + " " + (tw.days ? "You sang on " + tw.days + (tw.days === 1 ? " day" : " days") + " this week." : "Let's get a session in today — even 10 minutes counts.") + (r ? " Your working range: " + noteLabel(r.lo) + "–" + noteLabel(r.hi) + "." : " Try Range › Find my range so I can pick the right notes for you.");
-    topRender(); dpRender();
+    topRender(); dpRender(); feltRender();
     /* plan */
     var host = $("co-plan"); host.innerHTML = "";
     coPlan().forEach(function (it, i) {
@@ -4400,6 +4412,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (td && td.sing > 0) L.push("Today: " + Math.round(td.sing / 60000) + " min singing, " + Math.round((td.good || 0) / Math.max(1, td.sing) * 100) + "% on pitch, " + (td.ex || []).length + " exercises.");
     var nd = CO.db.filter(function (D) { return D.d > since; }), show = (nd.length ? nd : CO.db).slice(-10);
     if (show.length) { L.push("", nd.length && since ? "New debriefs since my last check-in:" : "Recent debriefs:"); show.forEach(function (D) { L.push("- " + new Date(D.d).toLocaleDateString() + ", " + D.title + ": " + [D.good, D.fix, D.next].filter(Boolean).join(" ")); }); }
+    talkText(since).forEach(function (x) { L.push(x); });
     var fl = feelNow(); if (fl) L.push("My voice feels today: " + FEEL[fl].toLowerCase() + "." + (feelRun(CO.feel, Date.now()) > 2 ? " Hoarse for about " + feelRun(CO.feel, Date.now()) + " days." : ""));
     L.push("", coReport());
     if (CO.goals.length) { var SA = sgmAll(); L.push("", "Song goals:"); CO.goals.forEach(function (g) { var S = goalStat(SA[g.key], g, Date.now()); L.push("- " + g.name + ", ready by " + g.date + " (" + S.days + " days): " + S.parts.map(function (p) { return p.label + " " + (p.v == null ? "not sung yet" : p.v + "%"); }).join(", ") + "; sung through " + S.runs + " times" + (S.ready ? "; ready" : "")); }); }
@@ -4452,11 +4465,11 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       $("cl-msg").textContent = !v ? "" : u ? "Saved. The button now opens your coach." : "That isn't a claude.ai link. Copy the address of your project or chat from Claude.";
     });
     $("cl-go").addEventListener("click", function () {
-      clCopy(clText(), function (y) { $("cl-msg").textContent = y ? "Report copied. In Claude, paste it and press send." : "This browser blocked copying. Copy the text below yourself."; if (y) { CO.lk.last = Date.now(); coSave(); } });
+      clCopy(clText(), function (y) { $("cl-msg").textContent = y ? "Report copied. In Claude, paste it and press send." : "This browser blocked copying. Copy the text below yourself."; if (y) talkSent(); });
     });
     $("cl-ins").addEventListener("click", function () { clCopy(clInstructions(), function (y) { $("cl-msg").textContent = y ? "Instructions copied. Paste them into your Claude project's instructions." : "This browser blocked copying. Copy the text below yourself."; }); });
     $("cl-bk").addEventListener("click", function () { bkSave(true); $("cl-msg").textContent = "Backup file made. Attach it in your Claude chat when you want a deeper look."; });
-    if (navigator.share) { $("cl-share").hidden = false; $("cl-share").addEventListener("click", function () { navigator.share({ title: "Singing report", text: clText() }).then(function () { CO.lk.last = Date.now(); coSave(); }, function () {}); }); }
+    if (navigator.share) { $("cl-share").hidden = false; $("cl-share").addEventListener("click", function () { navigator.share({ title: "Singing report", text: clText() }).then(talkSent, function () {}); }); }
   })();
 
   /* ================= Coach, part 3: spoken tips, feel check, timing, song goals, then-and-now clips, weekly letter, plan from Claude ================= */
@@ -4633,6 +4646,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       var n = mk("div", CO_BOX); n.id = "co-nudge"; n.appendChild(mk("b", "", "Reminder: connect your Claude coach project")); var t = mk("div", "", "Copy the project's link from Claude and paste it here, so one tap takes your report there."); t.className = "small"; n.appendChild(t);
       var r = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); r.appendChild(mkBtn("Connect it", function () { coTab("chat"); $("cl-url").scrollIntoView({ block: "center" }); $("cl-url").focus(); })); r.appendChild(mkBtn("Remind me tomorrow", function () { CO.lk.snooze = Date.now() + 20 * 36e5; coSave(); topRender(); })); n.appendChild(r); host.appendChild(n);
     }
+    talkRender(host);
     if (CO.focus && Date.now() - CO.focus.d < 14 * 864e5) { var f = mk("div", CO_BOX); f.appendChild(mk("b", "", "From your Claude coach")); var ft = mk("div", "", CO.focus.t); ft.className = "small"; f.appendChild(ft); host.appendChild(f); }
     var L = CO.letters[CO.letters.length - 1];
     if (L && !L.read) { var b = letBox(L), rr = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); b.id = "co-letter"; b.style.borderColor = "var(--accent)"; if (L.ex && coEx(L.ex) >= 0) rr.appendChild(mkBtn("▶ " + L.ex, function () { L.read = 1; coSave(); coGo(L.ex, null, true); })); rr.appendChild(mkBtn("Got it", function () { L.read = 1; coSave(); topRender(); })); b.appendChild(rr); host.appendChild(b); }
@@ -4641,7 +4655,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
 
   /* ---------- a plan from Claude: paste the reply, check it, save it to the calendar ---------- */
-  var PL_ASK = "If you suggest practice, end your reply with this block so I can paste it back into my app (dates as YYYY-MM-DD, exercise names exactly as in my app, one line per exercise, a rest day as \"- Rest day\"):\nPLAN\nDAY 2026-01-05 | 19:00 | Theme\n- Exercise name | 5 min | start A3 | why, in a few words\nFOCUS: one sentence to remember";
+  var PL_ASK = "I paste your reply back into my app, and it reads lines in this format. Put the ones you want to use in a block at the end (dates as YYYY-MM-DD, exercise names exactly as in my app, or new ones you define with EXERCISE):\nPLAN\nDAY 2026-01-05 | 19:00 | Theme\n- Exercise name | 5 min | start A3 | why, in a few words\n- Rest day\nFOCUS: one sentence to remember\nHOMEWORK: A3 | 75% | by 2026-01-09   (also: exercise name | 80%, Hiss timer | 20 s, Practice | 4 days, or any task in words)\nEXERCISE: New name | steps 0 4 7 4 0 | hold 0.6 | start A3 | tip   (steps are half steps from the start note, -12 to 19, hold is seconds per note)\nASK: a question for me to answer before my next report";
   function plNorm(t) { return String(t).toLowerCase().replace(/♯/g, "#").replace(/♭/g, "b").replace(/[“”"*_`’']/g, "").replace(/[–—‑]/g, "-").replace(/\s+/g, " "); }
   function plNames() {
     var L = []; EX.forEach(function (e) { if (!e.ear && !e.call && !e.inst && e.name.length > 5) L.push([plNorm(e.name), { t: "ex", n: e.name }]); });
@@ -4660,8 +4674,12 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     return null;
   }
   function plParse(txt, now) {
-    var names = plNames(), out = { days: {}, focus: "", n: 0 }, cur = null, time = "", th = "";
-    String(txt).split(/\r?\n/).forEach(function (raw) {
+    var names = plNames(), out = { days: {}, focus: "", n: 0, hw: [], cx: [], asks: [] }, cur = null, time = "", th = "", tag = /^[\s\-•\d.)*_`]*(homework|exercise|ask)\s*[*_]*\s*:\s*[*_]*\s*(.+)$/i, lines = String(txt).split(/\r?\n/);
+    /* new exercises first, so the plan and homework can use them by name */
+    lines.forEach(function (raw) { var g = tag.exec(raw), c = g && /^exercise$/i.test(g[1]) ? cxParse(g[2]) : null; if (c) { out.cx.push(c); names.unshift([plNorm(c.name), { t: "ex", n: c.name }]); } });
+    names.sort(function (a, b) { return b[0].length - a[0].length; });
+    lines.forEach(function (raw) {
+      var g = tag.exec(raw); if (g) { var w = g[1].toLowerCase(), v = g[2].replace(/[*_`]/g, "").trim(); if (w === "homework") { out.hw.push(hwParse(v, now, names)); return; } if (w === "ask") { out.asks.push(v.slice(0, 200)); return; } if (cxParse(g[2])) return; }
       var s = plNorm(raw).trim(); if (!s) return; var f = /^\W*focus\s*:\s*(.+)/i.exec(raw.replace(/[*_`]/g, "")); if (f) { out.focus = f[1].trim().slice(0, 240); return; }
       var d = plDay(s, now), tm = /\b([01]?\d|2[0-3]):([0-5]\d)\s*(pm|am)?/.exec(s); if (d) { cur = dKey(d); time = ""; th = ""; }
       if (d && tm) { var h = +tm[1]; if (tm[3] === "pm" && h < 12) h += 12; if (tm[3] === "am" && h === 12) h = 0; time = ("0" + h).slice(-2) + ":" + tm[2]; }
@@ -4680,12 +4698,16 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   function plReview() {
     var host = $("pl-prev"), P = plParse($("pl-in").value, Date.now()), ks = Object.keys(P.days).sort(); host.innerHTML = "";
-    if (!P.n && !P.focus) { host.appendChild(mk("div", "", "I couldn't find any of the app's exercises in that. Ask your coach: “give me the plan in the PLAN format”, then paste again.")); host.firstChild.className = "small"; return; }
+    if (!P.n && !P.focus && !P.hw.length && !P.cx.length && !P.asks.length) { host.appendChild(mk("div", "", "I couldn't find any of the app's exercises in that. Ask your coach: “give me the plan in the PLAN format”, then paste again.")); host.firstChild.className = "small"; return; }
     ks.forEach(function (k) { var p = k.split("-"), b = mk("div", CO_BOX); b.appendChild(mk("b", "", new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) + (P.days[k].theme ? " · " + P.days[k].theme : ""))); P.days[k].items.forEach(function (it) { var d = mk("div", "", "• " + coItemText(it) + (it.r != null ? ", start " + noteLabel(it.r) : "")); d.className = "small"; b.appendChild(d); }); if (CO.plans[k]) { var w = mk("div", "opacity:.8", "Replaces what you had planned that day."); w.className = "small"; b.appendChild(w); } host.appendChild(b); });
+    var grp = function (t, L2) { if (!L2.length) return; var b = mk("div", CO_BOX); b.appendChild(mk("b", "", t)); L2.forEach(function (x) { var d = mk("div", "", "• " + x); d.className = "small"; b.appendChild(d); }); host.appendChild(b); };
+    grp("New exercises", P.cx.map(function (c) { return c.name + ": " + c.steps.map(function (x) { return c.root != null ? noteLabel(c.root + x) : (x > 0 ? "+" : "") + x; }).join(" "); })); grp("Homework", P.hw.map(function (h) { var p = h.by.split("-"); return hwText(h) + ", by " + new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }); })); grp("Questions for you", P.asks);
     if (P.focus) { var f = mk("div", "", "Focus: " + P.focus); f.className = "small"; host.appendChild(f); }
-    var go = mkBtn(ks.length ? "Put it in my calendar" : "Keep this focus", function () {
+    var go = mkBtn("Save it all", function () {
+      P.cx.forEach(function (c) { var old = c.name; cxAdd(c); if (c.name !== old) { ks.forEach(function (k) { P.days[k].items.forEach(function (it) { if (it.n === old) it.n = c.name; }); }); P.hw.forEach(function (h) { if (h.n === old) h.n = c.name; }); } CO.cx = CO.cx.filter(function (x) { return x.name !== c.name; }); CO.cx.push(c); if (c.root != null) CO.ad[c.name] = { root: c.root, ok: 0 }; }); while (CO.cx.length > 30) CO.cx.shift(); if (P.cx.length) cxFill();
+      P.hw.forEach(function (h) { CO.hw = CO.hw.filter(function (x) { return hwText(x) !== hwText(h); }); CO.hw.push(h); }); P.asks.forEach(function (q) { if (!CO.asks.some(function (x) { return x.q === q && !x.sent; })) CO.asks.push({ q: q, a: "", d: Date.now() }); });
       ks.forEach(function (k) { CO.plans[k] = { time: P.days[k].time || $("co-pl-time").value || "19:00", theme: P.days[k].theme, src: "claude", items: P.days[k].items }; }); if (P.focus) CO.focus = { t: P.focus, d: Date.now() };
-      coSave(); host.innerHTML = ""; $("pl-in").value = ""; if (ks.length) { var p = ks[0].split("-"); CAL.sel = ks[0]; CAL.y = +p[0]; CAL.m = +p[1] - 1; coTab("plans"); $("co-pl-msg").textContent = "Saved " + ks.length + (ks.length === 1 ? " day" : " days") + " from your Claude coach. Start any day with Guided practice in Overview."; } else { host.appendChild(mk("div", "", "Saved. It shows at the top of Overview.")); }
+      coSave(); host.innerHTML = ""; $("pl-in").value = ""; if (ks.length) { var p = ks[0].split("-"); CAL.sel = ks[0]; CAL.y = +p[0]; CAL.m = +p[1] - 1; coTab("plans"); $("co-pl-msg").textContent = "Saved " + ks.length + (ks.length === 1 ? " day" : " days") + " from your Claude coach. Start any day with Guided practice in Overview."; } else { host.appendChild(mk("div", "", "Saved. " + (P.cx.length ? "New exercises are in Exercises › From my coach. " : "") + (P.hw.length || P.asks.length || P.focus ? "The rest is at the top of Overview." : ""))); }
     }, true); go.id = "pl-save"; host.appendChild(go);
   }
   (function () {
@@ -4693,6 +4715,119 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     $("pl-in").addEventListener("input", function () { if (this.value.trim()) plReview(); else $("pl-prev").innerHTML = ""; });
     if (navigator.clipboard && navigator.clipboard.readText) { $("pl-paste").hidden = false; $("pl-paste").addEventListener("click", function () { navigator.clipboard.readText().then(function (t) { $("pl-in").value = t; plReview(); }, function () { $("pl-in").focus(); }); }); }
     $("tn-go").addEventListener("click", tnRec);
+  })();
+
+  /* ================= Coach, part 4: back and forth with the Claude coach: homework, made-for-me exercises, questions, how it felt, ask about a spot ================= */
+  CO.hw = CO.hw || []; CO.cx = CO.cx || []; CO.asks = CO.asks || []; CO.notes = CO.notes || [];
+  function hwNote(s) { var m = /^\W*([a-g])(#|b)?(\d)\b/.exec(s); if (!m) return null; var r = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + (+m[3] + 1) * 12; return r >= 28 && r <= 96 ? r : null; }
+  /* "A3 | 75% | by 2026-12-25", "Short high holds | 80% | by Friday", "Practice | 4 days | by Sunday", "Hiss timer | 20 s", or anything else (you tick it yourself) */
+  function hwParse(raw, now, names) {
+    var clean = raw.replace(/[*_`]/g, "").trim(), s = plNorm(clean).trim(), h = { at: now, by: null, kind: "own", txt: clean.split("|")[0].replace(/\s+by\s.*$/i, "").trim().slice(0, 120) }, by = /\bby (.+)$/.exec(s), d = by && plDay(by[1], now), x, m = hwNote(s);
+    if (!d) { d = new Date(now); d.setDate(d.getDate() + 7); } h.by = dKey(d); var body = by ? s.slice(0, by.index) : s;
+    var pct = /(\d\d?\d?)\s*(%|percent)/.exec(body), dy = /(\d\d?)\s*(?:x|times|days?)\b/.exec(body), sec = /(\d\d?)\s*(?:s|sec|seconds)\b/.exec(body), hit = names.filter(function (n) { var i = body.indexOf(n[0]); return i >= 0 && !/[a-z0-9]/.test(body[i - 1] || " ") && !/[a-z0-9]/.test(body[i + n[0].length] || " "); })[0];
+    if (m != null && pct) { h.kind = "note"; h.m = m; h.goal = clamp(+pct[1], 1, 100); h.log = {}; }
+    else if (hit && hit[1].t === "ex" && pct) { h.kind = "ex"; h.n = hit[1].n; h.goal = clamp(+pct[1], 1, 100); }
+    else if (hit && hit[1].t === "br" && sec && /^(hiss|tone|trill)$/.test(hit[1].id)) { h.kind = "br"; h.id = hit[1].id; h.goal = +sec[1]; }
+    else if (!hit && m == null && dy && /practi[cs]e|sing|session/.test(body)) { h.kind = "days"; h.goal = clamp(+dy[1], 1, 31); }
+    return h;
+  }
+  function hwText(h) { return h.kind === "note" ? noteLabel(h.m) + " at " + h.goal + "% on pitch" : h.kind === "ex" ? h.n + " at " + h.goal + "%" : h.kind === "br" ? BR_NAMES[h.id] + " for " + h.goal + " s" : h.kind === "days" ? "Practice on " + h.goal + (h.goal === 1 ? " day" : " days") : h.txt; }
+  /* where it stands now (null = nothing yet) */
+  function hwNow(h, C, D) {
+    if (h.kind === "note") { var ks = Object.keys(h.log || {}).sort().filter(function (k) { return h.log[k][0] >= 8000; }), l = ks.length ? h.log[ks[ks.length - 1]] : null; return l ? Math.round(l[1] / l[0] * 100) : null; }
+    if (h.kind === "ex") { var E = C.eh.filter(function (e) { return e.n === h.n && e.d >= h.at; }); return E.length ? E[E.length - 1].s : null; }
+    if (h.kind === "br") return C.br[h.id] ? +C.br[h.id].toFixed(1) : null;
+    if (h.kind === "days") { var a = dKey(new Date(h.at)), n = 0; Object.keys(D).forEach(function (k) { if (k >= a && k <= h.by && (D[k].sing || 0) > 60000) n++; }); return n; }
+    return null;
+  }
+  function hwUnit(h) { return h.kind === "br" ? " s" : h.kind === "days" ? (h.goal === 1 ? " day" : " days") : "%"; }
+  function hwCheck() {
+    var ch = 0; CO.hw.forEach(function (h) { if (h.done || h.kind === "own") return; var v = hwNow(h, CO, days); if (v != null && v >= h.goal) { h.done = Date.now(); h.v = v; ch = 1; toast("Homework done: " + hwText(h) + " ✓"); } });
+    /* finished or long past homework leaves the list after it's been in a report */
+    var n = CO.hw.length; CO.hw = CO.hw.filter(function (h) { return !(h.sent && (h.done || h.by < dKey(new Date())) && Date.now() - h.sent > 3 * 864e5); }); if (ch || n !== CO.hw.length) coSave();
+  }
+  /* every sung frame, from coTick */
+  function hwTick(k, good, dt) { for (var i = 0; i < CO.hw.length; i++) { var h = CO.hw[i]; if (h.kind !== "note" || h.done || h.m !== k) continue; var d = dKey(new Date()), l = h.log[d] || (h.log[d] = [0, 0]); l[0] += dt; if (good) l[1] += dt; } }
+  /* the exercise that works on it: {n, root} */
+  function hwEx(h) { return h.kind === "note" ? { n: "Grow and shrink one note", root: clamp(h.m - 4, 36, 72) } : h.kind === "ex" && coEx(h.n) >= 0 ? { n: h.n, root: null } : null; }
+  function hwOpen() { var t = dKey(new Date()); return CO.hw.filter(function (h) { return !h.done && h.by >= t; }); }
+
+  /* ---------- exercises your Claude coach writes for you ---------- */
+  var CX_G = "From my coach";
+  /* "Low bounce | steps 0 4 0 -1 0 | hold 0.6 | start A3 | Say mum, stay light": steps are half steps from the start note */
+  function cxParse(raw) {
+    var F = raw.replace(/[*_`]/g, "").replace(/[−–]/g, "-").split("|").map(function (x) { return x.trim(); }), st = null, o = { name: (F[0] || "").slice(0, 50), hold: 0.6, tip: "" };
+    F.slice(1).forEach(function (f) { var m; if (!st && (m = /^(?:steps?|half steps?)?\s*:?\s*(-?\d+(?:[\s,]+-?\d+)+)\s*$/i.exec(f))) st = m[1].split(/[\s,]+/).map(Number); else if ((m = /^hold\s*:?\s*(\d*\.?\d+)/i.exec(f))) o.hold = clamp(+m[1], 0.2, 8); else if ((m = /^start(?: at| on)?\s*:?\s*(.+)/i.exec(f))) { var r = hwNote(plNorm(m[1])); if (r != null) o.root = clamp(r, 36, 72); } else if (f && !/^steps/i.test(f)) o.tip = f.slice(0, 200); });
+    if (o.name.length < 3 || !st || st.length > 32 || st.some(function (x) { return x < -12 || x > 19; })) return null; o.steps = st; return o;
+  }
+  function cxAdd(o) {
+    var nm2 = o.name; EX.forEach(function (e) { if (e.name.toLowerCase() === nm2.toLowerCase() && !e.cx) o.name = (nm2 + " (coach)").slice(0, 60); });
+    for (var i = 0; i < EX.length; i++) if (EX[i].cx && EX[i].name === o.name) { EX[i].steps = o.steps; EX[i].hold = o.hold; EX[i].tip = o.tip || "Made for you by your coach."; return; }
+    EX.push({ group: CX_G, name: o.name, steps: o.steps, hold: o.hold, beats: Math.max(1, Math.round(o.hold / 0.35)), tip: o.tip || "Made for you by your coach.", cx: true });
+    if (GROUPS.indexOf(CX_G) < 0) GROUPS.unshift(CX_G);
+  }
+  function cxFill() { var was = EX[+exSel.value]; fillEx(); var i = EX.indexOf(was); if (i >= 0) exSel.value = String(i); pickerRender(); }
+  function cxDrop(name) { var i = -1; EX.forEach(function (e, j) { if (e.cx && e.name === name) i = j; }); if (i < 0) return; if (ex.state === "running") exStop(); var was = EX[+exSel.value]; if (was === EX[i]) { was = EX[0]; } EX.splice(i, 1); exSel.value = "0"; CO.cx = CO.cx.filter(function (c) { return c.name !== name; }); if (!EX.some(function (e) { return e.cx; })) { var g = GROUPS.indexOf(CX_G); if (g >= 0) GROUPS.splice(g, 1); } fillEx(); exSel.value = String(EX.indexOf(was)); pickerRender.sec = null; exSel.dispatchEvent(new Event("change")); coSave(); }
+
+  /* ---------- how did it feel? ---------- */
+  var FELT = ["Easy", "Tight on the high part", "Ran out of air", "Voice cracked", "Got tired", "Hard to hear myself"];
+  function feltRender() {
+    var host = $("co-felt"); if (!host) return; host.innerHTML = ""; var pick = {}, row = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), last = CO.notes[CO.notes.length - 1];
+    FELT.forEach(function (f) { var b = mkBtn(f, function () { pick[f] = !pick[f]; b.setAttribute("aria-pressed", String(!!pick[f])); b.style.background = pick[f] ? "var(--accent)" : ""; b.style.color = pick[f] ? "var(--accent-ink)" : ""; }); b.setAttribute("aria-pressed", "false"); row.appendChild(b); }); host.appendChild(row);
+    var inp = mk("input", "width:100%;box-sizing:border-box;border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"); inp.type = "text"; inp.id = "felt-in"; inp.maxLength = 300; inp.placeholder = "Anything else? (optional)"; inp.setAttribute("aria-label", "How it felt, in your words"); host.appendChild(inp);
+    var sv = mkBtn("Save this note", function () { var t = Object.keys(pick).filter(function (k) { return pick[k]; }).concat(inp.value.trim() || []).join(". "); if (!t) return; CO.notes.push({ d: Date.now(), t: t }); if (CO.notes.length > 60) CO.notes.shift(); coSave(); feltRender(); }); sv.id = "felt-save"; host.appendChild(sv);
+    if (last) { var p = mk("div", "", "Last note, " + new Date(last.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ": " + last.t); p.className = "small"; host.appendChild(p); }
+  }
+
+  /* ---------- homework and questions at the top of Overview ---------- */
+  function talkRender(host) {
+    hwCheck(); var Q = CO.asks.filter(function (q) { return !q.sent; }), t = dKey(new Date()), H = CO.hw;
+    if (Q.length) {
+      var b = mk("div", CO_BOX); b.id = "co-asks"; b.appendChild(mk("b", "", "Your coach asks")); Q.forEach(function (q) { var l = mk("label", "", q.q), i = mk("input", "border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"); l.className = "fld"; i.type = "text"; i.maxLength = 400; i.value = q.a || ""; i.addEventListener("input", function () { q.a = this.value; q.d2 = Date.now(); coSave(); }); l.appendChild(i); b.appendChild(l); });
+      var s = mk("div", "", "Your answers go in your next report."); s.className = "small"; b.appendChild(s); b.appendChild(mkBtn("Clear these questions", function () { CO.asks = CO.asks.filter(function (q) { return q.sent; }); coSave(); topRender(); })); host.appendChild(b);
+    }
+    if (H.length) {
+      var bx = mk("div", CO_BOX); bx.id = "co-hw"; bx.appendChild(mk("b", "", "Homework")); H.forEach(function (h) {
+        var v = h.done ? (h.v != null ? h.v : null) : hwNow(h, CO, days), p = h.by.split("-"), r = mk("div", "display:flex;gap:6px;align-items:center;font-size:14px;border-top:1px solid var(--line);padding-top:6px"), tx = mk("div", "flex:1;min-width:0"); tx.appendChild(mk("div", "", (h.done ? "✓ " : "") + hwText(h)));
+        var sub = mk("div", "", h.done ? "Done" + (v != null && h.kind !== "own" ? " (" + v + hwUnit(h) + ")" : "") + ". Your coach will see it in your next report." : (h.kind === "own" ? "" : (v == null ? "Not started" : "Now " + v + hwUnit(h)) + " · ") + (h.by < t ? "was due " : "by ") + new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })); sub.className = "small"; tx.appendChild(sub); r.appendChild(tx);
+        var e = hwEx(h); if (!h.done && e) r.appendChild(mkBtn("▶", function () { coGo(e.n, e.root, true); })); if (!h.done && h.kind === "br") r.appendChild(mkBtn("▶", function () { brOpen(h.id); })); if (!h.done && h.kind === "own") r.appendChild(mkBtn("Done", function () { h.done = Date.now(); coSave(); topRender(); }));
+        r.appendChild(mkBtn("✕", function () { CO.hw.splice(CO.hw.indexOf(h), 1); coSave(); topRender(); })); bx.appendChild(r);
+      }); host.appendChild(bx);
+    }
+  }
+  /* the lines this adds to the report; talkSent runs once the report was copied or shared */
+  function talkText(since) {
+    var L = [], q = CO.asks.filter(function (x) { return (x.a || "").trim() && !x.sent; }), n = CO.notes.filter(function (x) { return x.d > since; }), t = dKey(new Date());
+    if (q.length) { L.push("", "My answers to your questions:"); q.forEach(function (x) { L.push("- " + x.q + " → " + x.a.trim()); }); }
+    if (n.length) { L.push("", "How practice felt:"); n.slice(-8).forEach(function (x) { L.push("- " + new Date(x.d).toLocaleDateString() + ": " + x.t); }); }
+    if (CO.hw.length) { L.push("", "Homework you gave me:"); CO.hw.forEach(function (h) { var v = h.done && h.v != null ? h.v : hwNow(h, CO, days); L.push("- " + hwText(h) + " by " + h.by + ": " + (h.done ? "DONE" : h.by < t ? "not reached in time" : "still working on it") + (h.kind !== "own" && v != null ? " (" + v + hwUnit(h) + ")" : h.kind !== "own" ? " (not started)" : "")); }); }
+    if (CO.cx.length) { L.push("", "Exercises you made for me:"); CO.cx.forEach(function (c) { var E = CO.eh.filter(function (e) { return e.n === c.name; }); L.push("- " + c.name + ": " + (E.length ? E.length + (E.length === 1 ? " round" : " rounds") + ", last " + E[E.length - 1].s + "%" : "not tried yet")); }); }
+    return L;
+  }
+  function talkSent() { var now = Date.now(); CO.lk.last = now; CO.asks.forEach(function (q) { if ((q.a || "").trim()) q.sent = now; }); CO.asks = CO.asks.filter(function (q) { return !q.sent || now - q.sent < 30 * 864e5; }); CO.hw.forEach(function (h) { if (h.done || h.by < dKey(new Date())) h.sent = h.sent || now; }); coSave(); }
+
+  /* ---------- ask about one spot of the song ---------- */
+  function spotStudy(track, hop, pts, a, b) {
+    var notes = [], i, cur = null, per = {}, n = 0;
+    for (i = Math.max(0, Math.floor(a / hop)); i < Math.min(track.length, b / hop); i++) { var v = track[i], k = v == null ? null : Math.round(v); if (cur && cur.k === k) { cur.s += hop; continue; } if (cur && cur.k != null && cur.s >= 0.12) notes.push(cur); cur = { k: k, s: hop }; } if (cur && cur.k != null && cur.s >= 0.12) notes.push(cur);
+    pts.forEach(function (p) { if (p.st < a || p.st > b) return; var t = track[Math.round(p.st / hop)]; if (t == null) return; var d = p.m - t; d -= Math.round(d / 12) * 12; var k = Math.round(t), o = per[k] || (per[k] = { n: 0, ok: 0, d: [], }); o.n++; n++; if (p.ok) o.ok++; o.d.push(d * 100); });
+    return { notes: notes, mine: Object.keys(per).filter(function (k) { return per[k].n >= 4; }).map(function (k) { var o = per[k], s = o.d.sort(function (x, y) { return x - y; }); return { k: +k, pct: Math.round(o.ok / o.n * 100), med: Math.round(s[s.length >> 1]) }; }), n: n };
+  }
+  function askRange() { var a = $("ask-a"), b = $("ask-b"); if (song.loopOn && song.loopB > song.loopA) { a.value = song.loopA.toFixed(1); b.value = song.loopB.toFixed(1); } else { var t = songTime(); a.value = Math.max(0, t - 4).toFixed(1); b.value = Math.min(song.dur || t + 4, t + 4).toFixed(1); } askLbl(); }
+  function askLbl() { $("ask-lbl").textContent = "Asking about " + fmt(+$("ask-a").value) + " to " + fmt(+$("ask-b").value) + "."; }
+  function askText() {
+    var a = +$("ask-a").value, b = +$("ask-b").value, q = $("ask-q").value.trim() || "What am I doing wrong here, and how do I fix it?", r = coRange(), S = spotStudy(song.track || [], song.hop || 0.01, LR.rec, a, b), L = ["A question about one spot in a song I'm practicing in my singing app.", "", "Song: " + (song.gname || "Song") + ", " + fmt(a) + " to " + fmt(b), "My question: " + q, ""];
+    L.push("Notes the singer sings there: " + (S.notes.length ? S.notes.slice(0, 30).map(function (n) { return noteLabel(n.k) + " (" + n.s.toFixed(1) + " s)"; }).join(", ") : "none found"));
+    if (S.mine.length) { L.push("How I sang it today:"); S.mine.forEach(function (m) { L.push("- " + noteLabel(m.k) + ": " + m.pct + "% on pitch, " + (Math.abs(m.med) > 150 ? "usually on a different note" : Math.abs(m.med) < 12 ? "centered" : "about " + Math.abs(m.med) + "¢ " + (m.med < 0 ? "flat" : "sharp"))); }); } else L.push("I haven't sung this spot since I opened the app.");
+    if (SGM.secs) SGM.secs.forEach(function (s, i) { if (Math.min(s.b, b) - Math.max(s.a, a) < 1) return; var T = thTrend(thList(SGM.hist, s)); if (T) L.push("That part (" + sgmLabel(i) + ") overall: " + T.last + "% on pitch, " + T.n + (T.n === 1 ? " pass." : " passes.")); });
+    if (r) L.push("My comfortable range: " + noteLabel(r.lo) + " to " + noteLabel(r.hi) + "."); L.push("", "Keep it short. " + PL_ASK); return L.join("\n");
+  }
+  (function () {
+    CO.cx.forEach(cxAdd); if (CO.cx.length) cxFill();
+    /* picking one of these by hand starts on the note the coach chose (or moved you to) */
+    exSel.addEventListener("change", function () { var d = EX[+exSel.value], a = d && d.cx && CO.ad[d.name]; if (a && a.root != null && ex.state !== "running" && +rootSel.value !== a.root) { rootSel.value = String(a.root); rootSel.dispatchEvent(new Event("change")); } });
+    $("ask-now").addEventListener("click", askRange); ["ask-a", "ask-b"].forEach(function (id) { $(id).addEventListener("input", askLbl); }); $("ask-box").addEventListener("toggle", function () { if (this.open) askRange(); });
+    $("ask-go").addEventListener("click", function () { this.href = clUrl((CO.lk || {}).url) || "https://claude.ai/new"; clCopy(askText(), function (y) { $("ask-msg").textContent = y ? "Question copied. In Claude, paste it and press send." : "This browser blocked copying. Copy it from the box in Coach › Chat."; }); });
   })();
   function coTab(t) {
     document.querySelectorAll("#co-tabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cot") === t)); });
@@ -7808,7 +7943,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co3: function () { return { CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -18680,6 +18815,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (min > 10) br("hiss", "Wake up your air.", 60);
     var addEx = function (n, why, sec) { if (n && coEx(n) >= 0 && !(S.some(function (x) { return x.n === n; }) && !/^Cool/.test(why))) S.push({ k: "ex", n: n, why: why, s: sec }); };
     addEx("Lip trill fifth slide", "Warm up: air and voice together.", 90);
+    hwOpen().map(function (h) { return [h, hwEx(h)]; }).filter(function (x) { return x[1]; }).slice(0, 2).forEach(function (x) { if (!S.some(function (y) { return y.n === x[1].n && y.root === x[1].root; })) S.push({ k: "ex", n: x[1].n, root: x[1].root, why: "Homework: " + hwText(x[0]) + ".", s: 120 }); });
     if (ex0[0]) addEx(ex0[0].n, ex0[0].why, 120);
     if (parts.length) { pick.push(parts[0]); var p2 = parts.slice(1).filter(function (p) { return p.key === parts[0].key; })[0] || parts[1]; if (p2) pick.push(p2); }
     pick.forEach(function (p) {
