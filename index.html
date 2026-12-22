@@ -1393,6 +1393,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     <div id="co-felt" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:8px"></div>
     <h3 style="margin:14px 0 4px">Today's plan</h3>
     <div id="co-plan" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div id="co-tkbox" hidden><h3 style="margin:14px 0 4px">Is it working?</h3><div id="co-tk" style="display:flex;flex-direction:column;gap:6px"></div></div>
 
     <h3 style="margin:14px 0 4px">Strengths</h3>
     <div id="co-str" style="display:flex;flex-direction:column;gap:4px"></div>
@@ -1406,7 +1407,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
 
     <h3 style="margin:14px 0 4px">Debriefs</h3>
     <div id="co-dbs" style="display:flex;flex-direction:column;gap:6px"></div>
-    <div id="co-lets-box" hidden><h3 style="margin:14px 0 4px">Weekly letters</h3><div id="co-lets" style="display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto"></div></div>
+    <div id="co-lets-box" hidden><h3 style="margin:14px 0 4px">Weekly recaps</h3><div id="co-lets" style="display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto"></div></div>
     </div>
 
     <details class="builder" style="margin:12px 0 0"><summary><b>Coach settings</b></summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
@@ -3482,7 +3483,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function exBegin(auto) {
     var def = curDef(), rootM = +rootSel.value;
     if (auto !== true) { ex.repDir = 1; ex.repN = 0; if ($("ex-rep").value === "coach" && CO.set.ad && !def.abs && !def.custom && !def.ear) { var cr = coRoot(def); if ([].some.call(rootSel.options, function (o) { return +o.value === cr; })) { rootSel.value = String(cr); rootM = cr; } } }
-    COS.run = {};
+    COS.run = {}; ex.heard = 0; if (auto !== true) ex.micSaid = 0;
     clearTimeout(ex.repT); ex.repT = 0;
     ex.def = def; ex.kind = def.glide ? "glide" : "steps"; ex.root = rootM; ex.past = [];
     ex.hold = (def.hold || 0.7) * ((player === "guitar" || player === "bass") && def.hold > 0.45 ? 0.55 : 1);
@@ -3580,8 +3581,15 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     holdfill.style.width = clamp(ex.acc / (ex.hold * 1000), 0, 1) * 100 + "%";
     if (ex.acc >= ex.hold * 1000) exAdvance();
   }
+  /* note-by-note exercises wait for the first note, so say so when nothing is coming in */
+  function micOff() { COS.mic = null; var e = $("co-mic"); if (e) e.remove(); }
+  function micWait(now) {
+    if (SAY.on || !ex.heard || ex.heard < ex.stepStart) { if (SAY.on || !ex.heard) ex.heard = now; else ex.heard = Math.max(ex.heard, ex.stepStart); } if (COS.mic || now - ex.heard < 8000) return;
+    COS.mic = 1; var el = toast("🎤 I can't hear you. Check your mic, or get a little closer.", "Mic settings", function () { micOff(); drawerOpen(true); var d = $("mic-sel"), q = d && d.closest("details"); if (q) q.open = true; if (d) setTimeout(function () { d.scrollIntoView({ block: "center" }); }, 50); }, "co-mic"); el.insertBefore(coAvatarSmall(), el.firstChild); if (!ex.micSaid) { ex.micSaid = 1; say("I can't hear you. Check your mic."); }
+  }
   function exClock(now) {
-    if (mode !== "exercise" || ex.state !== "running") return;
+    if (mode !== "exercise" || ex.state !== "running") { if (COS.mic) micOff(); return; }
+    if (ex.kind === "steps" && !ex.tempo && !ex.def.call) micWait(now);
     if (ex.kind === "glide") {
       holdfill.style.width = clamp((now - ex.gStart) / (ex.gEnd - ex.gStart), 0, 1) * 100 + "%";
       $("ex-count").textContent = now < ex.gStart ? "Get ready" : Math.ceil((ex.gEnd - now) / 1000) + " s left";
@@ -3639,6 +3647,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     s.b += dev * dt; s.a += Math.abs(dev) * dt; if (jit != null) { s.j += jit * dt; s.jt += dt; } }
   /* called for every voiced frame from the main loop */
   function coTick(sm, ref, dev, good, dt) {
+    ex.heard = performance.now(); if (COS.mic) micOff();
     if (ungraded() || dt > 200) return;
     var k = Math.round(ref != null ? ref : sm), jit = null;
     if (COS.prevN === k) jit = Math.min(60, Math.abs(dev - COS.prevDev) / Math.max(0.01, dt / 1000) / 20);
@@ -3647,7 +3656,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (!COS.ses) COS.ses = { st: Date.now(), m: {}, mode: mode }; COS.ses.mode = mode;
     coAdd(COS.ses.m, k, good, dev, dt, jit);
     if (COS.run) coAdd(COS.run, k, good, dev, dt, jit);
-    if (performance.now() - COS.lastSave > 8000) coSave();
+    if (performance.now() - COS.lastSave > 8000) { COS.lastSave = performance.now(); window.requestIdleCallback ? requestIdleCallback(coSave, { timeout: 3000 }) : setTimeout(coSave, 0); }
   }
   function coUnvoiced() { COS.prevN = null; coGap(); }
 
@@ -3688,7 +3697,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   function coFindings() {
     var st = coMerged(), F = { str: [], weak: [], pats: [] };
-    coGroups(F);
+    coGroups(F); coSkillFind(F);
     if (!st.length) return F;
     var tot = st.reduce(function (a, x) { return a + x.t; }, 0);
     st.filter(function (x) { return x.acc >= 0.72 && x.abs < 28; }).sort(function (a, b) { return b.acc - a.acc || b.t - a.t; }).slice(0, 4).forEach(function (x) { F.str.push(noteLabel(x.m) + " is solid: " + Math.round(x.acc * 100) + "% on pitch" + (x.jit < 6 ? ", nice and steady" : "") + "."); });
@@ -3701,12 +3710,12 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (st.length >= 5) {
       var n3 = Math.max(2, Math.floor(st.length / 3)), lo = st.slice(0, n3), hi = st.slice(-n3), wavg = function (L, f) { var t = 0, s = 0; L.forEach(function (x) { t += x.t; s += f(x) * x.t; }); return t ? s / t : 0; };
       var hb = wavg(hi, function (x) { return x.bias; }), lb = wavg(lo, function (x) { return x.bias; }), ha = wavg(hi, function (x) { return x.acc; }), la = wavg(lo, function (x) { return x.acc; });
-      if (hb < -14) F.pats.push({ id: "highflat", text: "Your higher notes (" + noteLabel(hi[0].m) + " and up) tend to go flat. Usually that means pushing or a wide vowel — get lighter as you go up.", ex: ["Narrow vowel climb", "Short high holds"] });
-      else if (hb > 14) F.pats.push({ id: "highsharp", text: "Your higher notes tend to go sharp — often from squeezing or too much air. Come in from above and keep it light.", ex: ["Come in from the top", "Siren through the break (oo / ng)"] });
-      if (lb < -14) F.pats.push({ id: "lowflat", text: "Low notes (" + noteLabel(lo[lo.length - 1].m) + " and down) sag flat. Keep a little more energy and brightness down low.", ex: ["Grow and shrink one note"] });
-      if (la - ha > 0.15) F.pats.push({ id: "highacc", text: "You're about " + Math.round((la - ha) * 100) + "% more accurate low than high. High notes are the main thing to build.", ex: ["1-5-8-5-1 on goog", "Short high holds"] });
+      var hk = "r" + hi[0].m + "-" + hi[hi.length - 1].m; if (hb < -14) F.pats.push({ id: "highflat", k: hk, text: "Your higher notes (" + noteLabel(hi[0].m) + " and up) tend to go flat. Usually that means pushing or a wide vowel — get lighter as you go up.", ex: ["Narrow vowel climb", "Short high holds"] });
+      else if (hb > 14) F.pats.push({ id: "highsharp", k: hk, text: "Your higher notes tend to go sharp — often from squeezing or too much air. Come in from above and keep it light.", ex: ["Come in from the top", "Siren through the break (oo / ng)"] });
+      if (lb < -14) F.pats.push({ id: "lowflat", k: "r" + lo[0].m + "-" + lo[lo.length - 1].m, text: "Low notes (" + noteLabel(lo[lo.length - 1].m) + " and down) sag flat. Keep a little more energy and brightness down low.", ex: ["Grow and shrink one note"] });
+      if (la - ha > 0.15) F.pats.push({ id: "highacc", k: hk, text: "You're about " + Math.round((la - ha) * 100) + "% more accurate low than high. High notes are the main thing to build.", ex: ["1-5-8-5-1 on goog", "Short high holds"] });
       var brk = st.filter(function (x) { return x.m >= 63 && x.m <= 69; }), rest = st.filter(function (x) { return x.m < 63 || x.m > 69; });
-      if (brk.length >= 2 && rest.length >= 2 && wavg(rest, function (x) { return x.acc; }) - wavg(brk, function (x) { return x.acc; }) > 0.12) F.pats.push({ id: "break", text: "Around " + noteLabel(63) + "–" + noteLabel(69) + " (where many voices switch) you're less accurate. Smooth out the switch.", ex: ["Siren through the break (oo / ng)", "Even volume across the flip"] });
+      if (brk.length >= 2 && rest.length >= 2 && wavg(rest, function (x) { return x.acc; }) - wavg(brk, function (x) { return x.acc; }) > 0.12) F.pats.push({ id: "break", k: "r63-69", text: "Around " + noteLabel(63) + "–" + noteLabel(69) + " (where many voices switch) you're less accurate. Smooth out the switch.", ex: ["Siren through the break (oo / ng)", "Even volume across the flip"] });
       var jit = wavg(st, function (x) { return x.jit; });
       if (jit > 8) F.pats.push({ id: "shaky", text: "Held notes shake a bit. Steady air and long tones will calm them.", ex: ["Grow and shrink one note", "Lip trill fifth slide"] });
       else if (jit < 4.5 && tot > 120000) F.str.push("Your held notes are steady — good breath control.");
@@ -3905,7 +3914,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       if (VT.length) { var tl = VT.filter(function (v) { return v.k === "tone"; })[0], sl = VT.filter(function (v) { return v.k === "strain"; })[0]; if (tl) D.good += " " + tl.text; if (sl) D.fix = (D.fix ? D.fix + " " : coSay("fix") + " ") + sl.text; }
       if (dyn != null && dyn < 5) D.next = coSay("next") + " add some soft and loud — you stayed at one volume (" + Math.round(dyn) + " dB range).";
       var F = coFindings(), p = F.pats[0];
-      if (!D.next) D.next = coSay("next") + " " + (p && p.ex.length ? p.ex[0] + " — it targets " + (p.id === "break" ? "the switch in your voice" : p.id === "shaky" ? "steady held notes" : "your high notes") + "." : "an exercise from Today's plan in the Coach tab.");
+      if (!D.next) D.next = coSay("next") + " " + (p && p.ex.length ? p.ex[0] + " — it targets " + ({ "break": "the switch in your voice", shaky: "steady held notes", lowflat: "your low notes", sk_timing: "your timing", sk_notes: "landing the right notes", sk_steady: "steady held notes", sk_pitch: "staying centered", vib: "your vibrato" }[p.id] || "your high notes") + "." : "an exercise from Today's plan in the Coach tab.");
       if (p && p.ex.length && !D.act) D.act = { label: "▶ " + p.ex[0], ex: p.ex[0] };
     }
     coCard(D);
@@ -3957,6 +3966,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var nm = document.createElement("b"); nm.textContent = CO.p.name; top.appendChild(nm);
     var x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = "✕"; x.style.cssText = "margin-left:auto;width:auto;min-height:0;padding:4px 10px"; x.addEventListener("click", function () { el.remove(); }); top.appendChild(x); el.appendChild(top);
     var add = function (t) { var p = document.createElement("div"); p.className = "small"; p.style.lineHeight = "1.4"; p.textContent = t; el.appendChild(p); };
+    letCheck(); var wl = CO.letters[CO.letters.length - 1]; if (wl && !wl.read) add("📬 Your weekly recap is ready. It's at the top of the Coach tab.");
     add("💡 " + T.tip); if (T.extra) add("📊 " + T.extra);
     if (last && Date.now() - last.d < 864e5 * 2) add("📝 Last debrief: " + (last.fix || last.next || last.good));
     var row = document.createElement("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
@@ -3966,33 +3976,89 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     el.appendChild(row); document.body.appendChild(el);
   }
   /* ---------- Coach tab ---------- */
+  /* ---------- the whole picture: scores from songs and takes, vibrato too ---------- */
+  function coSkills(a, b) {
+    var Q = vzHist(function (x) { return x.p && x.d > a && x.d <= b; }), A = [].concat.apply([], Q.ks.map(function (k) { return Q.H[k]; })), o = { n: A.length }; Object.keys(SCO_L).forEach(function (p) { var v = A.map(function (x) { return x.p[p]; }).filter(function (y) { return y != null; }); o[p] = v.length >= 2 ? Math.round(vzAvg(v)) : null; });
+    var V = A.map(function (x) { return x.vb; }).filter(function (v) { return Array.isArray(v) && v[3] >= 2; }); if (V.length >= 3) o.vib = { rate: vzAvg(V.map(function (v) { return v[0]; })) / 10, even: Math.round(vzAvg(V.map(function (v) { return v[2]; }))) }; return o;
+  }
+  var CO_SK = { timing: ["Timing is", "Tap the beat and say the words in time first, then sing them.", ["Staccato fifths", "Turn pattern"]], notes: ["Landing on the right notes is", "Hum the jump first, slowly, then sing it.", ["Interval ladder", "Step and skip"]], steady: ["Holding notes steady is", "Calm, even air on long notes helps.", ["Long tone", "Grow and shrink one note"]], pitch: ["Staying centered on the note is", "Go slower and lighter, and listen for the note before you sing it.", ["Five-note scale", "Long tones 1-3-5"]] };
+  function coSkillFind(F) {
+    var S = coSkills(Date.now() - 30 * 864e5, Date.now()), I = Object.keys(SCO_L).filter(function (p) { return S[p] != null; }).sort(function (a, b) { return S[a] - S[b]; }), lo = I[0], hi = I[I.length - 1]; if (S.n < 3 || I.length < 2) return;
+    if (S[hi] >= 80) F.str.push(SCO_L[hi] + (hi === "notes" ? " are" : " is") + " your strongest skill lately: " + S[hi] + " out of 100.");
+    if (S[lo] < 75 && S[hi] - S[lo] >= 8) F.pats.push({ id: "sk_" + lo, k: "sk_" + lo, text: CO_SK[lo][0] + " your weakest skill lately (" + S[lo] + " out of 100). " + CO_SK[lo][1], ex: CO_SK[lo][2] });
+    if (S.vib) { if (S.vib.even < 60) F.pats.push({ id: "vib", text: "Your vibrato is a bit uneven lately. Slow, relaxed waves on one long note help.", ex: ["Long tone", "Grow and shrink one note"] }); else if (S.vib.even >= 80 && S.vib.rate >= 4.5 && S.vib.rate <= 7) F.str.push("Your vibrato is nice and even, about " + S.vib.rate.toFixed(1) + " waves a second."); }
+  }
+  /* ---------- one hard spot from a song you've been singing, for today's plan ---------- */
+  function coLean(k, a, b) { var S = lnAll()[k], T = S && (S.l || S.f), d = []; if (!T || !S.r) return 0; var R0 = lnDec(S.r), X = lnDec(T.l); for (var i = Math.round(a * 10); i < b * 10; i++) if (R0[i] > 0 && X[i] > 0 && Math.abs(X[i] - R0[i]) < 3) d.push(X[i] - R0[i]); return d.length < 10 ? 0 : lnMid(d); }
+  function coSpot() {
+    var Q = vzHist(function (x) { return typeof x.w === "string" && x.w; }), best = null, now = Date.now(); Q.ks.filter(function (k) { return /^song:/.test(k); }).slice(0, 6).forEach(function (k) {
+      var L = Q.H[k].slice(-12), ago = (now - L[L.length - 1].d) / 864e5; if (L.length < 2 || ago > 30) return; var W = vzWeak(L), s = W.spots[0]; if (!s) return; var w = s.s / (1 + Math.max(0, ago) / 7); if (best && best.w >= w) return;
+      best = { w: w, k: k, n: vzSongName(k), a: s.a * 5, b: s.b * 5, v: Math.round(vzAvg(W.near.slice(s.a, s.b)) * 100), c: Math.min(3, L.length), l: Math.round(coLean(k, s.a * 5, s.b * 5) * 100) };
+    }); return best;
+  }
+  function coSpotToday() {
+    if (feelNow() === "sore") return null; coPlan(); var T = CO.tp, sp = T.spot; if (!sp) { sp = T.spot = coSpot(); if (!sp) return null; sp.at = Date.now(); coSave(); }
+    if (!sp.done) (scoHist()[sp.k] || []).forEach(function (x) { if (!(x.d > sp.at) || typeof x.w !== "string") return; var v = []; for (var i = sp.a / 5; i < sp.b / 5; i++) { var q = vzVal(x, i); if (q != null && q >= 0) v.push(q); } if (v.length) { sp.done = x.d; sp.now = Math.round(vzAvg(v) * 100); } }); return sp;
+  }
+  function coSpotWhy(sp) { return sp.done ? "You got " + sp.now + " out of 100 there today" + (sp.now >= sp.v + 3 ? ", up from " + sp.v + "." : ". It was " + sp.v + " before.") : "Your hardest part in the last " + sp.c + " takes: " + sp.v + " out of 100" + (sp.l <= -25 ? ", and a bit low" : sp.l >= 25 ? ", and a bit high" : "") + "."; }
+  function coSpotGo(sp) {
+    var nm = sp.k.slice(5), go = function () { coLoopSpot(sp.a - 0.5, sp.b + 0.5); }; clearInterval(COS.spI); if (song.buf && ssKey() === nm) { go(); return; }
+    var wait = function () { var t = Date.now(); clearInterval(COS.spI); COS.spI = setInterval(function () { if (Date.now() - t > 18e4) clearInterval(COS.spI); else if (song.buf && ssKey() === nm && !$("song-player").hidden) { clearInterval(COS.spI); go(); } }, 400); };
+    fdbAll("recent").then(function (A) { var f = A.filter(function (x) { return x.name.replace(/\.[^.]+$/, "").slice(0, 60) === nm; })[0]; if (!f) throw 0; goTab("song"); return recentFile(f.id).then(function (q) { songLoadFile(q, f.label); wait(); }); }).then(null, function () { goTab("song"); wait(); toast("Open “" + sp.n + "” here, and I'll loop " + fmt(sp.a) + " to " + fmt(sp.b) + " for you."); });
+  }
+  /* ---------- did it work? what a note or a skill was when we started on it, and what it is after some rounds ---------- */
+  function tkVal(k) {
+    if (/^sk_/.test(k)) { var S = coSkills(Date.now() - 10 * 864e5, Date.now()); return S.n >= 2 ? S[k.slice(3)] : null; }
+    var m = k.slice(1).split("-"), t = 0, o = 0; coMerged().forEach(function (x) { if (x.m >= +m[0] && x.m <= +(m[1] || m[0])) { t += x.t; o += x.acc * x.t; } }); return t >= 3000 ? Math.round(o / t * 100) : null;
+  }
+  function tkName(k) { if (/^sk_/.test(k)) return SCO_L[k.slice(3)].toLowerCase(); var m = k.slice(1).split("-"); return noteLabel(+m[0]) + (m[1] && m[1] !== m[0] ? " to " + noteLabel(+m[1]) : ""); }
+  function tkPlan(k, name) {
+    if (!k) return; var A = CO.tk || (CO.tk = []), t = A.filter(function (x) { return x.k === k && !x.done; })[0]; if (!t) { var v = tkVal(k); if (v == null) return; t = { k: k, was: v, d: Date.now(), ex: [] }; A.push(t); if (A.length > 24) A.shift(); } if (t.ex.indexOf(name) < 0) t.ex.push(name);
+  }
+  function tkRounds(t) { return CO.eh.filter(function (e) { return e.d >= t.d && !e.p && t.ex.indexOf(e.n) >= 0; }).length; }
+  function tkCheck() {
+    var now = Date.now(), ch = 0; (CO.tk || []).forEach(function (t) {
+      if (t.done) return; var dy = (now - t.d) / 864e5, n = tkRounds(t), v; if (dy > 45 && n < 3) { t.done = now; t.r = "old"; ch = 1; return; } if (dy < 7 || n < 3 || (v = tkVal(t.k)) == null) return;
+      if (v - t.was >= 6) t.r = "yes"; else if (dy >= 14) t.r = "no"; else return; t.ex = t.ex.filter(function (e) { return CO.eh.some(function (q) { return q.n === e && q.d >= t.d && !q.p; }); }); t.done = now; t.now = v; t.n = n; ch = 1; if (t.r === "no") { CO.av = CO.av || {}; t.ex.forEach(function (e) { CO.av[e] = now; }); }
+    }); if (ch) coSave();
+  }
+  function tkText(t) {
+    var u = /^sk_/.test(t.k) ? "" : "%", nm = tkName(t.k), N = nm.charAt(0).toUpperCase() + nm.slice(1), dy = Math.round(((t.done || Date.now()) - t.d) / 864e5), ex = t.ex.slice(0, 2).join(" and ");
+    if (t.r === "yes") return "📈 " + N + " went from " + t.was + u + " to " + t.now + u + " in " + dy + " days, while you practiced " + ex + " (" + t.n + " rounds). Keep going!";
+    if (t.r === "no") return "🔄 " + N + (t.now < t.was - 3 ? " went from " + t.was + u + " to " + t.now + u : " is still around " + t.now + u) + " after " + t.n + " rounds of " + ex + ". I'm giving you different exercises for it.";
+    var v = tkVal(t.k); return "⏳ " + N + ": " + t.was + u + " when we started" + (v != null && dy >= 1 ? ", " + v + u + " now" : "") + ". " + (dy < 7 ? "I'll check in " + (7 - dy) + (7 - dy === 1 ? " day" : " days") + " if " + ex + " helps." : tkRounds(t) < 3 ? "Do a few more rounds of " + ex + " so I can tell if it helps." : "Not enough change yet to call it. I'll keep watching.");
+  }
+  function tkRender() {
+    var h = $("co-tk"); h.innerHTML = ""; tkCheck(); var A = (CO.tk || []).filter(function (t) { return t.r !== "old" && (t.done ? Date.now() - t.done < 14 * 864e5 : !CO.tk.some(function (q) { return q.k === t.k && q.done && Date.now() - q.done < 3 * 864e5; })); }).sort(function (a, b) { return (b.done || 0) - (a.done || 0) || a.d - b.d; }).slice(0, 5); $("co-tkbox").hidden = !A.length; A.forEach(function (t) { smallP(h, tkText(t)); });
+  }
   /* exercises that help the same thing; the plan takes turns inside each group */
   var CO_POOL = {
     warm: ["Lip trill fifth slide", "Five-note scale", "Descending five", "Siren slide", "Lip trill ladder", "Long tone"],
     flat: ["Narrow vowel climb", "Short high holds", "Climb higher", "1-5-8-5-1 on goog"], sharp: ["Come in from the top", "Top-down octave", "5-4-3-2-1 drop"],
     steady: ["Grow and shrink one note", "Long tone", "Long tones 1-3-5", "Slow slide up"], low: ["Grow and shrink one note", "Reach lower", "Long tones 1-3-5", "5-4-3-2-1 drop"],
     brk: ["Siren through the break (oo / ng)", "Even volume across the flip", "Octave slide", "Siren slide"], range: ["1-5-8-5-1 on goog", "Climb higher", "Short high holds", "Nine-note scale", "Octave and a ninth arpeggio"],
+    time: ["Staccato fifths", "Turn pattern", "Step and skip", "Pentatonic run"], notes: ["Interval ladder", "Step and skip", "Sixth leaps", "Minor arpeggio"],
     move: ["Staccato fifths", "Step and skip", "Turn pattern", "Pentatonic run", "Interval ladder", "Rising sequence", "Sixth leaps", "Minor arpeggio"]
-  }, CO_PATPOOL = { highflat: "flat", highsharp: "sharp", lowflat: "low", highacc: "range", "break": "brk", shaky: "steady" };
+  }, CO_PATPOOL = { highflat: "flat", highsharp: "sharp", lowflat: "low", highacc: "range", "break": "brk", shaky: "steady", sk_timing: "time", sk_notes: "notes", sk_steady: "steady", sk_pitch: "steady", vib: "steady" };
   /* who's next in a group: not done lately first, shaky ones come back, ones you've got (88%+) step aside */
   function coNext(pool, used, day) {
     var best = null, bs = -99; pool.forEach(function (n) {
       if (used[n] || coEx(n) < 0) return; var H = CO.eh.filter(function (e) { return e.n === n && !e.p; }), L = H.slice(-3), h = 0, i, k = day + n; for (i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 9973;
-      var sc = Math.min(7, H.length ? (Date.now() - H[H.length - 1].d) / 864e5 : 7) + h / 9973 * 2; if (L.length) { var a = L.reduce(function (x, e) { return x + e.s; }, 0) / L.length; sc += a >= 88 ? -3 : a < 70 ? 2 : 0; } if (sc > bs) { bs = sc; best = n; }
+      var sc = Math.min(7, H.length ? (Date.now() - H[H.length - 1].d) / 864e5 : 7) + h / 9973 * 2; if (L.length) { var a = L.reduce(function (x, e) { return x + e.s; }, 0) / L.length; sc += a >= 88 ? -3 : a < 70 ? 2 : 0; } if (CO.av && Date.now() - CO.av[n] < 30 * 864e5) sc -= 6; if (sc > bs) { bs = sc; best = n; }
     }); return best;
   }
   /* today's list: made once a day, ticks off what you've done, and adds a new one whenever the list is finished */
   function coPlan() {
     var day = dKey(new Date()), T = CO.tp, d0 = new Date(); d0.setHours(0, 0, 0, 0); var known = coMerged().length > 0, sore = feelNow() === "sore";
     var ran = function (n) { return CO.eh.some(function (e) { return e.n === n && e.d >= Math.max(+d0, T.at || 0) && !e.p; }); };
-    if (!T || T.d !== day || (!T.known && known && !T.L.some(function (x) { return x.done; })) || T.sore !== sore) { T = CO.tp = { d: day, L: [], known: known, sore: sore, at: 0 }; }
+    if (!T || T.d !== day || (!T.known && known && !T.L.some(function (x) { return x.done; })) || T.sore !== sore) { tkCheck(); T = CO.tp = { d: day, L: [], known: known, sore: sore, at: 0 }; }
     var used = {}; T.L = T.L.filter(function (x) { return coEx(x.n) >= 0; }); T.L.forEach(function (x) { used[x.n] = 1; if (!x.done && ran(x.n)) x.done = Date.now(); });
-    var F = null, add = function (pool, why, root) { var n = coNext(CO_POOL[pool], used, day); if (!n) return false; used[n] = 1; var x = { n: n, why: why, pool: pool }; if (root != null && /^(Grow and shrink one note|Long tone)$/.test(n)) x.root = root; T.L.push(x); return true; };
+    var F = null, add = function (pool, why, root, key) { var n = coNext(CO_POOL[pool], used, day); if (!n) return false; used[n] = 1; var x = { n: n, why: why, pool: pool }; if (root != null && /^(Grow and shrink one note|Long tone)$/.test(n)) x.root = root; T.L.push(x); tkPlan(key, n); return true; };
     var need = T.L.length < 3 ? 3 : T.L.every(function (x) { return x.done; }) ? T.L.length + 1 : 0;
     if (need) {
       F = coFindings(); if (!T.L.length) add("warm", "Warm-up: gets air and voice working together."); if (sore) need = Math.min(need, 1);
-      var W = []; F.pats.forEach(function (p) { if (CO_PATPOOL[p.id]) W.push([CO_PATPOOL[p.id], p.text.split(". ")[0] + "."]); }); F.weak.forEach(function (w) { W.push([w.kind, "For " + noteLabel(w.m) + ", which needs work.", w.m]); }); W.push(["range", "Builds range step by step."], ["move", "Quick, clean note changes."], ["brk", "Smooths the switch between chest and head voice."], ["steady", "Calm, even air."]);
-      var cnt = {}; T.L.forEach(function (x) { cnt[x.pool] = (cnt[x.pool] || 0) + 1; }); var g = 0; while (T.L.length < need && g++ < 30) { var c = W.slice().sort(function (a, b) { return (cnt[a[0]] || 0) - (cnt[b[0]] || 0) || W.indexOf(a) - W.indexOf(b); }), ok = false, i; for (i = 0; i < c.length && !ok; i++) if (add(c[i][0], c[i][1], c[i][2])) { cnt[c[i][0]] = (cnt[c[i][0]] || 0) + 1; ok = true; } if (!ok) break; }
+      var W = []; F.pats.forEach(function (p) { if (CO_PATPOOL[p.id]) W.push([CO_PATPOOL[p.id], p.text.split(". ")[0] + ".", null, p.k]); }); F.weak.forEach(function (w) { W.push([w.kind, "For " + noteLabel(w.m) + ", which needs work.", w.m, "n" + w.m]); }); W.push(["range", "Builds range step by step."], ["move", "Quick, clean note changes."], ["brk", "Smooths the switch between chest and head voice."], ["steady", "Calm, even air."]);
+      var cnt = {}; T.L.forEach(function (x) { cnt[x.pool] = (cnt[x.pool] || 0) + 1; }); var g = 0; while (T.L.length < need && g++ < 30) { var c = W.slice().sort(function (a, b) { return (cnt[a[0]] || 0) - (cnt[b[0]] || 0) || W.indexOf(a) - W.indexOf(b); }), ok = false, i; for (i = 0; i < c.length && !ok; i++) if (add(c[i][0], c[i][1], c[i][2], c[i][3])) { cnt[c[i][0]] = (cnt[c[i][0]] || 0) + 1; ok = true; } if (!ok) break; }
       coSave();
     }
     return T.L.slice();
@@ -4018,6 +4084,10 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:6px 12px"; b.textContent = it.done ? "Again" : "▶ Do it"; b.addEventListener("click", function () { coGo(it.n, it.root, true); });
       d.appendChild(t); d.appendChild(b); host.appendChild(d);
     });
+    var sp = coSpotToday(); if (sp) {
+      var sd = document.createElement("div"), st0 = document.createElement("div"), sb = mkBtn(sp.done ? "Again" : "🔁 Loop it", function () { coSpotGo(sp); }); sd.id = "co-spot"; sd.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center" + (sp.done ? ";opacity:.6" : ""); st0.style.cssText = "flex:1;min-width:0;overflow-wrap:anywhere"; st0.appendChild(mk("b", "", (sp.done ? "✅ " : "🎵 ") + sp.n + ", " + fmt(sp.a) + " to " + fmt(sp.b))); smallP(st0, coSpotWhy(sp)); sd.appendChild(st0); sd.appendChild(sb); host.appendChild(sd);
+    }
+    tkRender();
     /* strengths / weaknesses */
     var F = coFindings(), S = $("co-str"), W = $("co-weak"); S.innerHTML = ""; W.innerHTML = "";
     var line = function (h, txt) { var p = document.createElement("div"); p.className = "small"; p.textContent = txt; h.appendChild(p); return p; };
@@ -4602,7 +4672,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var all = voxAll(), D = voxDef(), v = null, o = { lang: "en-US", rate: 1.02, pitch: 1, v: null }; if (CO.set.vox === "own") v = all.filter(function (x) { return x.voiceURI === CO.set.voxU; })[0] || null; else if (D) { var F = voxFind(D, all); v = F && F.v; o.lang = D[2][0]; o.rate = D[4]; o.pitch = D[5]; if (!v && all.length) o.lang = "en-US"; if (F && D[3] === "f" && F.sex === "m") o.pitch = 1.3; }
     if (v) { o.v = v; o.lang = voxLang(v.lang); } o.rate *= CO.set.voxR || 1; o.pitch = clamp(o.pitch * (CO.set.voxP || 1), 0.5, 1.8); o.foreign = !/^en/i.test(o.lang); return o;
   }
-  function voxTry() { var was = CO.set.say; CO.set.say = "all"; say("Hi, I'm " + CO.p.name + ". Drop your shoulders, take a breath, and sing A3 for me. That was 85% on pitch!"); CO.set.say = was; }
+  function sayNow(t) { var was = CO.set.say; CO.set.say = "all"; var p = say(t); CO.set.say = was; return p; }
+  function voxTry() { sayNow("Hi, I'm " + CO.p.name + ". Drop your shoulders, take a breath, and sing A3 for me. That was 85% on pitch!"); }
   function voxRender() {
     var h = $("vox-body"); if (!h) return; h.innerHTML = ""; var all = voxAll(), D = voxDef(); if (!window.speechSynthesis) { smallP(h, "This browser can't speak."); return; }
     smallP(h, "Tap one to hear it. The voices come from your device, so the same choice can sound different on your phone and tablet."); var g = mk("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Coach's voice");
@@ -4763,14 +4834,22 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (p) { L.focus = p.text; L.ex = p.ex[0]; } else if (w) { L.focus = noteLabel(w.m) + ". " + (w.kind === "flat" ? "It leans flat, so get lighter on it." : w.kind === "sharp" ? "It leans sharp, so relax into it." : "Hum it first, then hold it calmly."); L.ex = w.kind === "steady" ? "Grow and shrink one note" : w.kind === "flat" ? "Narrow vowel climb" : "Come in from the top"; } else L.focus = "Show up on three days, even for ten minutes.";
     return L;
   }
+  /* the week's songs, skills and what worked */
+  function letMore(L, a, b, c) {
+    var Q = vzHist(function (x) { return x.d >= a && x.d < c && typeof x.s === "number"; }), n = 0, up = null, top = null, avg = function (l) { return Math.round(vzAvg(l.map(function (x) { return x.s; }))); };
+    Q.ks.forEach(function (k) { var A = Q.H[k].filter(function (x) { return x.d >= b; }), B = Q.H[k].filter(function (x) { return x.d < b; }); if (!A.length) return; n += A.length; if (!/^song:/.test(k)) return; var m = Math.max.apply(null, A.map(function (x) { return x.s; })); if (!top || m > top.m) top = { m: m, k: k }; if (B.length && avg(A) - avg(B) >= 3 && (!up || avg(A) - avg(B) > up.d)) up = { d: avg(A) - avg(B), a: avg(B), b: avg(A), k: k }; });
+    if (n) L.song = n + (n === 1 ? " take" : " takes") + " scored." + (up ? " “" + vzSongName(up.k) + "” went up from " + up.a + " to " + up.b + "." : top ? " Your best was “" + vzSongName(top.k) + "”, " + top.m + " out of 100." : "");
+    var S = coSkills(b, c), O = coSkills(a, b), best = null; if (S.n >= 2 && O.n >= 2) { Object.keys(SCO_L).forEach(function (p) { if (S[p] != null && O[p] != null && S[p] - O[p] >= 4 && (!best || S[p] - O[p] > S[best] - O[best])) best = p; }); if (best) L.skill = SCO_L[best] + " went up from " + O[best] + " to " + S[best] + "."; }
+    tkCheck(); var w = (CO.tk || []).filter(function (t) { return t.r === "yes" && t.done >= b; })[0]; if (w) L.work = tkText(w); var sp = coSpot(); if (sp) L.spot = "Song spot to fix: “" + sp.n + "”, " + fmt(sp.a) + " to " + fmt(sp.b) + ".";
+  }
   function letCheck(now) { var days = dAll();
     var w0 = wkStart(now || Date.now()), k = dKey(w0); if (CO.letWk === k) return; var p1 = new Date(w0), p2 = new Date(w0); p1.setDate(p1.getDate() - 7); p2.setDate(p2.getDate() - 14);
-    var A = wkSum(days, p1), B = wkSum(days, p2), is = letSnap(); if (CO.letWk || A.days) { var L = letWrite(A, B, CO.snap, is, coFindings()); L.wk = dKey(p1); L.d = Date.now(); CO.letters.push(L); if (CO.letters.length > 12) CO.letters.shift(); }
+    var A = wkSum(days, p1), B = wkSum(days, p2), is = letSnap(); if (CO.letWk || A.days) { var L = letWrite(A, B, CO.snap, is, coFindings()); L.wk = dKey(p1); L.d = Date.now(); letMore(L, +p2, +p1, +w0); CO.letters.push(L); if (CO.letters.length > 12) CO.letters.shift(); }
     CO.letWk = k; CO.snap = is; coSave();
   }
   function letBox(L) {
     var b = mk("div", CO_BOX), p = L.wk.split("-"); b.appendChild(mk("b", "", "Week of " + new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { month: "long", day: "numeric" })));
-    [L.hi, L.up, L.down, L.focus && "This week's focus: " + L.focus].forEach(function (t) { if (t) { var x = mk("div", "line-height:1.45", t); x.className = "small"; b.appendChild(x); } }); var s = mk("div", "font-style:italic", "— " + CO.p.name); s.className = "small"; b.appendChild(s); return b;
+    [L.hi, L.up, L.song, L.skill, L.work, L.down, L.focus && "This week's focus: " + L.focus, L.spot].forEach(function (t) { if (t) { var x = mk("div", "line-height:1.45", t); x.className = "small"; b.appendChild(x); } }); var s = mk("div", "font-style:italic", "— " + CO.p.name); s.className = "small"; b.appendChild(s); return b;
   }
   function topRender() {
     var host = $("co-top"); if (!host) return; host.innerHTML = ""; letCheck();
@@ -4782,7 +4861,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var LT = lvlTip(); if (LT && LT.to > CO.set.lvl) { var lb = mk("div", CO_BOX); lb.id = "co-lvl"; lb.appendChild(mk("b", "", "Ready for the next level")); smallP(lb, "You're averaging " + LT.a + "% on " + LEVELS[CO.set.lvl][0] + "."); lb.appendChild(mkBtn("Go to " + LEVELS[LT.to][0], function () { lvlSet(LT.to); topRender(); })); host.appendChild(lb); }
     if (CO.focus && Date.now() - CO.focus.d < 14 * 864e5) { var f = mk("div", CO_BOX); f.appendChild(mk("b", "", "From your Claude coach")); var ft = mk("div", "", CO.focus.t); ft.className = "small"; f.appendChild(ft); host.appendChild(f); }
     var L = CO.letters[CO.letters.length - 1];
-    if (L && !L.read) { var b = letBox(L), rr = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); b.id = "co-letter"; b.style.borderColor = "var(--accent)"; if (L.ex && coEx(L.ex) >= 0) rr.appendChild(mkBtn("▶ " + L.ex, function () { L.read = 1; coSave(); coGo(L.ex, null, true); })); rr.appendChild(mkBtn("Got it", function () { L.read = 1; coSave(); topRender(); })); b.appendChild(rr); host.appendChild(b); }
+    if (L && !L.read) { var b = letBox(L), rr = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); b.id = "co-letter"; b.style.borderColor = "var(--accent)"; if (L.ex && coEx(L.ex) >= 0) rr.appendChild(mkBtn("▶ " + L.ex, function () { L.read = 1; coSave(); coGo(L.ex, null, true); })); rr.appendChild(mkBtn("🔊 Read it to me", function () { sayNow([L.hi, L.up, L.song, L.skill, L.focus && "This week's focus: " + L.focus].filter(Boolean).join(" ")); })); rr.appendChild(mkBtn("Got it", function () { L.read = 1; coSave(); topRender(); })); b.appendChild(rr); host.appendChild(b); }
     var last = CO.tn[CO.tn.length - 1]; if (last && Date.now() - last.d > 14 * 864e5) { var c = mk("div", CO_BOX), ct = mk("div", "", "It's been two weeks since you recorded “" + last.n + "”. Record it again and hear the difference."); ct.className = "small"; c.appendChild(ct); c.appendChild(mkBtn("Record it", function () { coTab("voice"); $("tn-go").scrollIntoView({ block: "center" }); })); host.appendChild(c); }
     var H = $("co-lets"); H.innerHTML = ""; var old = CO.letters.slice().reverse(); $("co-lets-box").hidden = !old.length; old.forEach(function (x) { H.appendChild(letBox(x)); });
   }
@@ -5444,7 +5523,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     return "From: " + DEV.name + ". " + (f ? "This device's history starts " + dvDate(f) + "." : "No practice saved on this device yet.") + (o.length ? " Practice totals also include " + o.map(function (i) { return OTHERS[i].name + " (history starts " + dvDate(dvFirst(OTHERS[i].days)) + (OTHERS[i].upd ? ", up to date as of " + new Date(OTHERS[i].upd).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "") + ")"; }).join(", ") + ". Note-by-note details are from " + DEV.name + " only." : " Only practice from this device is included.");
   }
   function dvUI() {
-    ["dv-name", "cl-dev"].forEach(function (i) { if (document.activeElement !== $(i)) $(i).value = DEV.name; }); var h = $("dv-list"); h.innerHTML = "";
+    ["dv-name", "cl-dev"].forEach(function (i) { if (document.activeElement !== $(i)) $(i).value = DEV.name; }); if ($("drawer").hidden) return; var h = $("dv-list"); h.innerHTML = "";
     var row = function (nm, D, id) {
       var f = dvFirst(D), m = 0, r0 = document.createElement("div"), t = document.createElement("span"); Object.keys(D).forEach(function (k) { m += D[k].sing || 0; }); r0.style.cssText = "display:flex;gap:8px;align-items:center;justify-content:space-between"; t.className = "small"; t.textContent = nm + ": " + (f ? Math.round(m / 60000) + " min, history starts " + dvDate(f) : "nothing yet"); r0.appendChild(t);
       if (id) { var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;padding:4px 10px"; b.textContent = "Remove"; b.addEventListener("click", function () { if (!confirm("Remove " + nm + "'s practice from this device? It stays on " + nm + ".")) return; delete OTHERS[id]; CO.eh = CO.eh.filter(function (e) { return e.v !== id; }); coSave(); DEV.gone = DEV.gone || {}; DEV.gone[id] = 1; store.set("pmx-dev", DEV); dvSave(); renderProgress(); }); r0.appendChild(b); } h.appendChild(r0);
@@ -5475,7 +5554,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     try { localStorage.setItem("pm.days", JSON.stringify(ok ? now : days)); } catch (e) { ok = false; } daysDirty = false; lastSave = performance.now(); return ok;
   }
   function renderProgress() {
-    dvUI(); setTimeout(pgDraw, 0); var days = dAll(), host = $("prog-list"), keys = Object.keys(days).sort().reverse().slice(0, 7);
+    dvUI(); if ($("drawer").hidden) return; /* opening the menu draws it */ setTimeout(pgDraw, 0); var days = dAll(), host = $("prog-list"), keys = Object.keys(days).sort().reverse().slice(0, 7);
     host.innerHTML = "";
     if (!keys.length) { var p = document.createElement("p"); p.className = "small"; p.textContent = "Nothing saved yet. Sing for a bit or finish an exercise and it shows up here, one row per day."; host.appendChild(p); return; }
     keys.forEach(function (k) {
@@ -5568,10 +5647,16 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function vzAvg(a) { return a.length ? a.reduce(function (u, v) { return u + v; }, 0) / a.length : null; }
   /* a song as a strip, a row for each take, the newest at the bottom: the stronger the color, the more went wrong there */
   var VZ_S = [[0.8, "good", 0.13], [0.6, "a bit off", 0.4], [0.4, "off", 0.7], [-1, "way off", 1]];
+  function vzVal(x, i) { var c = x.w[i]; return c == null || c === "." ? null : c === "-" ? -1 : parseInt(c, 36) / 35; }
+  function vzWeak(L) {
+    var nb = Math.max.apply(null, L.map(function (x) { return x.w.length; })), near = [], old = [], i, spots = [], cur = null, vs; for (i = 0; i < nb; i++) { vs = L.map(function (x) { return vzVal(x, i); }).filter(function (v) { return v != null; }).map(function (v) { return Math.max(0, v); }); near[i] = vzAvg(vs.slice(-3)); old[i] = vs.length >= 5 ? vzAvg(vs.slice(0, Math.min(3, vs.length - 3))) : null; }
+    for (i = 0; i <= nb; i++) { if (i < nb && near[i] != null && near[i] < 0.7) { if (!cur) cur = { a: i, b: i, s: 0 }; cur.b = i + 1; cur.s += 0.7 - near[i]; } else if (cur) { spots.push(cur); cur = null; } }
+    spots.forEach(function (q) { while (q.b - q.a > 4) { if (near[q.a] > near[q.b - 1]) q.a++; else q.b--; } q.s = 0; for (var j = q.a; j < q.b; j++) q.s += 0.7 - near[j]; }); spots.sort(function (a, b) { return b.s - a.s; }); return { near: near, old: old, spots: spots };
+  }
   function vzSpots() {
     var Q = vzHist(function (x) { return typeof x.w === "string" && x.w; }); if (!Q.ks.length) { $("vz-songl").hidden = true; return vzNone("Nothing yet. Load a song with its melody, sing along, and tap Stop. Each take adds a row here."); } vzSongs(Q.ks, Q.H);
     var all = Q.H[VZ.song], L = all.slice(-12), nb = Math.max.apply(null, L.map(function (x) { return x.w.length; })), here = mode === "song" && song.buf && VZ.song === "song:" + ssKey(), cw = Math.max(6, Math.min(26, VZ.W / nb)), W = Math.max(VZ.W, cw * nb), T = 18, rh = 22, H = T + rh * L.length + 18, g = vzCv("vz-cv", W, H), sd = vzCv("vz-side", 30, H);
-    var val = function (x, i) { var c = x.w[i]; return c == null || c === "." ? null : c === "-" ? -1 : parseInt(c, 36) / 35; }, tm = function (i) { return fmt(i * 5) + " to " + fmt(i * 5 + 5); }, sec = function (i) { if (!here || !SGM.secs || SGM.secs.length < 2) return ""; return sgmLabel(sgmAt(i * 5 + 2.5)); };
+    var val = vzVal, tm = function (i) { return fmt(i * 5) + " to " + fmt(i * 5 + 5); }, sec = function (i) { if (!here || !SGM.secs || SGM.secs.length < 2) return ""; return sgmLabel(sgmAt(i * 5 + 2.5)); };
     if (here && SGM.secs && SGM.secs.length > 1) { var lx = -99; g.fillStyle = TH.muted; SGM.secs.forEach(function (q, i) { var x = q.a / 5 * cw, t = sgmLabel(i); g.fillRect(x, 4, 1, T - 6); if (x > lx) { g.fillText(t, x + 3, 12); lx = x + g.measureText(t).width + 8; } }); }
     var ld = ""; L.forEach(function (x, r2) {
       var y = T + r2 * rh; sd.fillStyle = TH.muted; if (vzD(x) !== ld) { ld = vzD(x); var q = new Date(x.d); sd.fillText((q.getMonth() + 1) + "/" + q.getDate(), 0, y + 14); }
@@ -5581,9 +5666,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var K = $("vz-key"); K.innerHTML = ""; VZ_S.concat([[0, "left out", 0]]).forEach(function (l) { var u = document.createElement("span"), b = document.createElement("span"); u.style.cssText = "display:inline-flex;gap:6px;align-items:center;margin-right:6px;white-space:nowrap"; b.style.cssText = "width:14px;height:14px;border-radius:3px;flex:none;box-sizing:border-box;" + (l[2] ? "background:" + vzCol(l[2]) : "border:1px solid " + TH.muted); u.appendChild(b); u.appendChild(document.createTextNode(l[1])); K.appendChild(u); });
     VZ.n = nb * L.length; VZ.row = nb; VZ.hit = function (px, py) { var i = Math.floor(px / cw), r2 = Math.floor((py - T) / rh); return i >= 0 && i < nb && r2 >= 0 && r2 < L.length ? r2 * nb + i : null; };
     /* lately = the last 3 takes that reached a spot; a hard spot is a stretch of them side by side */
-    var near = [], old = [], i, spots = [], cur = null, vs; for (i = 0; i < nb; i++) { vs = L.map(function (x) { return val(x, i); }).filter(function (v) { return v != null; }).map(function (v) { return Math.max(0, v); }); near[i] = vzAvg(vs.slice(-3)); old[i] = vs.length >= 5 ? vzAvg(vs.slice(0, Math.min(3, vs.length - 3))) : null; }
-    for (i = 0; i <= nb; i++) { if (i < nb && near[i] != null && near[i] < 0.7) { if (!cur) cur = { a: i, b: i, s: 0 }; cur.b = i + 1; cur.s += 0.7 - near[i]; } else if (cur) { spots.push(cur); cur = null; } }
-    spots.forEach(function (q) { while (q.b - q.a > 4) { if (near[q.a] > near[q.b - 1]) q.a++; else q.b--; } q.s = 0; for (var j = q.a; j < q.b; j++) q.s += 0.7 - near[j]; }); spots.sort(function (a, b) { return b.s - a.s; }); var top = spots[0], cl = []; for (i = 0; i < nb; i++) if (old[i] != null && old[i] < 0.6 && near[i] >= 0.75) cl.push(i);
+    var K2 = vzWeak(L), near = K2.near, old = K2.old, spots = K2.spots, i; var top = spots[0], cl = []; for (i = 0; i < nb; i++) if (old[i] != null && old[i] < 0.6 && near[i] >= 0.75) cl.push(i);
     var where = function (a, b) { return fmt(a * 5) + " to " + fmt(b * 5) + (sec(a) ? " (" + sec(a) + ")" : ""); }; $("vz-sum").textContent = (top ? "Hardest spot lately: " + where(top.a, top.b) + "." : "No weak spots lately. Nice!") + (cl.length ? " Cleared up: " + cl.slice(0, 3).map(function (q) { return fmt(q * 5); }).join(", ") + (cl.length > 3 ? " and " + (cl.length - 3) + " more" : "") + "." : "") + (all.length > L.length ? " Showing the last " + L.length + " of " + all.length + " takes." : "");
     var pick = null; if (VZ.sel != null && VZ.sel < VZ.n) { var c = VZ.sel % nb, x = L[Math.floor(VZ.sel / nb)], v = val(x, c); vzRead(tm(c) + (sec(c) ? " · " + sec(c) : "") + ": " + (v == null ? "no melody here" : v < 0 ? "left out" : Math.round(v * 100) + " out of 100"), "Take of " + new Date(x.d).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (near[c] != null ? " · lately " + Math.round(near[c] * 100) : "")); if (v != null) pick = [c, c + 1]; } else vzRead("", "Tap a square to see how that part went. Newest take at the bottom.");
     var lp = $("vz-loop"), go = pick || (top ? [top.a, top.b] : null); if (go) { VZ.go = go; lp.hidden = !here; lp.textContent = "Practice " + fmt(go[0] * 5) + " to " + fmt(go[1] * 5) + " on repeat"; if (!here) $("vz-sum").textContent += " Open this song in the Song tab to practice a spot on repeat."; }
@@ -8988,7 +9071,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -9290,8 +9373,10 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   /* while singing: the last 45 seconds, every 2 seconds */
   var SCO_AT = 0;
+  /* the live score is only worked out while it's on the screen */
+  var SCO_SEE = true; if (window.IntersectionObserver) new IntersectionObserver(function (e) { SCO_SEE = e[e.length - 1].isIntersecting; if (SCO_SEE) SCO_AT = 0; }, { rootMargin: "80px" }).observe($("sco-live"));
   function scoLive(now) {
-    if (now - SCO_AT < 2000) return; SCO_AT = now; if (!sw("stats") || mode === "tune" || mode === "guitar") return; var i = log.length - 1, t = now - logStart - 45000; while (i > 0 && log[i].t > t) i--;
+    if (now - SCO_AT < 2000) return; SCO_AT = now; if (!sw("stats") || mode === "tune" || mode === "guitar" || !SCO_SEE) return; var i = log.length - 1, t = now - logStart - 45000; while (i > 0 && log[i].t > t) i--;
     var R = null; try { R = scoTake(log.slice(i)); } catch (e) {} $("sco-live").innerHTML = scoHTML(R, "last 45 s");
   }
   $("sco-live").innerHTML = scoHTML(null, "last 45 s");
