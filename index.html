@@ -4437,7 +4437,16 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     $("cl-go").textContent = u ? "Copy report and open my coach" : "Copy report and open a new Claude chat";
   }
   (function () {
-    CO.lk = CO.lk || {}; $("cl-url").value = CO.lk.url || ""; clShow();
+    CO.lk = CO.lk || {};
+    /* one-tap setup: opening the app with #coach=<claude.ai link> saves it on this device (the part after # is never sent to a server) */
+    var hm = /[#&]coach=([^&]+)/.exec(location.hash);
+    if (hm) {
+      var hu = null; try { hu = clUrl(decodeURIComponent(hm[1])); } catch (e) {}
+      try { window.history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      if (hu && (!CO.lk.url || CO.lk.url === hu || confirm("Change your Claude coach link to " + hu + "?"))) { CO.lk.url = hu; coSave(); setTimeout(function () { goTab("coach"); coTab("chat"); toast("Your Claude coach is connected on this device."); }, 300); }
+    }
+    window.addEventListener("hashchange", function () { if (/[#&]coach=/.test(location.hash)) location.reload(); });
+    $("cl-url").value = CO.lk.url || ""; clShow();
     $("cl-url").addEventListener("input", function () {
       var v = this.value.trim(), u = clUrl(v); CO.lk.url = u || ""; coSave(); clShow();
       $("cl-msg").textContent = !v ? "" : u ? "Saved. The button now opens your coach." : "That isn't a claude.ai link. Copy the address of your project or chat from Claude.";
