@@ -48,6 +48,14 @@ on its own instead of counting as wobble. Parts that can't be judged (no song, n
 extra. While singing it covers the last 45 seconds; after a take it's compared with the last one of the same song (kept on this device
 only). The old "On pitch" percentage still follows the tolerance setting. Tests: `tests/score.test.js`.
 
+## See your singing (Progress)
+
+Three charts under Menu › Progress, each in one color with a tap (or arrow keys) to read a mark and **Show the numbers** for the table.
+**Calendar**: the last year, one square a day, darker for longer, all devices together. **Score**: one song at a time, the last 60 takes
+with the parts of the score below; the trend compares the first and last third once there are 6 takes. **Voice map**: for each note, how
+long it was sung and how often it was on pitch (`pm.heat`, all time, this device) and which way it leans lately (`pm.coach`). Notes under
+3 seconds or 0.2% of the time are left out.
+
 ## Practice history on several devices
 
 Each device has a name (Progress › My devices) and keeps its own daily record. **Send my practice to another device** makes a small
