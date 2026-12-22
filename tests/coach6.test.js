@@ -20,6 +20,13 @@ test("coach, part 6", { skip }, async (t) => {
       const r = await p.evaluate(() => { const C = PMTEST.co6(), d = (n) => new Date(2027, 0, n).getTime(); return [C.hiPlan(d(1), d(11), 2), C.hiPlan(d(1), d(3), 2), C.hiToday({ start: "2027-01-01", show: "2027-01-11", max: 2 }, d(7) + 5e7).up, C.hiToday({ start: "2027-01-01", show: "2027-01-11", max: 2 }, d(13))]; });
       assert.deepStrictEqual(r, [[0, 0, 1, 0, 1, 2, 2, 0, 0, 0, 0], [0, 0, 0], 2, null]);
     });
+    await t.test("today's plan: the button moves on when one is done, tomorrow is different, and mastered ones step aside", async () => {
+      const r = await p.evaluate(() => { const C = PMTEST.co6(), CO = C.CO, eh = CO.eh, o = {}; CO.eh = []; CO.tp = null; const miss = Object.values(C.CO_POOL).flat().filter((n) => C.coEx(n) < 0);
+        const L = C.coPlan().map((x) => x.n); o.same = C.coPlan().map((x) => x.n).join() === L.join(); const seen = []; for (let i = 0; i < 6; i++) { const n = C.coPlanNext().n; seen.push(n); CO.eh.push({ d: Date.now(), n, g: "x", s: 75 }); } o.n = L.length; o.first = seen.slice(0, 3).join() === L.join(); o.uniq = new Set(seen).size;
+        const old = CO.eh; const days = []; for (let k = 3; k > 0; k--) { CO.eh = old.map((e) => ({ ...e, d: e.d - 864e5 * k })); CO.tp = null; } CO.eh = old.map((e) => ({ ...e, d: e.d - 864e5 })); CO.tp = null; o.next = C.coPlan().map((x) => x.n).filter((n) => L.includes(n)).length;
+        CO.eh = C.CO_POOL.warm.slice(1).map((n) => ({ d: Date.now() - 864e5 * 9, n, g: "x", s: 60 })).concat([1, 2, 3].map(() => ({ d: Date.now() - 864e5 * 9, n: C.CO_POOL.warm[0], g: "x", s: 95 }))); o.easy = C.coNext(C.CO_POOL.warm, {}, "d") !== C.CO_POOL.warm[0]; CO.eh = eh; CO.tp = null; return [miss, o]; });
+      assert.deepStrictEqual(r, [[], { same: true, n: 3, first: true, uniq: 6, next: 0, easy: true }]);
+    });
     await t.test("camera numbers: raised shoulders, chin up on high notes, breaths", async () => {
       const r = await p.evaluate(() => { const C = PMTEST.co6(), mk = (sh, ch, sc) => { const L = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 1 })), S = sc || 1, P = (i, x, y) => { L[i] = { x: 0.5 + x * S, y: 0.5 + y * S, visibility: 1 }; }; P(0, 0, -0.13 - ch); P(7, 0.05, -0.14); P(8, -0.05, -0.14); P(11, 0.15, 0.05 - sh); P(12, -0.15, 0.05 - sh); return L; };
         const B = C.camMeasure(mk(0, 0), 1), F = (a) => Object.entries(C.camFlags(C.camMeasure(a, 1), B)).filter((x) => x[1]).map((x) => x[0]).join(); const T = C.camNew(), none = {}, up = { up: true }, sh = { sh: true };

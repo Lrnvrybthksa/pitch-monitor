@@ -3946,7 +3946,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   function coPop() {
     var old = $("co-pop"); if (old) { old.remove(); return; }
-    var T = coBubbleTip(), plan = coPlan()[0], last = CO.db[CO.db.length - 1];
+    var T = coBubbleTip(), plan = coPlanNext(), last = CO.db[CO.db.length - 1];
     var el = document.createElement("div"); el.id = "co-pop";
     el.style.cssText = "position:fixed;right:12px;bottom:150px;z-index:56;width:min(340px,calc(100vw - 24px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:7px";
     var top = document.createElement("div"); top.style.cssText = "display:flex;gap:10px;align-items:center"; top.appendChild(coAvatarSmall());
@@ -3956,22 +3956,45 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     add("💡 " + T.tip); if (T.extra) add("📊 " + T.extra);
     if (last && Date.now() - last.d < 864e5 * 2) add("📝 Last debrief: " + (last.fix || last.next || last.good));
     var row = document.createElement("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
-    if (plan) { var b1 = document.createElement("button"); b1.type = "button"; b1.className = "ghost"; b1.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b1.textContent = "▶ " + plan.n; b1.addEventListener("click", function () { el.remove(); coGo(plan.n, null, true); }); row.appendChild(b1); }
+    if (plan) { var b1 = document.createElement("button"); b1.type = "button"; b1.className = "ghost"; b1.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b1.textContent = "▶ " + plan.n; b1.addEventListener("click", function () { el.remove(); coGo(plan.n, plan.root, true); }); row.appendChild(b1); }
     var b2 = document.createElement("button"); b2.type = "button"; b2.className = "ghost"; b2.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b2.textContent = "Open Coach"; b2.addEventListener("click", function () { el.remove(); goTab("coach"); window.scrollTo(0, 0); }); row.appendChild(b2);
     var b3 = document.createElement("button"); b3.type = "button"; b3.className = "ghost"; b3.style.cssText = b2.style.cssText; b3.textContent = "Talk to coach"; b3.addEventListener("click", function () { el.remove(); goTab("coach"); coTab("chat"); window.scrollTo(0, 0); }); row.appendChild(b3);
     el.appendChild(row); document.body.appendChild(el);
   }
   /* ---------- Coach tab ---------- */
-  function coPlan() {
-    var F = coFindings(), plan = [], used = {};
-    function add(name, why) { if (used[name] || coEx(name) < 0) return; used[name] = 1; plan.push({ n: name, why: why }); }
-    add("Lip trill fifth slide", "Warm-up: gets air and voice working together.");
-    F.pats.forEach(function (p) { p.ex.forEach(function (n) { if (plan.length < 3) add(n, p.text.split(". ")[0] + "."); }); });
-    if (plan.length < 3) F.weak.slice(0, 1).forEach(function (w) { add(w.kind === "steady" ? "Grow and shrink one note" : w.kind === "flat" ? "Narrow vowel climb" : "Come in from the top", "For " + noteLabel(w.m) + "."); });
-    if (plan.length < 3) add("1-5-8-5-1 on goog", "Builds range step by step.");
-    if (plan.length < 3) add("Siren through the break (oo / ng)", "Smooths the switch between chest and head voice.");
-    return plan.slice(0, 3);
+  /* exercises that help the same thing; the plan takes turns inside each group */
+  var CO_POOL = {
+    warm: ["Lip trill fifth slide", "Five-note scale", "Descending five", "Siren slide", "Lip trill ladder", "Long tone"],
+    flat: ["Narrow vowel climb", "Short high holds", "Climb higher", "1-5-8-5-1 on goog"], sharp: ["Come in from the top", "Top-down octave", "5-4-3-2-1 drop"],
+    steady: ["Grow and shrink one note", "Long tone", "Long tones 1-3-5", "Slow slide up"], low: ["Grow and shrink one note", "Reach lower", "Long tones 1-3-5", "5-4-3-2-1 drop"],
+    brk: ["Siren through the break (oo / ng)", "Even volume across the flip", "Octave slide", "Siren slide"], range: ["1-5-8-5-1 on goog", "Climb higher", "Short high holds", "Nine-note scale", "Octave and a ninth arpeggio"],
+    move: ["Staccato fifths", "Step and skip", "Turn pattern", "Pentatonic run", "Interval ladder", "Rising sequence", "Sixth leaps", "Minor arpeggio"]
+  }, CO_PATPOOL = { highflat: "flat", highsharp: "sharp", lowflat: "low", highacc: "range", "break": "brk", shaky: "steady" };
+  /* who's next in a group: not done lately first, shaky ones come back, ones you've got (88%+) step aside */
+  function coNext(pool, used, day) {
+    var best = null, bs = -99; pool.forEach(function (n) {
+      if (used[n] || coEx(n) < 0) return; var H = CO.eh.filter(function (e) { return e.n === n && !e.p; }), L = H.slice(-3), h = 0, i, k = day + n; for (i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 9973;
+      var sc = Math.min(7, H.length ? (Date.now() - H[H.length - 1].d) / 864e5 : 7) + h / 9973 * 2; if (L.length) { var a = L.reduce(function (x, e) { return x + e.s; }, 0) / L.length; sc += a >= 88 ? -3 : a < 70 ? 2 : 0; } if (sc > bs) { bs = sc; best = n; }
+    }); return best;
   }
+  /* today's list: made once a day, ticks off what you've done, and adds a new one whenever the list is finished */
+  function coPlan() {
+    var day = dKey(new Date()), T = CO.tp, d0 = new Date(); d0.setHours(0, 0, 0, 0); var known = coMerged().length > 0, sore = feelNow() === "sore";
+    var ran = function (n) { return CO.eh.some(function (e) { return e.n === n && e.d >= Math.max(+d0, T.at || 0) && !e.p; }); };
+    if (!T || T.d !== day || (!T.known && known && !T.L.some(function (x) { return x.done; })) || T.sore !== sore) { T = CO.tp = { d: day, L: [], known: known, sore: sore, at: 0 }; }
+    var used = {}; T.L = T.L.filter(function (x) { return coEx(x.n) >= 0; }); T.L.forEach(function (x) { used[x.n] = 1; if (!x.done && ran(x.n)) x.done = Date.now(); });
+    var F = null, add = function (pool, why, root) { var n = coNext(CO_POOL[pool], used, day); if (!n) return false; used[n] = 1; var x = { n: n, why: why, pool: pool }; if (root != null && /^(Grow and shrink one note|Long tone)$/.test(n)) x.root = root; T.L.push(x); return true; };
+    var need = T.L.length < 3 ? 3 : T.L.every(function (x) { return x.done; }) ? T.L.length + 1 : 0;
+    if (need) {
+      F = coFindings(); if (!T.L.length) add("warm", "Warm-up: gets air and voice working together."); if (sore) need = Math.min(need, 1);
+      var W = []; F.pats.forEach(function (p) { if (CO_PATPOOL[p.id]) W.push([CO_PATPOOL[p.id], p.text.split(". ")[0] + "."]); }); F.weak.forEach(function (w) { W.push([w.kind, "For " + noteLabel(w.m) + ", which needs work.", w.m]); }); W.push(["range", "Builds range step by step."], ["move", "Quick, clean note changes."], ["brk", "Smooths the switch between chest and head voice."], ["steady", "Calm, even air."]);
+      var cnt = {}; T.L.forEach(function (x) { cnt[x.pool] = (cnt[x.pool] || 0) + 1; }); var g = 0; while (T.L.length < need && g++ < 30) { var c = W.slice().sort(function (a, b) { return (cnt[a[0]] || 0) - (cnt[b[0]] || 0) || W.indexOf(a) - W.indexOf(b); }), ok = false, i; for (i = 0; i < c.length && !ok; i++) if (add(c[i][0], c[i][1], c[i][2])) { cnt[c[i][0]] = (cnt[c[i][0]] || 0) + 1; ok = true; } if (!ok) break; }
+      coSave();
+    }
+    return T.L.slice();
+  }
+  /* what the ▶ button starts: the first one you haven't done today */
+  function coPlanNext() { var L = coPlan(); return L.filter(function (x) { return !x.done; })[0] || null; }
   function coRender() {
     var P = CO.p; coDraw($("co-av"), P);
     $("co-name").textContent = P.name;
@@ -3987,8 +4010,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     coPlan().forEach(function (it, i) {
       var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center";
       var t = document.createElement("div"); t.style.flex = "1"; t.innerHTML = "<b></b><div class='small'></div>"; var def = EX[coEx(it.n)];
-      t.querySelector("b").textContent = (i + 1) + ". " + it.n; t.querySelector("div").textContent = it.why + " Start: " + noteLabel(coRoot(def)) + ".";
-      var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:6px 12px"; b.textContent = "▶ Do it"; b.addEventListener("click", function () { coGo(it.n, null, true); });
+      t.querySelector("b").textContent = (it.done ? "✅ " : (i + 1) + ". ") + it.n; t.querySelector("div").textContent = it.why + " Start: " + noteLabel(it.root != null ? it.root : coRoot(def)) + "."; if (it.done) d.style.opacity = "0.6";
+      var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:6px 12px"; b.textContent = it.done ? "Again" : "▶ Do it"; b.addEventListener("click", function () { coGo(it.n, it.root, true); });
       d.appendChild(t); d.appendChild(b); host.appendChild(d);
     });
     /* strengths / weaknesses */
@@ -8929,7 +8952,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co6: function () { return { CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co6: function () { return { coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -19998,12 +20021,12 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     return out.sort(function (x, y) { return x.rank - y.rank; });
   }
   function dpBuild(parts, o) {
-    o = o || {}; var S = [], ex0 = coPlan().slice(1), pick = [], min = o.min || 10, br = function (id, why, sec) { S.push({ k: "br", id: id, n: "Breathing: " + BR_NAMES[id], why: why, s: sec }); };
+    o = o || {}; var S = [], ex0 = coPlan().slice(1).sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0); }), pick = [], min = o.min || 10, br = function (id, why, sec) { S.push({ k: "br", id: id, n: "Breathing: " + BR_NAMES[id], why: why, s: sec }); };
     if (o.feel === "sore") { br("box", "Slow and quiet. No voice.", 64); S.push({ k: "tab", m: "rhythm", n: "Rhythm practice", why: "Tap along. No singing today.", s: 240 }); return S; }
     if (o.feel === "ok") { br("box", "Relax first.", 64); ["Lip trill fifth slide", "Grow and shrink one note"].forEach(function (n, i) { if (coEx(n) >= 0) S.push({ k: "ex", n: n, why: i ? "One easy note, soft." : "Gentle, on the low side.", s: 120, low: 2 }); }); if (min > 10) br("trill", "Easy air, no pushing.", 60); return S; }
     if (min > 10) br("hiss", "Wake up your air.", 60);
     var addEx = function (n, why, sec) { if (n && coEx(n) >= 0 && !(S.some(function (x) { return x.n === n; }) && !/^Cool/.test(why))) S.push({ k: "ex", n: n, why: why, s: sec }); };
-    addEx("Lip trill fifth slide", "Warm up: air and voice together.", 90);
+    addEx((coPlan()[0] || {}).n || "Lip trill fifth slide", "Warm up: air and voice together.", 90);
     hwOpen().map(function (h) { return [h, hwEx(h)]; }).filter(function (x) { return x[1]; }).slice(0, 2).forEach(function (x) { if (!S.some(function (y) { return y.n === x[1].n && y.root === x[1].root; })) S.push({ k: "ex", n: x[1].n, root: x[1].root, why: "Homework: " + hwText(x[0]) + ".", s: 120 }); });
     if (ex0[0]) addEx(ex0[0].n, ex0[0].why, 120);
     if (parts.length) { pick.push(parts[0]); var p2 = parts.slice(1).filter(function (p) { return p.key === parts[0].key; })[0] || parts[1]; if (p2) pick.push(p2); }
