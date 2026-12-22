@@ -19,6 +19,15 @@ notes). Everything runs on the device; nothing is sent anywhere.
 keeps the last 40 for each song. **Daily practice** (Coach tab) builds about 10 minutes from your weak spots: a warm-up, an
 exercise, the hardest parts of your own songs (slow, then full speed) and a cool-down, all from one button.
 
+## The coach
+The coach looks at notes, moves between notes, song scores (pitch, timing, steadiness) and vibrato. The daily plan can include a **song
+spot** with a loop button. **Is it working?** compares a weak spot before and after you practice its exercise (`pm.coach`, `tk`). Weekly
+recaps are written each week and can be read aloud. In exercises that wait for your first note, it says so if it hears nothing for 8 seconds.
+
+**Coach's voice**: pick an accent, then a voice. "On this device" uses the device's own voices. "Extra voices" are optional downloads
+(63-77 MB each, kept in the `pm-models` cache, removable) that run on the device in a worker with onnxruntime-web and phonemizer.
+Sentences already made are kept (`pm-voice`, up to 300). If one isn't ready in about 2.5 seconds, the device's own voice says it.
+
 ## Vocal studio
 
 Sing › **Vocal studio** (also reached from a take's **Effects, pitch touch-up and harmonies** button). Add any audio file, the song
@@ -116,6 +125,8 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/offline.test.js`: the app can be installed, opens with the internet cut or very slow, and offers a refresh when a new version is out.
 - `tests/vocal.test.js`: pitch touch-up fixes off notes at every voice height and leaves in-tune singing alone, effects match in loudness, harmonies land on time, automatic harmonies stay in the key, one line can be re-sung and undone, trim and fades, the mix is kept and backed up.
 - `tests/match.test.js`: loose takes land on the original's timing and notes in the singer's own key, ad-libs and different songs are left alone, before / after, the Compare button, the report on each line, and the line-by-line compare.
+- `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
+- `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
@@ -132,6 +143,10 @@ npm run speed            # speed report: processor use and smoothness with the C
 The browser test needs Playwright (`npm install --no-save playwright && npx playwright install chromium`) and is skipped without it. GitHub runs all of it on every push (`.github/workflows/tests.yml`).
 
 ## Credits
+
+- Extra coach voices: [Piper](https://github.com/rhasspy/piper) models from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices).
+  English: CSTR VCTK Corpus, University of Edinburgh (CC BY 4.0). French: UPMC Jessica and Pierre (CC BY-SA 4.0). German: Thorsten Müller
+  and Kerstin (CC0). Italian: Paola (CC0). Pronunciation: [phonemizer.js](https://github.com/xenova/phonemizer.js) with eSpeak NG.
 
 - **AI vocal splitter** (optional, Song → "Finding the singer in a full song"): [Spleeter](https://github.com/deezer/spleeter) 2-stem vocals model by Deezer (MIT licence), converted to ONNX by the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project and downloaded from Hugging Face on first use; runs in the browser with [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT licence), loaded from jsDelivr.
 - **MP3 encoder**: wasm-media-encoders (MIT licence), see `lib/`.
