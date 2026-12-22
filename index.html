@@ -1275,9 +1275,21 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
 
     <div class="seg" id="co-tabs" role="group" aria-label="Coach sections" style="margin:12px 0 4px;flex-wrap:wrap"><button type="button" data-cot="over" aria-pressed="true">Overview</button><button type="button" data-cot="chat" aria-pressed="false">💬 Chat</button><button type="button" data-cot="plans" aria-pressed="false">📅 Plans</button><button type="button" data-cot="voice" aria-pressed="false">🎙️ My voice</button><button type="button" data-cot="song" aria-pressed="false">🎵 This song</button></div>
     <div id="cot-chat" hidden>
+      <div id="co-link" style="border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:4px 0 10px;display:flex;flex-direction:column;gap:8px">
+        <b>Talk to my coach in Claude</b>
+        <p class="small" id="cl-how" style="margin:0">Copies your latest report and opens your coach. In Claude, paste it and press send.</p>
+        <a id="cl-go" target="_blank" rel="noopener" href="https://claude.ai/new" style="display:block;text-align:center;text-decoration:none;font:700 16px var(--display);padding:14px;border-radius:16px;background:var(--accent);color:var(--accent-ink)">Copy report and open my coach</a>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="ghost" id="cl-share" style="width:auto;padding:6px 12px" hidden>Share report…</button><button type="button" class="ghost" id="cl-bk" style="width:auto;padding:6px 12px">Save full backup file</button></div>
+        <label class="check"><input type="checkbox" id="cl-ly"> Include the lyrics I pasted for this song</label>
+        <p class="small" id="cl-msg" role="status" style="margin:0"></p>
+        <textarea id="cl-man" rows="5" readonly hidden style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea>
+        <b class="small">Set up (once)</b>
+        <label class="fld">Link to my coach project or chat<input type="url" id="cl-url" placeholder="https://claude.ai/project/…" autocomplete="off"></label>
+        <button type="button" class="ghost" id="cl-ins" style="padding:8px 12px">Copy the coach instructions for my Claude project</button>
+      </div>
       <div id="co-chat-log" style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto;padding:4px 0"></div>
       <div id="co-chat-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"></div>
-      <div style="display:flex;gap:6px;align-items:flex-end"><textarea id="co-chat-in" rows="2" placeholder="Ask your coach anything…" style="flex:1;min-width:0;border-radius:12px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea><button type="button" class="big" id="co-chat-go" style="width:auto;min-height:44px;padding:0 16px">Send</button></div>
+      <div id="co-chat-box" style="display:flex;gap:6px;align-items:flex-end"><textarea id="co-chat-in" rows="2" placeholder="Ask your coach anything…" style="flex:1;min-width:0;border-radius:12px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea><button type="button" class="big" id="co-chat-go" style="width:auto;min-height:44px;padding:0 16px">Send</button></div>
       <p class="small" id="co-chat-note" style="margin:6px 0 0;opacity:.8"></p>
       <button type="button" class="ghost" id="co-chat-clear" style="width:auto;margin-top:4px;padding:4px 10px;min-height:0;font-size:12px">Clear chat</button>
     </div>
@@ -3473,7 +3485,10 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   var COS = { run: null, ses: null, prevN: null, prevDev: 0, lastSave: 0 };
   function coSave() { store.set("pm.coach", CO); COS.lastSave = performance.now(); }
   function coNew() { return { t: 0, ok: 0, b: 0, a: 0, j: 0, jt: 0 }; }
-  function coAdd(M, k, good, dev, dt, jit) { var s = M[k] || (M[k] = coNew()); s.t += dt; if (good) s.ok += dt; s.b += dev * dt; s.a += Math.abs(dev) * dt; if (jit != null) { s.j += jit * dt; s.jt += dt; } }
+  function coAdd(M, k, good, dev, dt, jit) { var s = M[k] || (M[k] = coNew()); s.t += dt; if (good) s.ok += dt; s.r = (s.r || 0) + dev * dt;
+    /* more than 1.5 half steps away is another note, not "flat" or "sharp": counted apart */
+    if (Math.abs(dev) > 150) { s.w = (s.w || 0) + dt; return; }
+    s.b += dev * dt; s.a += Math.abs(dev) * dt; if (jit != null) { s.j += jit * dt; s.jt += dt; } }
   /* called for every voiced frame from the main loop */
   function coTick(sm, ref, dev, good, dt) {
     if (ungraded() || dt > 200) return;
@@ -3490,10 +3505,10 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
 
   /* ---------- analysis ---------- */
   function coStats(M, minT) {
-    return Object.keys(M).map(function (k) { var s = M[k]; return { m: +k, t: s.t, acc: s.t ? s.ok / s.t : 0, bias: s.t ? s.b / s.t : 0, abs: s.t ? s.a / s.t : 0, jit: s.jt ? s.j / s.jt : 0 }; }).filter(function (x) { return x.t >= (minT || 2500); }).sort(function (a, b) { return a.m - b.m; });
+    return Object.keys(M).map(function (k) { var s = M[k], nt = s.t - (s.w || 0), bi = nt > s.t * 0.05 ? s.b / nt : 0, far = Math.abs(bi) > 150; return { m: +k, t: s.t, off: s.t ? (s.r != null ? s.r : s.b) / s.t : 0, wrong: far ? 1 : s.t ? (s.w || 0) / s.t : 0, acc: s.t ? s.ok / s.t : 0, bias: far ? 0 : bi, abs: far ? 150 : nt > 0 ? s.a / nt : 0, jit: s.jt ? s.j / s.jt : 0 }; }).filter(function (x) { return x.t >= (minT || 2500); }).sort(function (a, b) { return a.m - b.m; });
   }
   function coMerged() {
-    var M = {}; [CO.n, CO.f].forEach(function (S, i) { Object.keys(S).forEach(function (k) { var s = S[k], w = i ? 0.6 : 1, o = M[k] || (M[k] = coNew()); o.t += s.t * w; o.ok += s.ok * w; o.b += s.b * w; o.a += s.a * w; o.j += s.j * w; o.jt += s.jt * w; }); });
+    var M = {}; [CO.n, CO.f].forEach(function (S, i) { Object.keys(S).forEach(function (k) { var s = S[k], w = i ? 0.6 : 1, o = M[k] || (M[k] = coNew()); o.t += s.t * w; o.ok += s.ok * w; o.w = (o.w || 0) + (s.w || 0) * w; o.r = (o.r || 0) + (s.r != null ? s.r : s.b) * w; o.b += s.b * w; o.a += s.a * w; o.j += s.j * w; o.jt += s.jt * w; }); });
     return coStats(M, 2500);
   }
   function coRange() {
@@ -3531,7 +3546,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     st.filter(function (x) { return x.acc >= 0.72 && x.abs < 28; }).sort(function (a, b) { return b.acc - a.acc || b.t - a.t; }).slice(0, 4).forEach(function (x) { F.str.push(noteLabel(x.m) + " is solid: " + Math.round(x.acc * 100) + "% on pitch" + (x.jit < 6 ? ", nice and steady" : "") + "."); });
     var weak = st.filter(function (x) { return x.acc < 0.6 || Math.abs(x.bias) > 22; }).sort(function (a, b) { return a.acc - b.acc; }).slice(0, 4);
     weak.forEach(function (x) {
-      var why = x.bias < -18 ? "you tend to be flat (" + Math.round(x.bias) + "¢)" : x.bias > 18 ? "you tend to be sharp (+" + Math.round(x.bias) + "¢)" : x.jit > 9 ? "it wobbles when you hold it" : "it lands in different places each time";
+      var why = x.wrong > 0.5 ? "you're often on a different note there" : x.bias < -18 ? "you tend to be flat (" + Math.round(x.bias) + "¢)" : x.bias > 18 ? "you tend to be sharp (+" + Math.round(x.bias) + "¢)" : x.jit > 9 ? "it wobbles when you hold it" : "it lands in different places each time";
       F.weak.push({ text: noteLabel(x.m) + ": " + Math.round(x.acc * 100) + "% on pitch — " + why + ".", m: x.m, kind: x.bias < -18 ? "flat" : x.bias > 18 ? "sharp" : "steady" });
     });
     /* patterns across your range */
@@ -3638,13 +3653,16 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function coAvatarSmall() { var cv = document.createElement("canvas"); cv.width = cv.height = 120; cv.style.cssText = "width:44px;height:44px;border-radius:50%;flex:0 0 auto"; coDraw(cv, CO.p); return cv; }
 
   /* ---------- debriefs ---------- */
-  function coGo(name, root) {
+  /* go = true (a tap on "Do it"): show the note card and chart, and start right away */
+  function coGo(name, root, go) {
     var i = coEx(name); if (i < 0) return;
+    if (ex.state === "running" || ex.repT) exStop();
     goTab("exercise"); exSel.value = String(i); exSel.dispatchEvent(new Event("change"));
     var r = root != null ? root : coRoot(EX[i]);
     if ([].some.call(rootSel.options, function (o) { return +o.value === r; })) { rootSel.value = String(r); rootSel.dispatchEvent(new Event("change")); }
     if (CO.set.ad) $("ex-rep").value = "coach";
-    setTimeout(function () { var p = $("panel-ex"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+    if (go) $("ex-start").click();
+    setTimeout(function () { var p = go ? card : $("panel-ex"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
   }
   function coLoopSpot(a, b) {
     if (!song.buf) return; goTab("song");
@@ -3662,16 +3680,22 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var top = document.createElement("div"); top.style.cssText = "display:flex;gap:10px;align-items:center"; top.appendChild(coAvatarSmall());
     var tt = document.createElement("div"); tt.innerHTML = "<b></b><div class='small'></div>"; tt.querySelector("b").textContent = CO.p.name; tt.querySelector("div").textContent = D.title; top.appendChild(tt);
     var x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = "✕"; x.style.cssText = "margin-left:auto;width:auto;min-height:0;padding:4px 10px"; x.addEventListener("click", function () { el.remove(); }); top.appendChild(x);
-    el.appendChild(top); coLines(el, D, true);
-    document.body.appendChild(el);
     var rep = mode === "exercise" && $("ex-rep").value !== "off";
+    el.appendChild(top); var more = document.createElement("div"); more.style.cssText = "display:flex;flex-direction:column;gap:6px"; coLines(more, D, true); el.appendChild(more);
+    /* between repeats keep it to one small line so the chart stays visible; tap it for the rest */
+    if (rep) {
+      more.hidden = true; more.style.display = "none"; el.style.padding = "5px 10px"; el.style.bottom = "80px"; top.style.cursor = "pointer"; top.firstChild.style.width = top.firstChild.style.height = "30px";
+      tt.querySelector("b").style.display = "none"; tt.querySelector("div").textContent = (D.short || D.title) + "  (tap for more)";
+      top.addEventListener("click", function (e) { if (e.target === x) return; more.style.display = "flex"; clearTimeout(coCard.t); });
+    }
+    document.body.appendChild(el);
     clearTimeout(coCard.t); coCard.t = setTimeout(function () { if (el.parentNode) el.remove(); }, rep ? 9000 : 25000);
   }
   function coLines(host, D, live) {
     [["✅", D.good], ["🔧", D.fix], ["➡️", D.next]].forEach(function (r) { if (!r[1]) return; var p = document.createElement("div"); p.className = "small"; p.style.lineHeight = "1.4"; p.textContent = r[0] + " " + r[1]; host.appendChild(p); });
     if (D.act && live) {
       var b = document.createElement("button"); b.type = "button"; b.className = "big"; b.style.cssText = "min-height:40px;font-size:14px"; b.textContent = D.act.label;
-      b.addEventListener("click", function () { var c = $("co-card"); if (c) c.remove(); if (D.act.ex) coGo(D.act.ex, D.act.root); else if (D.act.loop) coLoopSpot(D.act.loop[0], D.act.loop[1]); });
+      b.addEventListener("click", function () { var c = $("co-card"); if (c) c.remove(); if (D.act.ex) coGo(D.act.ex, D.act.root, true); else if (D.act.loop) coLoopSpot(D.act.loop[0], D.act.loop[1]); });
       host.appendChild(b);
     }
   }
@@ -3679,18 +3703,27 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function coAfterExercise(avg) {
     var def = ex.def; if (!def || def.ear || def.call) { COS.run = null; return; }
     var s = Math.round(avg * 100), grp = def.group || "Exercises";
-    CO.eh.push({ d: Date.now(), n: def.name, g: grp, s: s, r: ex.root }); if (CO.eh.length > 300) CO.eh.splice(0, CO.eh.length - 300);
     var st = COS.run ? coStats(COS.run, 250) : []; COS.run = null;
+    if (!st.length) {
+      /* nothing heard is a mic problem, not a bad score */
+      coCard({ title: "Debrief · " + def.name + " · I couldn't hear you", short: "I couldn't hear you that round", fix: "I didn't pick up your voice, so this round doesn't count. Get closer to the mic, and check Menu › Microphone to see which mic is listening.", next: "Same start note again." });
+      return ex.root;
+    }
+    CO.eh.push({ d: Date.now(), n: def.name, g: grp, s: s, r: ex.root }); if (CO.eh.length > 300) CO.eh.splice(0, CO.eh.length - 300);
+    var rt = 0, ro = 0, rw = 0; st.forEach(function (x) { rt += x.t; ro += x.off * x.t; rw += x.wrong * x.t; }); var away = rw / rt > 0.6 ? Math.round(ro / rt / 100) : 0;
     var best = st.slice().sort(function (a, b) { return b.acc - a.acc; })[0], worst = st.slice().sort(function (a, b) { return a.acc - b.acc; })[0];
     var D = { title: "Debrief · " + def.name + " from " + noteLabel(ex.root) + " · " + s + "%" };
     D.good = coSay("good") + " " + (s >= 85 ? "that was clean — " + s + "% on pitch." : best && best.acc >= 0.7 ? noteLabel(best.m) + " landed well (" + Math.round(best.acc * 100) + "%)." : "you finished it — every round wires it in.");
-    if (worst && worst.acc < 0.75) D.fix = coSay("fix") + " " + noteLabel(worst.m) + " — " + (worst.bias < -15 ? "a bit flat (" + Math.round(worst.bias) + "¢). Lighter and a narrower vowel help." : worst.bias > 15 ? "a bit sharp (+" + Math.round(worst.bias) + "¢). Relax and use less air." : "it moved around. Listen to the note first, then hold it calmly.");
+    if (Math.abs(away) >= 2) D.fix = coSay("fix") + " you were about " + (Math.abs(Math.abs(away) - 12) <= 1 ? "an octave" : Math.abs(away) + " half steps") + (away < 0 ? " below" : " above") + " the notes on the chart. Listen to the first note, hum it, then sing.";
+    else if (worst && worst.acc < 0.75) D.fix = coSay("fix") + " " + noteLabel(worst.m) + " — " + (worst.wrong > 0.5 ? "you landed on a different note. Hum it first, then sing it." : worst.bias < -15 ? "a bit flat (" + Math.round(worst.bias) + "¢). Lighter and a narrower vowel help." : worst.bias > 15 ? "a bit sharp (+" + Math.round(worst.bias) + "¢). Relax and use less air." : "it moved around. Listen to the note first, then hold it calmly.");
     var a = CO.ad[def.name] || (CO.ad[def.name] = { root: ex.root, ok: 0 });
     var r = coRange(), span = coSpan(def), cap = r ? r.hi - span : 99;
     if (s >= 80) { a.ok = (a.ok || 0) + 1; a.root = ex.root; if (a.ok >= 2 && ex.root + 1 <= cap) { a.root = ex.root + 1; a.ok = 0; D.next = coSay("next") + " two good rounds — I'm moving you up to " + noteLabel(a.root) + "."; } else D.next = coSay("next") + (a.ok >= 2 ? " you're at the top of your comfortable range here. Hold the longest note a bit longer next time." : " one more good round at " + noteLabel(ex.root) + " and we move up."); }
+    else if (Math.abs(away) >= 2) { a.ok = 0; a.root = clamp(ex.root + away, 36, 72); D.next = coSay("next") + " I'll start at " + noteLabel(a.root) + ", closer to where you were singing."; }
     else if (s < 50) { a.ok = 0; a.root = Math.max(ex.root - 1, r ? r.lo : 0); D.next = coSay("next") + (a.root < ex.root ? " let's go down to " + noteLabel(a.root) + " and make it easy first. Easy wins build it." : " stay at " + noteLabel(a.root) + ", listen to each note first, and try Exercise mode › Hold each note longer."); }
     else { a.ok = 0; a.root = ex.root; D.next = coSay("next") + " same start note again — aim for 80%."; }
     if (!$("ex-rep") || $("ex-rep").value !== "coach") D.act = { label: "▶ Next round from " + noteLabel(a.root), ex: def.name, root: a.root };
+    D.short = s + "% · next: " + noteLabel(a.root);
     coCard(D);
     return a.root;
   }
@@ -3771,8 +3804,9 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     add("💡 " + T.tip); if (T.extra) add("📊 " + T.extra);
     if (last && Date.now() - last.d < 864e5 * 2) add("📝 Last debrief: " + (last.fix || last.next || last.good));
     var row = document.createElement("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
-    if (plan) { var b1 = document.createElement("button"); b1.type = "button"; b1.className = "ghost"; b1.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b1.textContent = "▶ " + plan.n; b1.addEventListener("click", function () { el.remove(); coGo(plan.n); }); row.appendChild(b1); }
+    if (plan) { var b1 = document.createElement("button"); b1.type = "button"; b1.className = "ghost"; b1.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b1.textContent = "▶ " + plan.n; b1.addEventListener("click", function () { el.remove(); coGo(plan.n, null, true); }); row.appendChild(b1); }
     var b2 = document.createElement("button"); b2.type = "button"; b2.className = "ghost"; b2.style.cssText = "width:auto;min-height:0;padding:6px 10px;font-size:13px"; b2.textContent = "Open Coach"; b2.addEventListener("click", function () { el.remove(); goTab("coach"); window.scrollTo(0, 0); }); row.appendChild(b2);
+    var b3 = document.createElement("button"); b3.type = "button"; b3.className = "ghost"; b3.style.cssText = b2.style.cssText; b3.textContent = "Talk to coach"; b3.addEventListener("click", function () { el.remove(); goTab("coach"); coTab("chat"); window.scrollTo(0, 0); }); row.appendChild(b3);
     el.appendChild(row); document.body.appendChild(el);
   }
   /* ---------- Coach tab ---------- */
@@ -3802,7 +3836,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center";
       var t = document.createElement("div"); t.style.flex = "1"; t.innerHTML = "<b></b><div class='small'></div>"; var def = EX[coEx(it.n)];
       t.querySelector("b").textContent = (i + 1) + ". " + it.n; t.querySelector("div").textContent = it.why + " Start: " + noteLabel(coRoot(def)) + ".";
-      var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:6px 12px"; b.textContent = "▶ Do it"; b.addEventListener("click", function () { coGo(it.n); });
+      var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:6px 12px"; b.textContent = "▶ Do it"; b.addEventListener("click", function () { coGo(it.n, null, true); });
       d.appendChild(t); d.appendChild(b); host.appendChild(d);
     });
     /* strengths / weaknesses */
@@ -3812,11 +3846,11 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     F.str.forEach(function (s) { line(S, "💪 " + s); });
     F.pats.forEach(function (p) {
       var box = document.createElement("div"); box.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:7px 10px"; line(box, "🎯 " + p.text);
-      p.ex.forEach(function (n) { if (coEx(n) < 0) return; var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b.textContent = "▶ " + n; b.addEventListener("click", function () { coGo(n); }); box.appendChild(b); });
+      p.ex.forEach(function (n) { if (coEx(n) < 0) return; var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b.textContent = "▶ " + n; b.addEventListener("click", function () { coGo(n, null, true); }); box.appendChild(b); });
       W.appendChild(box);
     });
     F.weak.forEach(function (w) { line(W, "🔧 " + w.text); });
-    coVoiceFindings().forEach(function (v) { if (v.bad) { var bx = document.createElement("div"); bx.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:7px 10px"; line(bx, v.ic + " " + v.text); (v.ex || []).forEach(function (n) { if (coEx(n) < 0) return; var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b.textContent = "▶ " + n; b.addEventListener("click", function () { coGo(n); }); bx.appendChild(b); }); if (v.br) { var b3 = document.createElement("button"); b3.type = "button"; b3.className = "ghost"; b3.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b3.textContent = "▶ Breathing: " + BR_NAMES[v.br]; b3.addEventListener("click", function () { brOpen(v.br); }); bx.appendChild(b3); } W.appendChild(bx); } else if (v.k === "nostrain" || v.k === "onset" || v.k === "brbest") line(S, v.ic + " " + v.text); });
+    coVoiceFindings().forEach(function (v) { if (v.bad) { var bx = document.createElement("div"); bx.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:7px 10px"; line(bx, v.ic + " " + v.text); (v.ex || []).forEach(function (n) { if (coEx(n) < 0) return; var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b.textContent = "▶ " + n; b.addEventListener("click", function () { coGo(n, null, true); }); bx.appendChild(b); }); if (v.br) { var b3 = document.createElement("button"); b3.type = "button"; b3.className = "ghost"; b3.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b3.textContent = "▶ Breathing: " + BR_NAMES[v.br]; b3.addEventListener("click", function () { brOpen(v.br); }); bx.appendChild(b3); } W.appendChild(bx); } else if (v.k === "nostrain" || v.k === "onset" || v.k === "brbest") line(S, v.ic + " " + v.text); });
     if (!F.weak.length && !F.pats.length && F.str.length) line(W, "Nothing big right now. Keep stretching your range a half step at a time.");
     /* chart */
     coChart(wk); if (COS.cot && COS.cot !== "over") coTab(COS.cot);
@@ -3971,7 +4005,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     L.forEach(function (x) {
       var box = document.createElement("div"); box.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:7px 10px";
       var t = document.createElement("div"); t.className = "small"; t.textContent = x.ic + " " + x.text; box.appendChild(t);
-      (x.ex || []).forEach(function (n) { if (coEx(n) < 0) return; var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b.textContent = "▶ " + n; b.addEventListener("click", function () { coGo(n); }); box.appendChild(b); });
+      (x.ex || []).forEach(function (n) { if (coEx(n) < 0) return; var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b.textContent = "▶ " + n; b.addEventListener("click", function () { coGo(n, null, true); }); box.appendChild(b); });
       if (x.br) { var b2 = document.createElement("button"); b2.type = "button"; b2.className = "ghost"; b2.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b2.textContent = "▶ Breathing: " + BR_NAMES[x.br]; b2.addEventListener("click", function () { brOpen(x.br); }); box.appendChild(b2); }
       host.appendChild(box);
     });
@@ -4164,7 +4198,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var del = document.createElement("button"); del.type = "button"; del.className = "ghost"; del.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px"; del.textContent = "Remove this day's plan"; del.addEventListener("click", function () { delete CO.plans[k]; coSave(); coCalRender(); }); host.appendChild(del);
   }
   function coDoItem(it) {
-    if (it.t === "ex") coGo(it.n); else if (it.t === "br") brOpen(it.id); else if (it.t === "tab") goTab(it.m);
+    if (it.t === "ex") coGo(it.n, null, true); else if (it.t === "br") brOpen(it.id); else if (it.t === "tab") goTab(it.m);
     else if (it.t === "song") { goTab("song"); }
   }
   function coPlanDays(n) { var out = [], d0 = new Date(); for (var i = 0; i < n; i++) { var d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i), k = dKey(d); if (CO.plans[k]) out.push({ k: k, p: CO.plans[k] }); } return out; }
@@ -4224,8 +4258,10 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   /* ---------- Claude chat ---------- */
   function coChatNote() {
     var n = $("co-chat-note"); if (!n) return;
-    n.textContent = CAPS.sample ? "Chat uses Claude. It sees your coach notes, voice details, plans and the loaded song (and lyrics you pasted) — nothing else. The first message asks your permission." : "Chat works when the app is opened inside Claude (your Pitch Monitor artifact on claude.ai). On this website, use Coach settings › Copy my report and paste it into Claude.";
+    n.textContent = CAPS.sample ? "Chat uses Claude. It sees your coach notes, voice details, plans and the loaded song (and lyrics you pasted) — nothing else. The first message asks your permission." : "Chat works when the app is opened inside Claude (your Pitch Monitor artifact on claude.ai). On this website, use the button above to take your report to your coach in Claude.";
     var go = $("co-chat-go"); if (go) go.disabled = !CAPS.sample;
+    /* no Claude here (the website): show only the "talk in Claude" card, not a chat box that can't answer */
+    ["co-chat-log", "co-chat-chips", "co-chat-box", "co-chat-clear", "co-chat-note"].forEach(function (id) { var e = $(id); if (e) e.classList.toggle("exhide", !CAPS.sample); });
   }
   function coContext() {
     var P = CO.p, I = coSongInfo(), ly = ($("ly-text") && $("ly-text").value || "").trim(), plans = coPlanDays(14);
@@ -4269,7 +4305,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   function coChatSend(text) {
     text = String(text || "").trim(); if (!text) return;
-    if (!CAPS.sample) { coChatNote(); return; }
+    if (!CAPS.sample) { coChatNote(); $("cl-msg").textContent = "Tap the button above, then ask your coach in Claude."; return; }
     if (COS.busy) return; COS.busy = true;
     CO.chat.push({ role: "user", content: text }); coChatBubble("user", text); $("co-chat-in").value = "";
     var out = coChatBubble("assistant", "…"), hist = CO.chat.slice(-16), msgs = [{ role: "user", content: coContext() + "\n\nReply to the conversation below as the coach." }, { role: "assistant", content: "Got it — I'm ready to coach." }].concat(hist);
@@ -4280,6 +4316,61 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       CO.chat.pop();
     }).then(function () { COS.busy = false; });
   }
+  /* ---------- take the report to a coach project/chat in Claude (a link can't carry a file, so: copy, open, paste) ---------- */
+  function clUrl(v) { try { var u = new URL(String(v || "").trim()); return u.protocol === "https:" && u.hostname === "claude.ai" && !u.username ? u.href : null; } catch (e) { return null; } }
+  function clText() {
+    var K = CO.lk || {}, since = K.last || 0, now = new Date(), I = coSongInfo(), plans = coPlanDays(14), L = [], td = days[dKey(now)];
+    L.push("Coach check-in from my singing app, " + now.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + ".");
+    L.push("Please tell me: what's improving, the one or two things to fix first, and what to practice next.");
+    L.push("");
+    if (td && td.sing > 0) L.push("Today: " + Math.round(td.sing / 60000) + " min singing, " + Math.round((td.good || 0) / Math.max(1, td.sing) * 100) + "% on pitch, " + (td.ex || []).length + " exercises.");
+    var nd = CO.db.filter(function (D) { return D.d > since; }), show = (nd.length ? nd : CO.db).slice(-10);
+    if (show.length) { L.push("", nd.length && since ? "New debriefs since my last check-in:" : "Recent debriefs:"); show.forEach(function (D) { L.push("- " + new Date(D.d).toLocaleDateString() + ", " + D.title + ": " + [D.good, D.fix, D.next].filter(Boolean).join(" ")); }); }
+    L.push("", coReport());
+    if (plans.length) { L.push("", "Planned (next 14 days):"); plans.forEach(function (x) { L.push("- " + x.k + (x.p.time ? " " + x.p.time : "") + ": " + x.p.items.map(function (it) { return (it.done ? "[done] " : "") + coItemText(it); }).join(", ")); }); }
+    if (I) L.push("", "Song loaded now: " + I.name + ", melody " + noteLabel(I.lo) + "–" + noteLabel(I.hi) + (I.inR != null ? ", " + Math.round(I.inR * 100) + "% inside my range" : "") + (I.peaks.length ? ", high spots " + I.peaks.map(function (p) { return noteLabel(p.m) + " at " + fmt(p.t0); }).join(", ") : "") + ", longest held note " + I.longest.toFixed(1) + " s" + (I.plays.length ? ", my plays " + I.plays.slice(-8).join("% → ") + "%" : "") + ".");
+    var ly = ($("ly-text").value || "").trim(); if ($("cl-ly").checked && ly) L.push("", "Lyrics I pasted (to talk about meaning and phrasing):", ly.slice(0, 4000));
+    return L.join("\n");
+  }
+  function clInstructions() {
+    var P = CO.p, G = {}; EX.forEach(function (e) { if (!e.ear && !e.call && !e.inst) (G[e.group] = G[e.group] || []).push(e.name); });
+    var tone = { kind: "Kind and encouraging.", hype: "High-energy and hyped, emojis welcome.", straight: "Short and direct.", funny: "Funny and playful, but still useful." }[P.style] || "Kind and encouraging.";
+    return [
+      "You are " + P.name + ", my singing coach. " + tone + (P.quote ? " Your catchphrase: \"" + P.quote + "\"" : ""),
+      "I practice with my own web app (Pitchy App / Pitch Monitor). I paste its report here, or attach its backup file. Coach me from that data and from what I tell you.",
+      "HOW TO ANSWER\n- I'm usually on my phone: keep it short, in plain words, and explain any singing term you use.\n- When I paste a report: say what's improving, the one or two things to fix first and why, then what to practice next (exercise name, start note, minutes).\n- Compare with earlier reports in our chats when you can. If there's little data, say so instead of guessing.\n- Be honest. Don't praise something the numbers don't support.\n- No competition: no ranks, points, or comparing me with other people. Compare me with my past self.\n- If I ask for a plan, give one for the session, week or month, with a warm-up in each session and at least one rest day a week.",
+      "READING THE REPORT\n- On pitch % is how much of my singing on that note was close enough. Around 80%+ is solid, under 60% needs work.\n- Cents (¢): minus is flat, plus is sharp, 100¢ is one half step.\n- Wobble: under about 5 is steady, over about 9 is shaky. Vibrato can raise it.\n- Tone, air, strain signs, scoops and phrase length are estimates from my microphone. My room, mic and headphones change them, so look at trends.\n- The app can't see me or judge emotion or diction. Ask me how it felt.\n- The backup file is JSON; the coach data is under data[\"pm.coach\"], practice days under data[\"pm.days\"]. Ignore settings.",
+      "SAFETY\n- If I mention pain, or hoarseness lasting more than about two weeks, tell me to rest my voice and see a doctor (ENT). Never tell me to push through pain. Don't diagnose.",
+      "SONGS\n- You can talk about a song's themes, feeling and phrasing, and how to sing the hard parts. Don't write out full copyrighted lyrics.",
+      "EXERCISES IN MY APP (use these names)\n" + Object.keys(G).filter(function (g) { return /High notes|Warm|Basics|Scales|Interval|Arpeggio|Agility|Breath/i.test(g); }).map(function (g) { return "- " + g + ": " + G[g].slice(0, 14).join("; "); }).join("\n") + "\n- Breathing: " + Object.keys(BR_NAMES).map(function (k) { return BR_NAMES[k]; }).join("; ") + "\n- Also in the app: vibrato and dynamics drills, ear games, rhythm practice, song practice with slow loops, Compare (my take against the singer)."
+    ].join("\n\n");
+  }
+  /* copy inside the tap itself, so it's done before the new tab takes over; ok(false) shows the text to copy by hand */
+  function clCopy(t, ok) {
+    var a = document.createElement("textarea"), done = false; a.value = t; a.setAttribute("readonly", ""); a.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px"; document.body.appendChild(a);
+    try { a.focus({ preventScroll: true }); a.select(); a.setSelectionRange(0, t.length); done = document.execCommand("copy"); } catch (e) {}
+    a.remove();
+    var end = function (y) { $("cl-man").hidden = y; if (!y) $("cl-man").value = t; ok(y); };
+    if (done) { end(true); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { end(true); }, function () { end(false); }); else end(false);
+  }
+  function clShow() {
+    var u = clUrl((CO.lk || {}).url); $("cl-go").href = u || "https://claude.ai/new";
+    $("cl-go").textContent = u ? "Copy report and open my coach" : "Copy report and open a new Claude chat";
+  }
+  (function () {
+    CO.lk = CO.lk || {}; $("cl-url").value = CO.lk.url || ""; clShow();
+    $("cl-url").addEventListener("input", function () {
+      var v = this.value.trim(), u = clUrl(v); CO.lk.url = u || ""; coSave(); clShow();
+      $("cl-msg").textContent = !v ? "" : u ? "Saved. The button now opens your coach." : "That isn't a claude.ai link. Copy the address of your project or chat from Claude.";
+    });
+    $("cl-go").addEventListener("click", function () {
+      clCopy(clText(), function (y) { $("cl-msg").textContent = y ? "Report copied. In Claude, paste it and press send." : "This browser blocked copying. Copy the text below yourself."; if (y) { CO.lk.last = Date.now(); coSave(); } });
+    });
+    $("cl-ins").addEventListener("click", function () { clCopy(clInstructions(), function (y) { $("cl-msg").textContent = y ? "Instructions copied. Paste them into your Claude project's instructions." : "This browser blocked copying. Copy the text below yourself."; }); });
+    $("cl-bk").addEventListener("click", function () { $("bk-save").click(); $("cl-msg").textContent = "Backup file made. Attach it in your Claude chat when you want a deeper look."; });
+    if (navigator.share) { $("cl-share").hidden = false; $("cl-share").addEventListener("click", function () { navigator.share({ title: "Singing report", text: clText() }).then(function () { CO.lk.last = Date.now(); coSave(); }, function () {}); }); }
+  })();
   function coTab(t) {
     document.querySelectorAll("#co-tabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cot") === t)); });
     ["over", "chat", "plans", "voice", "song"].forEach(function (k) { $("cot-" + k).hidden = k !== t; });
@@ -13662,6 +13753,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     cv.addEventListener("pointermove", function (e) { if (dn) { if (Math.abs(e.clientX - hx) > 8) clearTimeout(hold); seek(e); } });
     cv.addEventListener("pointerup", function () { dn = false; clearTimeout(hold); });
   })();
+  var VIEWX = { m: null, t: 0, lo: 0, hi: 0 };
   function drawTrace() {
     var dpr = pxr(), csz = cvSize(canvas), w = csz.w, h = csz.h;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -13691,6 +13783,15 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       fcen = clamp(fcen + (fgoal - fcen) * ease(sw("centercam") && sw("follow") && mode !== "exercise" ? 0.3 : sw("steadycam") ? 0.06 : 0.12), fmin, Math.max(fmin, fmax));
     }
     var cc = full ? fcen : center, lo2 = cc - span / 2, hi2 = cc + span / 2;
+    /* practising against a note or a slide: if you sing outside the notes shown, the chart stretches to keep your line in view */
+    var vwLo = 0, vwHi = 0;
+    if (ref != null && !sp) {
+      var vh = history.length ? history[history.length - 1] : null;
+      if (vh && vh.midi != null) { VIEWX.m = VIEWX.m == null || Math.abs(vh.midi - VIEWX.m) > 3 ? vh.midi : VIEWX.m + (vh.midi - VIEWX.m) * 0.2; VIEWX.t = now; }
+      if (VIEWX.m != null && now - VIEWX.t < 2500) { vwLo = clamp(lo2 - (VIEWX.m - 2), 0, 26); vwHi = clamp(VIEWX.m + 2 - hi2, 0, 26); } else VIEWX.m = null;
+    } else VIEWX.m = null;
+    VIEWX.lo += (vwLo - VIEWX.lo) * (vwLo > VIEWX.lo ? 0.2 : 0.03); VIEWX.hi += (vwHi - VIEWX.hi) * (vwHi > VIEWX.hi ? 0.2 : 0.03);
+    if (VIEWX.lo > 0.05) lo2 -= VIEWX.lo; if (VIEWX.hi > 0.05) hi2 += VIEWX.hi; span = hi2 - lo2;
     function yOf(m) { return h - ((m - lo2) / (hi2 - lo2)) * h; }
     function xOf(t) { return 34 + (w - 34) * (nowFrac - (now - t) / WIN); }
     ctx2d.font = "10px ui-monospace, Menlo, Consolas, monospace"; ctx2d.textBaseline = "middle";
@@ -13823,6 +13924,16 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   /* ---------- listening refinements: noise gate, filter, adaptive window, glitch guard ---------- */
   var GATE = { cal: false, sum: [], until: 0 }, GG = { last: null, pend: [] }, lastF = 0;
   var VB = { on: false, c: 0, at: 0, rate: 0, amp: 0, t0: 0 };
+  /* Quiet mics (many tablets): the fixed gate can sit above a soft voice. While the app plays no music, the gate follows the
+     room instead: 4x the quiet level of the last ~10 s, never above the normal gate, never below a small floor. */
+  var FLOOR = { q: [], n: 0, g: null };
+  function gateNow(lvl) {
+    var base = gateLvl();
+    FLOOR.q.push(lvl); if (FLOOR.q.length > 320) FLOOR.q.shift();
+    if (FLOOR.n++ % 15 === 0 && FLOOR.q.length >= 20) { var a = FLOOR.q.slice().sort(function (x, y) { return x - y; }); FLOOR.g = a[Math.floor(a.length * 0.1)] * 4; }
+    if (FLOOR.g == null || BL.om >= 0.004 || (prefs.bleed != null && !+prefs.bleed)) return base;
+    return Math.min(base, Math.max(0.0022, FLOOR.g));
+  }
   function gateLvl() { return prefs.gate ? Math.max(0.004, prefs.gate) : 0.008; }
   function gateShow() { $("gate-val").textContent = prefs.gate ? "set for this room" : "default"; }
   function gateSample(lvl, now) {
@@ -14230,7 +14341,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
         var lvl = rms(buf); curDb = 20 * Math.log10(lvl + 1e-6);
         if (GATE.cal) gateSample(lvl, now);
         if (LAG.on) lagSample(now, lvl);
-        var blv = bleedLvl(now, lvl), f = lvl > Math.max(gateLvl(), blv) ? listen(buf, ac.sampleRate, lvl, blv) : 0;
+        var blv = bleedLvl(now, lvl), f = lvl > Math.max(gateNow(lvl), blv) ? listen(buf, ac.sampleRate, lvl, blv) : 0;
         if (prefs.band) bandTick(now, lvl, blv);
         if (f > 0) f = glitchGuard(now, f);
         if (f > 0) voiced(now, dt, f); else if (f === 0) unvoiced(now, dt);
@@ -14253,6 +14364,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     return ac.state === "suspended" ? ac.resume() : Promise.resolve();
   }
   function begin() {
+    FLOOR.q = []; FLOOR.n = 0; FLOOR.g = null; VIEWX.m = null;
     running = true; recent = []; stab = []; raw = []; history = []; lastVoice = 0; lastRun = performance.now();
     log = []; logStart = lastRun; hideReview(); lvReset();
     toggle.textContent = "Stop"; toggle.classList.add("stop");
