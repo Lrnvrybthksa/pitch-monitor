@@ -17,7 +17,7 @@ async function open(data, w = 390) {
 const fits = (p) => p.evaluate(() => { const s = document.getElementById("vz-scroll"), r = s.getBoundingClientRect(); return r.right <= innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; });
 
 test("with nothing saved, each chart says how to start it", async () => {
-  const A = await open(); assert.match(await A.T("vz-read"), /Every day you sing/); await A.go("score"); assert.match(await A.T("vz-read"), /No scores yet/); await A.go("voice"); assert.match(await A.T("vz-read"), /every note you use/); for (const z of ["spots", "hits", "warm", "cmp"]) { await A.go(z); assert.match(await A.T("vz-read"), /Nothing yet/); assert.ok(await A.p.isHidden("#vz-songl")); } await A.go("web"); assert.match(await A.T("vz-read"), /No scores yet/); assert.ok(await A.p.isHidden("#vz-cmp")); assert.ok(await A.p.isHidden("#vz-tab")); await A.end();
+  const A = await open(); assert.match(await A.T("vz-read"), /Every day you sing/); await A.go("score"); assert.match(await A.T("vz-read"), /No scores yet/); await A.go("voice"); assert.match(await A.T("vz-read"), /every note you use/); for (const z of ["spots", "hits", "warm", "cmp", "range", "vib", "breath"]) { await A.go(z); assert.match(await A.T("vz-read"), /Nothing yet/); assert.ok(await A.p.isHidden("#vz-songl")); } await A.go("web"); assert.match(await A.T("vz-read"), /No scores yet/); assert.ok(await A.p.isHidden("#vz-cmp")); assert.ok(await A.p.isHidden("#vz-tab")); await A.end();
 });
 
 test("the calendar shows the right days, and tapping one reads it out", async () => {
@@ -101,4 +101,22 @@ test("the skill web lays the last 30 days over the 30 before", async () => {
 test("sax and guitar playing stays out of the singing charts", async () => {
   const A = await open({ "pm.prefs": { player: "tsax" }, "pm-score2": { "tsax:free": [{ d: Date.now(), s: 50, p: { pitch: 50, steady: 50 } }] } }); const pl = await A.p.evaluate(() => { const V = PMTEST.viz(); for (let i = 0; i < 70; i++) V.tick(true, 1000, Date.now() + i * 1000); return [V.WU.l.length, JSON.parse(localStorage.getItem("pm.prefs")).player]; }); assert.deepStrictEqual(pl, [0, "tsax"]);
   await A.go("score"); assert.match(await A.T("vz-read"), /No scores yet/); await A.go("web"); assert.match(await A.T("vz-read"), /No scores yet/); await A.end();
+});
+
+test("range: usual days and extremes by week, by month for a long history, and how it changed", async () => {
+  const mk = (n, step, f) => { const D = {}; for (let i = 0; i < n; i++) { const [lo, hi] = f(i); D[key(i * step)] = { sing: 6e5, good: 5e5, ex: [], lo, hi }; } return D; };
+  const A = await open({ "pm.days": mk(40, 1, (i) => i < 12 ? [48, i === 3 ? 74 : 69] : [50, 67]) }); await A.go("range"); assert.match(await A.T("vz-sum"), /Since the week of .*, your usual top note went up 2 half steps \(G4 to A4\) and your usual low note went down 2 half steps \(D3 to C3\)\./); assert.match(await A.T("vz-table"), /D5/); assert.ok(await fits(A.p)); await A.shot("viz-range");
+  await A.p.focus("#vz-cv"); await A.p.keyboard.press("ArrowLeft"); assert.match(await A.T("vz-read"), /^Week of .*: C3 to (A4|D5)On a usual day C3 to A4/); await A.end();
+  const B = await open({ "pm.days": mk(60, 5, () => [50, 67]) }); await B.go("range"); assert.match(await B.T("vz-table"), /^Month/); assert.match(await B.T("vz-sum"), /steady: D3 to G4/); await B.end();
+});
+
+test("vibrato: take by take, and next to the original singer's", async () => {
+  const now = Date.now(), T = [...Array(8)].map((_, i) => ({ d: now - (8 - i) * 864e5, s: 70, p: { pitch: 70 }, vb: [44 + i, 30 + i * 3, 60 + i * 3, 4 + (i >> 1), 12], vo: [58, 62, 88, 20, 30] })), A = await open({ "pm-score2": { "song:Ven o voy": T, free: [{ d: now, s: 80, p: { pitch: 80 }, vb: [66, 40, 50, 2, 3] }] } });
+  await A.go("vib"); assert.match(await A.T("vz-read"), /^6\.6 a second, 40¢ each way.*on 2 of 3 held notes\.$/); assert.match(await A.T("vz-sum"), /Pick a song above/); await A.p.selectOption("#vz-song", "song:Ven o voy"); assert.match(await A.T("vz-read"), /^5\.1 a second, 51¢ each way.*The original: 5\.8 a second, 62¢/); assert.match(await A.T("vz-sum"), /slower than the original's and narrower/); assert.ok(await fits(A.p)); await A.shot("viz-vib"); await A.p.focus("#vz-cv"); await A.p.keyboard.press("ArrowLeft"); await A.p.keyboard.press("ArrowLeft"); assert.match(await A.T("vz-read"), /^5\.0 a second/); await A.end();
+});
+
+test("breaths: extra ones are marked, and leaving a line out isn't one", async () => {
+  const A = await open(), r = await A.p.evaluate(() => { const V = PMTEST.viz(), R = [], N = []; for (let i = 0; i < 500; i++) { const rest = i % 100 >= 92; R.push(rest ? null : 60); N.push(rest || (i >= 130 && i < 134) || (i >= 350 && i < 356) || (i >= 200 && i < 292) || i === 40 || i === 41 ? -1 : 60); } const M = V.phr(N), X = V.extra(M, R); localStorage.setItem("pm-lines", JSON.stringify({ "song:Mine": { at: 1, r: V.enc(R), f: { d: Date.now(), s: 70, l: V.enc(N) } } })); return { X, first: M[0], n: V.phr(R).length }; });
+  assert.deepStrictEqual(r, { X: [[130, 134], [350, 356]], first: [0, 92], n: 5 }); await A.go("breath"); assert.match(await A.T("vz-sum"), /You took 2 breaths where the original keeps going: 0:13, 0:35\. Your longest phrase: 9\.2 s, the original's: 9\.2 s/); assert.ok(await fits(A.p)); await A.shot("viz-breath"); assert.ok(await A.p.isHidden("#vz-loop"));
+  const bx = await (await A.p.$("#vz-cv")).boundingBox(); await A.p.mouse.click(bx.x + bx.width * 132 / 200, bx.y + 18); assert.match(await A.T("vz-read"), /^0:13: an extra breath of 0\.4 sThe original sings 9\.2 s here/); await A.p.keyboard.press("ArrowDown"); assert.match(await A.T("vz-read"), /^0:33: you sang 5\.0 s on one breath/); await A.end();
 });

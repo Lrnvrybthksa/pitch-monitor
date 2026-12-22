@@ -50,7 +50,7 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 ## See your singing (Progress)
 
-Eight charts under Menu › Progress, each in one color with a tap (or arrow keys) to read a mark and **Show the numbers** for the table.
+Eleven charts under Menu › Progress, each in one color with a tap (or arrow keys) to read a mark and **Show the numbers** for the table.
 **Calendar**: the last year, one square a day, darker for longer, all devices together. **Score**: one song at a time, the last 60 takes
 with the parts of the score below; the trend compares the first and last third once there are 6 takes. **Voice map**: for each note, how
 long it was sung and how often it was on pitch (`pm.heat`, all time, this device) and which way it leans lately (`pm.coach`). Notes under
@@ -69,6 +69,12 @@ pitch means within half a half step, over the places both takes reached. `pm-lin
 10 minutes, the 20 songs sung last), all in the melody's own key and octave; no sound is kept. **3D view** turns the two into ribbons that
 touch where the pitch is the same and split where it isn't, on a plain canvas (no 3D engine, works offline). **Skills**: the parts of the
 score as one shape, the last 7, 14 or 30 days over the same number of days before.
+
+**Range**: by week (by month once the history is longer than 12 weeks), a bar from the middle low note to the middle high note of the days,
+and a thin line to the extremes. **Vibrato**: speed, width and evenness for each take (`vb` in `pm-score2`), and the original singer's (`vo`)
+measured the same way from the song's line. **Breaths**: phrases of the latest take under the original's, from `pm-lines`; a ring marks a
+pause of 0.3 to 1.5 seconds where the melody runs on. It can't tell a breath from any other silence. Guitar and sax have their own note
+history, and stay out of all these charts except the minutes in the calendar.
 
 ## Practice history on several devices
 
