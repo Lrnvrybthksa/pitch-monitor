@@ -13,7 +13,7 @@ function voice(name, hz, amp) {
 async function run(file, fn) {
   const srv = await serve(), b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + file] });
   const page = await b.newPage({ viewport: { width: 820, height: 1180 } }), errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  try { await page.goto(srv.url + "?test&nosw"); await page.waitForTimeout(600); await page.click('[data-mode="coach"]'); await page.click("#co-plan button"); await fn(page); assert.deepStrictEqual(errors, []); } finally { await b.close(); srv.close(); }
+  try { await page.goto(srv.url + "?test&nosw"); await page.waitForTimeout(600); /* a timed glide: the daily plan changes, and step exercises wait for you to sing */ await page.evaluate(() => { const C = PMTEST.co6(); C.coPlan(); C.CO.tp.L = [{ n: "Lip trill fifth slide", why: "test", pool: "warm" }]; }); await page.click('[data-mode="coach"]'); await page.click("#co-plan button"); await fn(page); assert.deepStrictEqual(errors, []); } finally { await b.close(); srv.close(); }
 }
 /* pixels of the sung line's color left of the arrow */
 const lit = (page) => page.evaluate(() => { const c = document.getElementById("trace"), g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let y = 0; y < c.height; y += 2) for (let x = Math.round(c.width * 0.2); x < c.width * 0.49; x += 2) { const i = (y * c.width + x) * 4, a = Math.max(d[i], d[i + 1], d[i + 2]), z = Math.min(d[i], d[i + 1], d[i + 2]); if (d[i + 3] > 200 && a > 200 && a - z > 120) n++; } return n; });
