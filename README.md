@@ -68,7 +68,7 @@ singing: older takes didn't save this.
 pitch means within half a half step, over the places both takes reached. `pm-lines` keeps the pitch lines (one reading every 0.1 s, up to
 10 minutes, the 20 songs sung last), all in the melody's own key and octave; no sound is kept. **3D view** turns the two into ribbons that
 touch where the pitch is the same and split where it isn't, on a plain canvas (no 3D engine, works offline). **Skills**: the parts of the
-score as one shape, the last 30 days over the 30 before.
+score as one shape, the last 7, 14 or 30 days over the same number of days before.
 
 ## Practice history on several devices
 
