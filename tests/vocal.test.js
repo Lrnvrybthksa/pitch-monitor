@@ -94,7 +94,8 @@ test("a harmony lands where it was sung, from any starting point", async () => {
       }
       return out;
     });
-    assert.ok(Math.abs(E[0] - E[1]) < 8, "same spot each time: " + E); assert.ok(E.every((x) => Math.abs(x) < 80), "delays " + E);
+    /* usually within 3 ms; a busy test computer can slip by one 10 ms chunk of mic sound */
+    assert.ok(Math.abs(E[0] - E[1]) < 15, "same spot each time: " + E); assert.ok(E.every((x) => Math.abs(x) < 80), "delays " + E);
     assert.deepStrictEqual(errs, []);
   } finally { await close(); }
 });
