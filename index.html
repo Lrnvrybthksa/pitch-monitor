@@ -4368,7 +4368,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       clCopy(clText(), function (y) { $("cl-msg").textContent = y ? "Report copied. In Claude, paste it and press send." : "This browser blocked copying. Copy the text below yourself."; if (y) { CO.lk.last = Date.now(); coSave(); } });
     });
     $("cl-ins").addEventListener("click", function () { clCopy(clInstructions(), function (y) { $("cl-msg").textContent = y ? "Instructions copied. Paste them into your Claude project's instructions." : "This browser blocked copying. Copy the text below yourself."; }); });
-    $("cl-bk").addEventListener("click", function () { $("bk-save").click(); $("cl-msg").textContent = "Backup file made. Attach it in your Claude chat when you want a deeper look."; });
+    $("cl-bk").addEventListener("click", function () { bkSave(true); $("cl-msg").textContent = "Backup file made. Attach it in your Claude chat when you want a deeper look."; });
     if (navigator.share) { $("cl-share").hidden = false; $("cl-share").addEventListener("click", function () { navigator.share({ title: "Singing report", text: clText() }).then(function () { CO.lk.last = Date.now(); coSave(); }, function () {}); }); }
   })();
   function coTab(t) {
@@ -13790,7 +13790,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       if (vh && vh.midi != null) { VIEWX.m = VIEWX.m == null || Math.abs(vh.midi - VIEWX.m) > 3 ? vh.midi : VIEWX.m + (vh.midi - VIEWX.m) * 0.2; VIEWX.t = now; }
       if (VIEWX.m != null && now - VIEWX.t < 2500) { vwLo = clamp(lo2 - (VIEWX.m - 2), 0, 26); vwHi = clamp(VIEWX.m + 2 - hi2, 0, 26); } else VIEWX.m = null;
     } else VIEWX.m = null;
-    VIEWX.lo += (vwLo - VIEWX.lo) * (vwLo > VIEWX.lo ? 0.2 : 0.03); VIEWX.hi += (vwHi - VIEWX.hi) * (vwHi > VIEWX.hi ? 0.2 : 0.03);
+    VIEWX.lo += (vwLo - VIEWX.lo) * ease(vwLo > VIEWX.lo ? 0.2 : 0.03); VIEWX.hi += (vwHi - VIEWX.hi) * ease(vwHi > VIEWX.hi ? 0.2 : 0.03);
     if (VIEWX.lo > 0.05) lo2 -= VIEWX.lo; if (VIEWX.hi > 0.05) hi2 += VIEWX.hi; span = hi2 - lo2;
     function yOf(m) { return h - ((m - lo2) / (hi2 - lo2)) * h; }
     function xOf(t) { return 34 + (w - 34) * (nowFrac - (now - t) / WIN); }
@@ -18009,11 +18009,12 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       return Promise.all(o.loop.layers.map(function (y) { return get(y.file).then(function (b) { return b.slice(44).arrayBuffer(); }).then(function (ab) { return { sr: y.sr, mute: y.mute, pcm: new Float32Array(ab) }; }); })).then(function (ls) { return bkPut("pitchy-looper", "kv", { loop: { bars: o.loop.bars, bpm: o.loop.bpm, style: o.loop.style, layers: ls } }); });
     });
   }
-  function bkSave() {
+  /* small: progress only, no audio (for attaching to a chat) */
+  function bkSave(small) {
     var data = {}, btn = $("bk-save"); for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^pm[.-]/.test(k)) data[k] = localStorage.getItem(k); }
     var d = new Date(), name = "pitchy-backup-" + dKey(d), o = { app: "pitchy", v: 1, date: d.toISOString(), data: data };
     btn.disabled = true; $("bk-msg").textContent = "Packing your backup…";
-    return ($("bk-rec").checked ? bkRecs() : Promise.resolve({ files: [] })).then(function (R2) {
+    return ($("bk-rec").checked && small !== true ? bkRecs() : Promise.resolve({ files: [] })).then(function (R2) {
       if (!R2.files.length) return { n: 0, blob: new Blob([JSON.stringify(o)], { type: "application/json" }), ext: ".json" };
       o.v = 2; o.rec = R2.rec; o.loop = R2.loop;
       return zipMake([{ name: "backup.json", blob: new Blob([JSON.stringify(o)], { type: "application/json" }) }].concat(R2.files)).then(function (z) { return { n: R2.files.length, blob: z, ext: ".zip" }; });
@@ -18039,7 +18040,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       }, function () { msgB.textContent = "The recordings in that backup couldn't be loaded (the file may be damaged, or this device is out of space). Your settings weren't changed."; });
     }).then(null, function () { msgB.textContent = "That file isn't a Pitchy backup."; });
   }
-  $("bk-save").addEventListener("click", bkSave);
+  $("bk-save").addEventListener("click", function () { bkSave(); });
   $("bk-file").addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) bkLoad(f); });
   $("ds-backup").addEventListener("toggle", function () { if (this.open) bkRecUI(); });
   $("menu-btn").addEventListener("click", function () { if ($("ds-backup").open) bkRecUI(); });
@@ -18160,8 +18161,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     DP.i = i; DP.half = st.used >= st.s / 2; $("dp-pause").textContent = "Pause"; $("dp-t").textContent = (i + 1) + "/" + DP.steps.length + " · " + st.n; dpPaint();
     var ok = function () { return DP.on && tok === DP.run; };
     if (st.k === "ex") {
-      coGo(st.n); $("ex-rep").value = CO.set.ad ? "coach" : "same";
-      setTimeout(function () { if (!ok()) return; if (ex.state !== "running") $("ex-start").click(); DP.at = performance.now(); DP.live = true; }, 300); return;
+      $("ex-rep").value = CO.set.ad ? "coach" : "same"; coGo(st.n, null, true); DP.at = performance.now(); DP.live = true; return;
     }
     goTab("song"); $("dp-s").textContent = "Opening the song…";
     var ready2 = function () { return song.track && SGM.key === st.key && !$("song-player").hidden; }, t0 = performance.now();
