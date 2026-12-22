@@ -289,6 +289,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     <button type="button" data-mode="song" aria-pressed="false">Song</button>
     <button type="button" data-mode="ear" aria-pressed="false">Ear games</button>
     <button type="button" data-mode="compare" aria-pressed="false">Compare</button>
+    <button type="button" data-mode="vfx" aria-pressed="false">Vocal studio</button>
     <button type="button" data-mode="jam" aria-pressed="false">Jam</button>
     <button type="button" data-mode="build" aria-pressed="false">Builder</button>
     <button type="button" data-mode="play" aria-pressed="false">Play along</button>
@@ -1392,6 +1393,25 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     </details>
   </section>
 
+  <section class="panel" id="panel-vfx" hidden>
+    <div><b style="font-size:22px;font-weight:700;display:block">Vocal studio</b><span class="small">Add effects to any recording or song, touch up the pitch, stack your own harmonies, and save it all as one MP3. Your originals are never changed.</span></div>
+    <div class="row" style="flex-wrap:wrap;gap:6px">
+      <button type="button" class="big" id="vf-rec" style="flex:1 1 100%">Record a voice</button>
+      <label class="filebtn" style="flex:1 1 140px">Add a file<input type="file" id="vf-file" accept="audio/*,video/mp4" multiple></label>
+      <button type="button" class="ghost" id="vf-song" style="flex:1 1 140px">Use the song I have open</button>
+      <button type="button" class="ghost" id="vf-take" style="flex:1 1 140px">Use my last take</button>
+    </div>
+    <div id="vf-meter" hidden style="height:10px;border-radius:5px;background:var(--line);overflow:hidden"><div id="vf-lvl" style="height:100%;width:0;background:var(--good)"></div></div>
+    <p class="small" id="vf-msg" role="status" style="margin:0">Wear headphones when you record over music, so the mic only hears you.</p>
+    <div id="vf-ctl" hidden style="display:flex;flex-direction:column;gap:10px">
+      <div class="row" style="flex-wrap:nowrap;align-items:center"><button type="button" class="ghost" id="vf-play" style="flex:0 0 96px">Play</button><label class="fld" style="flex:1"><span id="vf-time">0:00 / 0:00</span><input type="range" id="vf-pos" min="0" max="1" step="0.1" value="0" aria-label="Position"></label></div>
+      <div id="vf-list" style="display:flex;flex-direction:column;gap:10px"></div>
+      <label class="fld" id="vf-keywrap">Key for the pitch touch-up<select id="vf-key"></select></label>
+      <label class="fld">What to save<select id="vf-what"><option value="all">Everything together</option><option value="voices">Voices only (no music)</option></select></label>
+      <div class="row"><button type="button" class="big" id="vf-mp3" style="flex:1 1 140px">Save MP3</button><button type="button" class="ghost" id="vf-wav" style="flex:1 1 100px">Save WAV</button></div>
+      <button type="button" class="ghost" id="vf-new">Start a new mix</button>
+    </div>
+  </section>
   <section class="panel" id="panel-studio" hidden>
     <p class="small" id="st-song" style="margin:0 0 6px"></p>
     <div class="row"><button type="button" id="st-play">Play / stop the song (loops)</button></div>
@@ -1632,6 +1652,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       <label class="fld" style="flex:1 1 100%">What to save<select id="rv-part"><option value="mix">Everything (my voice + music)</option><option value="voice">My voice only</option><option value="music">Music only (backing, drums, notes)</option></select></label>
       <label class="fld" style="flex:1 1 100%">Clean up my voice<select id="rv-clean"><option value="full">Full: noise, volume and sharp s</option><option value="light">Light: noise only</option><option value="off">Off: exactly as recorded</option></select></label>
       <button type="button" class="ghost" id="rv-ab" style="flex:1 1 100%" aria-pressed="false">Hear it cleaned up</button>
+      <button type="button" class="ghost" id="rv-vfx" style="flex:1 1 100%">✨ Effects, pitch touch-up and harmonies</button>
       <button type="button" class="ghost" id="rv-mp3">Download MP3</button>
       <button type="button" class="ghost" id="rv-wav">Download WAV</button>
       <a class="ghost" id="rv-audio-dl" download="pitch-take.webm" style="display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px">Original file</a>
@@ -1799,7 +1820,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       </div></details>
       <details class="dsec" id="ds-backup"><summary>Backup</summary><div class="dsec-body">
         
-        <p class="small">Your progress (practice days, range, past plays of each song, melodies, notebook, lyrics, songwriter work, settings) is kept in this browser automatically. Save a backup file now and then so it's safe if the browser is cleared, and load it on your phone or iPad to carry it over. Your notebook recordings and looper layers can go in it too (then it's a .zip, and you can open it to get the audio files). Songs you uploaded aren't in it.</p>
+        <p class="small">Your progress (practice days, range, past plays of each song, melodies, notebook, lyrics, songwriter work, settings) is kept in this browser automatically. Save a backup file now and then so it's safe if the browser is cleared, and load it on your phone or iPad to carry it over. Your notebook recordings, looper layers and Vocal studio voices can go in it too (then it's a .zip, and you can open it to get the audio files). Songs you uploaded aren't in it.</p>
         <p class="small" id="bk-age" style="font-weight:600"></p>
         <div class="row"><button type="button" class="ghost" id="bk-save">Save a backup file</button><label class="ghost btnlike" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Load a backup<input type="file" id="bk-file" accept=".json,.zip,application/json,application/zip,application/x-zip-compressed" hidden></label></div>
         <label class="check" id="bk-reclab" hidden><input type="checkbox" id="bk-rec" checked><span id="bk-rectxt"> Include my recordings</span></label>
@@ -1839,7 +1860,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   /* sounds made for a file (MP3, MIDI) are never the lite ones */
   function liteSnd(c) { return LITE.on && !(window.OfflineAudioContext && c instanceof OfflineAudioContext); }
   /* is anything going right now (listening, a song, a groove, an exercise...)? */
-  function soundOn() { return !!(running || song.playing || GV.on || pv.on || rh.on || BR.on || CP.playing || DP.on || ex.state === "running" || !rvAudio.paused); }
+  function soundOn() { return !!(running || song.playing || GV.on || pv.on || rh.on || BR.on || CP.playing || DP.on || VF.playing || VF.rec || ex.state === "running" || !rvAudio.paused); }
   /* called for every picture: two 8-second stretches in a row with over 30% of pictures late (under 20 a second) = struggling */
   function liteWatch(now, active) {
     var w = LITE.w; if (LITE.on || LITE.set !== "auto") return false;
@@ -7218,13 +7239,107 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (prog) prog(1); res.v = out; res.gain = G; return res;
   }
   var VCW = { w: null, bad: false, id: 0, jobs: {} };
+  /* ---------- pitch touch-up: a gentle autotune ----------
+     Finds the pitch of a voice every 10 ms, works out which note was meant, and moves the voice there by re-spacing its own
+     sound pulses (so it still sounds like the same singer, and the timing doesn't change). Parts that need no change come
+     out sample for sample as they went in. Self-contained: it also runs in the background worker with vcCore.
+     job: { sr, V (mono), a4, amt: "light" | "medium" | "strong" | "robot", keys: null (find the key) or 12 allowed notes from C } */
+  function ptCore(job, prog) {
+    var V = job.V, n = V.length, sr = job.sr, D = Math.max(1, Math.round(sr / 15000)), fs = sr / D, i, j, k, f;
+    var P = { light: { g: 0.55, slow: 14, dead: 0.15, vib: 1 }, medium: { g: 0.85, slow: 8, dead: 0.06, vib: 0.85 }, strong: { g: 1, slow: 3, dead: 0, vib: 0.45 }, robot: { g: 1, slow: 0, dead: 0, vib: 0 } }[job.amt] || { g: 0.85, slow: 8, dead: 0.06, vib: 0.85 };
+    /* thin out to about 15 kHz (two-pole low-pass first) */
+    var m = Math.floor(n / D), x = new Float32Array(m), z1 = 0, z2 = 0, al = 1 - Math.exp(-2 * Math.PI * 2200 / sr);
+    for (i = 0, j = 0; i < n && j < m; i++) { z1 += al * (V[i] - z1); z2 += al * (z1 - z2); if (i % D === D - 1) x[j++] = z2; }
+    var hop = Math.round(fs * 0.01), W = Math.round(fs * 0.024), tMin = Math.floor(fs / 1250), tMax = Math.ceil(fs / 65), F = Math.max(0, Math.floor((m - W - tMax - 2) / hop)), hs = hop * D / sr;
+    var cs = new Array(F), en = new Float32Array(F), d = new Float32Array(tMax + 2), top = 0;
+    for (f = 0; f < F; f++) { var e = 0, o = f * hop; for (i = 0; i < W; i += 2) e += x[o + i] * x[o + i]; en[f] = Math.sqrt(e / (W / 2)); }
+    var es = Float32Array.from(en).sort(); top = es[Math.floor(F * 0.95)] || 0;
+    var gate = Math.max(0.0015, top * 0.04);
+    /* up to 4 possible pitches per moment (dips of the difference function), then the smoothest path through them */
+    for (f = 0; f < F; f++) {
+      cs[f] = []; if (en[f] < gate) continue; var o2 = f * hop, run = 0;
+      for (k = 1; k <= tMax + 1; k++) { var s = 0, q = o2 + k; for (i = 0; i < W; i++) { var df = x[o2 + i] - x[q + i]; s += df * df; } run += s; d[k] = run > 0 ? s * k / run : 1; }
+      for (k = tMin; k <= tMax; k++) if (d[k] < 0.45 && d[k] <= d[k - 1] && d[k] < d[k + 1]) { var a = d[k - 1], b = d[k], c = d[k + 1], den = a - 2 * b + c, t = k + (den > 0 ? 0.5 * (a - c) / den : 0);
+        /* high notes last only a few samples: measure them over several cycles */
+        if (k < 45) for (var r1 = 2; r1 * t < tMax - 1 && r1 <= 8; r1 *= 2) { var kt = Math.round(t * r1), kb = d[kt - 1] < d[kt] ? kt - 1 : d[kt + 1] < d[kt] ? kt + 1 : kt; if (kb < 2 || kb >= tMax || d[kb] > 0.45 || d[kb - 1] < d[kb] || d[kb + 1] < d[kb]) break; var ra = d[kb - 1], rb = d[kb], rc = d[kb + 1], rd = ra - 2 * rb + rc; t = (kb + (rd > 0 ? 0.5 * (ra - rc) / rd : 0)) / r1; }
+        cs[f].push({ m: 12 * Math.log2(fs / t / 440) + 69, c: Math.max(0, den > 0 ? b - (a - c) * (a - c) / (8 * den) : b) + 0.0012 * k, s: 0, p: -1 }); }
+      cs[f].sort(function (u, v) { return u.c - v.c; }); cs[f].length = Math.min(4, cs[f].length);
+      if (prog && f % 400 === 0) prog(0.75 * f / F);
+    }
+    var mid = new Float32Array(F).fill(-1);
+    for (f = 0; f < F; f++) {
+      var pv = f ? cs[f - 1] : []; cs[f].forEach(function (u) { u.s = u.c; if (!pv.length) return; var bs = 1e9; pv.forEach(function (v, vi) { var cst = v.s + Math.min(1.2, Math.abs(u.m - v.m) * 0.25); if (cst < bs) { bs = cst; u.p = vi; } }); u.s += bs; });
+      if (cs[f].length && (f === F - 1 || !cs[f + 1].length)) { var bi = 0; cs[f].forEach(function (u, ui) { if (u.s < cs[f][bi].s) bi = ui; }); for (j = f; j >= 0 && cs[j].length && bi >= 0; j--) { var U = cs[j][bi]; if (U.c < 0.32) mid[j] = U.m - 12 * Math.log2((job.a4 || 440) / 440); bi = U.p; } }
+    }
+    /* sung stretches of 60 ms or more, split where the pitch jumps */
+    var segs = [], a0 = -1; for (f = 0; f <= F; f++) { var on = f < F && mid[f] > 0; if (a0 >= 0 && (!on || Math.abs(mid[f] - mid[f - 1]) > 3)) { if (f - a0 >= 6) segs.push([a0, f]); else for (j = a0; j < f; j++) mid[j] = -1; a0 = -1; } if (on && a0 < 0) a0 = f; }
+    /* the middle of the wobble: average over about one vibrato cycle (a whole one at the ends of a note too) */
+    var cen = new Float32Array(F); segs.forEach(function (g) { for (var u = g[0]; u < g[1]; u++) { var lo = Math.max(g[0], Math.min(u - 9, g[1] - 19)), hi = Math.min(g[1] - 1, lo + 18), sm = 0; for (var v = lo; v <= hi; v++) sm += mid[v]; cen[u] = sm / (hi - lo + 1); } });
+    /* which notes count: given, or the major/minor key that fits the held notes best (plus any other note used a lot) */
+    var keys = job.keys, best = -1; if (!keys) {
+      var h = new Float32Array(12), tot = 0; segs.forEach(function (g) { for (var u = g[0] + 3; u < g[1] - 3; u++) if (Math.abs(cen[u + 3] - cen[u - 3]) < 0.35) { var c = cen[u], pc = ((Math.round(c) % 12) + 12) % 12, w = 1 - Math.abs(c - Math.round(c)); h[pc] += w; tot += w; } });
+      var MJ = [0, 2, 4, 5, 7, 9, 11], bv = -1; for (k = 0; k < 12; k++) { var sv = 0; MJ.forEach(function (t, ti) { sv += h[(k + t) % 12] * (ti === 0 || ti === 4 ? 1.02 : 1); }); if (sv > bv) { bv = sv; best = k; } }
+      keys = new Array(12).fill(1); if (tot > 100 && bv > tot * 0.86) { for (k = 0; k < 12; k++) keys[k] = h[k] > tot * 0.05 ? 1 : 0; MJ.forEach(function (t) { keys[(best + t) % 12] = 1; }); } else best = -1;
+    }
+    var near = function (v) { var b2 = null, bd = 99; for (var t = Math.floor(v) - 3; t <= v + 3; t++) if (keys[((t % 12) + 12) % 12] && Math.abs(t - v) < bd) { bd = Math.abs(t - v); b2 = t; } return b2 == null ? Math.round(v) : b2; };
+    /* how far to move, per moment: the note is kept until the voice clearly leaves it, and short notes passed by on the way don't count */
+    var mv = new Float32Array(F), off = 0, offN = 0;
+    segs.forEach(function (g) {
+      var A = g[0], B = g[1], tg = new Float32Array(B - A), cur = near(cen[A]), u, v;
+      for (u = A; u < B; u++) { var nr = near(cen[u]); if (nr !== cur && Math.abs(cen[u] - nr) + 0.12 < Math.abs(cen[u] - cur)) cur = nr; tg[u - A] = cur; }
+      for (u = 0; u < tg.length;) { v = u; while (v < tg.length && tg[v] === tg[u]) v++; if (v - u < (P.slow ? 7 : 4) && (u > 0 || v < tg.length)) { var pvn = u > 0 ? tg[u - 1] : tg[v], nx = v < tg.length ? tg[v] : pvn; for (j = u; j < v; j++) tg[j] = Math.abs(cen[A + j] - pvn) <= Math.abs(cen[A + j] - nx) ? pvn : nx; } u = v; }
+      var w = new Float32Array(B - A);
+      for (u = A; u < B; u++) { var er = tg[u - A] - cen[u], wob = mid[u] - cen[u]; off += Math.abs(er); offN++; var ae = Math.max(0, Math.abs(er) - P.dead); w[u - A] = (er < 0 ? -ae : ae) * P.g; mv[u] = -wob * (1 - P.vib); }
+      /* sliding from note to note: glide between the corrections on either side, so slides stay slides */
+      if (P.slow) { var ls = -1; for (u = A; u <= B; u++) { var ok = u < B && Math.abs(cen[Math.min(B - 1, u + 3)] - cen[Math.max(A, u - 3)]) < 0.22; if (!ok && u < B) continue; var wr = u < B ? w[u - A] : ls >= 0 ? w[ls - A] : 0, wl = ls >= 0 ? w[ls - A] : wr; for (j = ls + 1 > A ? ls + 1 : A; j < u; j++) w[j - A] = wl + (wr - wl) * (ls >= 0 ? (j - ls) / (u - ls) : 1); ls = u; } }
+      for (u = A; u < B; u++) { var r = Math.min(P.slow, u - A, B - 1 - u), sm = 0; for (v = u - r; v <= u + r; v++) sm += w[v - A]; mv[u] += sm / (2 * r + 1); mv[u] = Math.max(-4, Math.min(4, mv[u])); }
+      /* nobody can hear a move of under 5 cents: leave those moments as they were sung */
+      for (u = A; u < B;) { if (!mv[u]) { u++; continue; } var big = 0; for (v = u; v < B && mv[v]; v++) big = Math.max(big, Math.abs(mv[v])); if (big < 0.05) for (j = u; j < v; j++) mv[j] = 0; u = v; }
+    });
+    var res = { key: best, off: offN ? off / offN * 100 : 0, sung: offN * hs, pitch: job.want ? mid : null };
+    /* pulse marks: one per cycle at the voice's own peaks; every 8 ms where nothing is sung */
+    var at = function (smp) { return Math.min(F - 1, Math.max(0, Math.round((smp / D - W / 2) / hop))); }, marks = [0], mvAt = [0], fr = [0], pos = 0, gap = Math.round(sr * 0.008), prevV = false;
+    if (F < 1) { res.v = V.slice(); return res; }
+    while (pos < n - 1) {
+      var fi = at(pos + gap), sung = mid[fi] > 0, nxt, frac = 0;
+      if (!sung) { nxt = pos + gap; prevV = false; }
+      else {
+        var T = sr / ((job.a4 || 440) * Math.pow(2, (mid[fi] - 69) / 12)), lo = Math.round(pos + (prevV ? 0.8 : 0.3) * T), hi = Math.round(pos + (prevV ? 1.2 : 1.3) * T), bv2 = -1e9; nxt = Math.round(pos + T);
+        /* line each cycle up with the one before (or, at the start of a note, with the highest peak) */
+        if (prevV) { var hw = Math.round(T * 0.45), st = Math.max(1, Math.round(sr / 16000)), cl = []; for (j = lo; j <= hi; j++) { if (j + hw >= n || pos - hw < 0) break; var cc = 0; for (i = -hw; i <= hw; i += st * 2) cc += V[pos + i] * V[j + i]; cc -= Math.abs(j - pos - T) / T * Math.abs(cc) * 0.15; cl[j - lo] = cc; if (cc > bv2) { bv2 = cc; nxt = j; } }
+          /* the exact spot, between two samples */
+          var q0 = nxt - lo; if (q0 > 0 && nxt < hi && nxt + 1 + hw < n) { var l0 = cl[q0 - 1], l1 = cl[q0], l2 = cl[q0 + 1], ld = l0 - 2 * l1 + l2; if (ld < 0) frac = Math.max(-0.5, Math.min(0.5, 0.5 * (l0 - l2) / ld)) + fr[fr.length - 1]; } }
+        else for (j = lo; j <= hi && j < n; j++) if (V[j] > bv2) { bv2 = V[j]; nxt = j; }
+        prevV = true;
+      }
+      var cr = Math.round(frac); nxt += cr; frac -= cr; pos = Math.min(n, Math.max(pos + 8, nxt)); fr.push(pos === nxt ? frac : 0); marks.push(pos); mvAt.push(sung ? mv[at(pos)] : 0);
+    }
+    var M = marks.length, out = new Float32Array(n), ws = new Float32Array(n), ts = 0, ai = 0;
+    /* lay the cycles down again at the new spacing: each one is the nearest original cycle */
+    while (ai < M && ts < n) {
+      while (ai < M - 1 && Math.abs(marks[ai + 1] - ts) <= Math.abs(marks[ai] - ts)) ai++;
+      var c0 = marks[ai], L = ai ? c0 - marks[ai - 1] : 1, R = ai < M - 1 ? marks[ai + 1] - c0 : 1, still = Math.abs(mvAt[ai]) < 1e-4, cf = c0 + fr[ai]; if (still && Math.abs(cf - ts) < gap) ts = cf;
+      var sh = Math.floor(ts - cf), u1 = 1 - (ts - cf - sh); if (u1 > 0.9999) { u1 = 0; } else sh++;   /* move by sh whole samples, less the part u1 of one (cubic in between) */
+      for (i = -L + 1; i < R; i++) {
+        var p2 = c0 + i, q2 = p2 + sh; if (q2 < 0 || q2 >= n || p2 < 0 || p2 >= n) continue; var wn = 0.5 + 0.5 * Math.cos(Math.PI * i / (i < 0 ? L : R)), s1 = V[p2];
+        if (u1 && p2 > 0 && p2 < n - 2) { var y0 = V[p2 - 1], y2 = V[p2 + 1], y3 = V[p2 + 2]; s1 = s1 + 0.5 * u1 * (y2 - y0 + u1 * (2 * y0 - 5 * s1 + 4 * y2 - y3 + u1 * (3 * (s1 - y2) + y3 - y0))); }
+        out[q2] += s1 * wn; ws[q2] += wn;
+      }
+      var Rf = ai < M - 1 ? Math.max(4, marks[ai + 1] + fr[ai + 1] - cf) : 1; ts += Math.max(8, still ? Rf : Rf * Math.pow(2, -mvAt[ai] / 12));
+      if (ai === M - 1) break;
+      if (prog && ai % 4000 === 0) prog(0.75 + 0.25 * ai / M);
+    }
+    for (i = 0; i < n; i++) out[i] = ws[i] > 0.999 && ws[i] < 1.001 ? out[i] : ws[i] > 0.15 ? out[i] / ws[i] : ws[i] > 1e-6 ? out[i] / 0.15 : 0;
+    if (prog) prog(1); res.v = out; return res;
+  }
+  /* runs vcCore, or ptCore when job.fn is "tune" */
   function vcRun(job, prog) {
     if (!VCW.w && !VCW.bad) try {
-      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ";onmessage=function(e){var j=e.data;try{var r=vcCore(j,function(p){postMessage({id:j.id,p:p});});r.id=j.id;postMessage(r,[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
+      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ",ptCore=" + ptCore.toString() + ";onmessage=function(e){var j=e.data;try{var r=(j.fn==='tune'?ptCore:vcCore)(j,function(p){postMessage({id:j.id,p:p});});r.id=j.id;postMessage(r,[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
       VCW.w.onmessage = function (e) { var m = e.data, j = VCW.jobs[m.id]; if (!j) return; if (m.p != null) { if (j.prog) j.prog(m.p); return; } delete VCW.jobs[m.id]; if (m.err) j.rej(new Error(m.err)); else j.res(m); };
       VCW.w.onerror = function () { VCW.bad = true; VCW.w = null; Object.keys(VCW.jobs).forEach(function (k) { VCW.jobs[k].rej(new Error("worker")); }); VCW.jobs = {}; };
     } catch (e) { VCW.bad = true; }
-    if (!VCW.w) return new Promise(function (res) { setTimeout(function () { res(vcCore(job, prog)); }, 30); });
+    if (!VCW.w) return new Promise(function (res) { setTimeout(function () { res((job.fn === "tune" ? ptCore : vcCore)(job, prog)); }, 30); });
     return new Promise(function (res, rej) { job.id = ++VCW.id; VCW.jobs[job.id] = { res: res, rej: rej, prog: prog }; VCW.w.postMessage(job); });
   }
   function vcMono(b) { var a = b.getChannelData(0); if (b.numberOfChannels < 2) return a.slice(); var c = b.getChannelData(1), o = new Float32Array(a.length); for (var i = 0; i < o.length; i++) o[i] = (a[i] + c[i]) / 2; return o; }
@@ -7254,7 +7369,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, up: function () { return { LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -11084,7 +11199,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   slShow(); plogShow();
   $("sb-name").addEventListener("input", plogShow);
   /* ---------- Compose tab: short lessons, each with a hands-on task ---------- */
-  var TG_OF = { coach: "sing", free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", compare: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", guitar: "play", build: "write", learn: "write", songw: "write", studio: "write" };
+  var TG_OF = { coach: "sing", free: "sing", target: "sing", key: "sing", range: "sing", exercise: "sing", song: "sing", ear: "sing", compare: "sing", vfx: "sing", jam: "play", play: "play", chords: "play", charts: "play", rhythm: "play", tune: "play", guitar: "play", build: "write", learn: "write", songw: "write", studio: "write" };
   function tgShow(gp) {
     document.querySelectorAll("#tab-groups button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-g") === gp)); });
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.hidden = TG_OF[b.getAttribute("data-mode")] !== gp; });
@@ -13450,7 +13565,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     ["target", "key", "range"].forEach(function (p) { $("panel-" + p).hidden = m !== p; });
     $("panel-ex").hidden = m !== "exercise";
-    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-guitar").hidden = m !== "guitar"; if (m !== "guitar") gtLeave(); else setTimeout(gtDraw, 0); $("panel-songw").hidden = m !== "songw"; $("panel-studio").hidden = m !== "studio"; if (m !== "songw" && m !== "studio") swLeave(); if (m === "songw") setTimeout(swEnter, 0); if (m === "studio") setTimeout(stEnter, 0); $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
+    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-guitar").hidden = m !== "guitar"; if (m !== "guitar") gtLeave(); else setTimeout(gtDraw, 0); $("panel-songw").hidden = m !== "songw"; $("panel-studio").hidden = m !== "studio"; $("panel-vfx").hidden = m !== "vfx"; if (m === "vfx") setTimeout(vfEnter, 0); else vfLeave(); if (m !== "songw" && m !== "studio") swLeave(); if (m === "songw") setTimeout(swEnter, 0); if (m === "studio") setTimeout(stEnter, 0); $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
     if (m === "jam") setTimeout(function () { gvGridIdle(); jmDraw(); }, 0);
     if (m === "jam" || m === "build") gvWarm();
     if (m === "build") {
@@ -13462,8 +13577,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     } else if ($("sf-body").parentNode !== $("sf-box")) $("sf-box").appendChild($("sf-body"));
     /* in the Jam tab the song form stays off unless you turned it on there yourself */
     if (m === "jam" && SF.on !== !!prefs.sfJam) { if (GV.on || GV.ending) gvStop(); SF.on = !!prefs.sfJam; $("sf-on").checked = SF.on; $("sf-body").hidden = !SF.on; $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; setTimeout(gvWho, 0); }
-    document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio"; card.hidden = m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio"; toggle.hidden = (m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio") && !running;
-    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || m === "songw" || m === "studio" || !sw("kb");
+    document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx"; card.hidden = m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx"; toggle.hidden = (m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx") && !running;
+    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || m === "songw" || m === "studio" || m === "vfx" || !sw("kb");
     if (m === "exercise") { setFlats(); renderChips(); mapRender(); }
     if (m === "learn") learnNeed();
     kbHint();
@@ -17972,7 +18087,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   function bkRecs() {
     var none = function () { return {}; };
-    return Promise.all([bkAll("pitchy-notebook", "rec").then(null, none), bkAll("pitchy-looper", "kv").then(null, none)]).then(function (r) {
+    return Promise.all([bkAll("pitchy-notebook", "rec").then(null, none), bkAll("pitchy-looper", "kv").then(null, none), bkAll("pitchy-vocal", "kv").then(null, none)]).then(function (r) {
       var title = {}, out = { rec: [], loop: null, files: [], bytes: 0 }; NB.forEach(function (n) { if (n.id) title[n.id] = n.title; });
       var clean = function (s) { return String(s || "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "").trim().slice(0, 50) || "recording"; };
       var put = function (dir, name, ext, blob) { var f = "recordings/" + ("0" + (out.files.length + 1)).slice(-2) + " " + clean(dir) + " - " + clean(name) + ext; out.files.push({ name: f, blob: blob }); out.bytes += blob.size; return f; };
@@ -17983,6 +18098,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
         });
       });
       var L = r[1].loop; if (L && L.layers && L.layers.length) out.loop = { bars: L.bars, bpm: L.bpm, style: L.style, layers: L.layers.map(function (y, i) { return { sr: y.sr, mute: !!y.mute, file: put("Looper", "layer " + (i + 1), ".wav", f32Wav(y.pcm, y.sr)) }; }) };
+      /* the voices of the Vocal studio mix (its music is a song file, which backups leave out) */
+      out.vocal = ((r[2].proj || {}).tracks || []).filter(function (T) { return T.kind !== "music" && r[2]["a:" + T.id]; }).map(function (T) { var b = r[2]["a:" + T.id], t = b.type || ""; return { t: T, type: t, file: put("Vocal studio", T.name, /wav/.test(t) ? ".wav" : /mp4|aac|m4a/.test(t) ? ".m4a" : /mpeg|mp3/.test(t) ? ".mp3" : /ogg/.test(t) ? ".ogg" : ".webm", b) }; });
       return out;
     });
   }
@@ -18005,6 +18122,12 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
         });
       }, Promise.resolve());
     }).then(function () { return Object.keys(pages).length ? bkPut("pitchy-notebook", "rec", pages) : null; }).then(function () {
+      var vs = o.vocal || []; if (!vs.length) return null;
+      return vfGet("proj").then(null, function () { return null; }).then(function (p) {
+        p = p || { key: "auto", tracks: [] }; var vals = { proj: p };
+        return vs.reduce(function (q, x) { return q.then(function () { if (p.tracks.some(function (T) { return T.id === x.t.id; })) return null; return get(x.file).then(function (b) { return b.arrayBuffer(); }).then(function (ab) { p.tracks.push(x.t); vals["a:" + x.t.id] = new Blob([ab], { type: x.type || "" }); }); }); }, Promise.resolve()).then(function () { return bkPut("pitchy-vocal", "kv", vals); });
+      });
+    }).then(function () {
       if (!o.loop) return null;
       return Promise.all(o.loop.layers.map(function (y) { return get(y.file).then(function (b) { return b.slice(44).arrayBuffer(); }).then(function (ab) { return { sr: y.sr, mute: y.mute, pcm: new Float32Array(ab) }; }); })).then(function (ls) { return bkPut("pitchy-looper", "kv", { loop: { bars: o.loop.bars, bpm: o.loop.bpm, style: o.loop.style, layers: ls } }); });
     });
@@ -18016,7 +18139,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     btn.disabled = true; $("bk-msg").textContent = "Packing your backup…";
     return ($("bk-rec").checked && small !== true ? bkRecs() : Promise.resolve({ files: [] })).then(function (R2) {
       if (!R2.files.length) return { n: 0, blob: new Blob([JSON.stringify(o)], { type: "application/json" }), ext: ".json" };
-      o.v = 2; o.rec = R2.rec; o.loop = R2.loop;
+      o.v = 2; o.rec = R2.rec; o.loop = R2.loop; o.vocal = R2.vocal;
       return zipMake([{ name: "backup.json", blob: new Blob([JSON.stringify(o)], { type: "application/json" }) }].concat(R2.files)).then(function (z) { return { n: R2.files.length, blob: z, ext: ".zip" }; });
     }).then(function (r) {
       btn.disabled = false;
@@ -18031,7 +18154,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       return zipOpen(f).then(function (z) { zip = z; var j = Object.keys(z).filter(function (n) { return /(^|\/)backup\.json$/.test(n) && !/__MACOSX/.test(n); })[0]; if (!j) throw new Error("bad"); base = j.slice(0, -11); return z[j]().then(function (b) { return b.text(); }); });
     }).then(function (t) {
       var o = JSON.parse(t); if (!o || o.app !== "pitchy" || !o.data) throw new Error("bad");
-      var n = zip ? (o.rec || []).length + (o.loop ? o.loop.layers.length : 0) : 0;
+      var n = zip ? (o.rec || []).length + (o.loop ? o.loop.layers.length : 0) + (o.vocal || []).length : 0;
       if (!confirm("Load this backup from " + (o.date || "").slice(0, 10) + "? It replaces the melodies, notebook, bass lines and settings on this device." + (n ? " It also brings back " + n + " recording" + (n > 1 ? "s" : "") + (o.loop ? " and replaces the looper's layers" : "") + "." : ""))) return;
       msgB.textContent = "Loading…";
       return (n ? bkRestoreRecs(o, zip, base) : Promise.resolve()).then(function () {
@@ -18197,6 +18320,287 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     goTab("coach"); window.scrollTo(0, 0);
     toast(done && used >= 60 ? "Practice done: " + Math.round(used / 60) + " min. " + (res ? res + "." : "Nice work!") : "Practice stopped.");
   }
+
+  /* ======================= Vocal studio: effect presets, pitch touch-up, stacked harmonies =======================
+     Every track (a recorded voice, an uploaded voice, or music) keeps its original sound; cleaning and pitch touch-up make a
+     second copy, and effects are added while it plays or when it is saved. The mix stays on this device (IndexedDB). */
+  var VF = { tracks: [], key: "auto", ctxNodes: null, playing: false, pos: 0, t0: 0, from: 0, rec: null, loaded: null, iv: 0, run: 0, busy: false, rooms: {} };
+  /* hp: low cut Hz; lo/hi: bass and treble dB; mf/mg: middle band Hz and dB; lp: high cut; cr: how much loud and quiet are evened out;
+     dr: warmth (gentle distortion); db: doubling; et/ef/eg: echo time, repeats, level; rt/rg: room and its level; tr: level match */
+  var VF_FX = {
+    none: { n: "No effect" },
+    natural: { n: "Finished (natural)", hp: 80, lo: -1, mf: 3200, mg: 2, hi: 2, cr: 3, rt: "plate", rg: 0.16, tr: 0.57 },
+    warm: { n: "Warm", hp: 70, lo: 3, mf: 2600, mg: -1.5, hi: -2, cr: 3, dr: 0.35, rt: "plate", rg: 0.18, tr: 0.51 },
+    pop: { n: "Bright pop", hp: 110, lo: -2, mf: 4000, mg: 3, hi: 5, cr: 5, db: 0.18, et: 0.25, ef: 0.2, eg: 0.09, rt: "plate", rg: 0.18, tr: 0.52 },
+    close: { n: "Close and soft", hp: 60, lo: 3, mf: 350, mg: -2, hi: 3, cr: 6, rt: "small", rg: 0.09, tr: 0.53 },
+    ballad: { n: "Ballad (big hall)", hp: 90, lo: 0, mf: 3000, mg: 1.5, hi: 2.5, cr: 3, et: 0.42, ef: 0.25, eg: 0.08, rt: "hall", rg: 0.36, tr: 0.52 },
+    dream: { n: "Dreamy", hp: 140, lo: -2, mf: 1200, mg: -2, hi: 3, cr: 4, db: 0.45, et: 0.38, ef: 0.42, eg: 0.2, rt: "dream", rg: 0.5, tr: 0.30 },
+    thick: { n: "Thick (doubled)", hp: 90, lo: 1, mf: 3000, mg: 1.5, hi: 1.5, cr: 4, db: 0.7, rt: "plate", rg: 0.12, tr: 0.31 },
+    stage: { n: "Live stage", hp: 100, lo: 1, mf: 2400, mg: 2.5, hi: 0, cr: 4, dr: 0.15, et: 0.11, ef: 0.15, eg: 0.16, rt: "hall", rg: 0.24, tr: 0.50 },
+    echo: { n: "Echo", hp: 90, lo: 0, mf: 3000, mg: 1, hi: 1, cr: 3, et: 0.36, ef: 0.45, eg: 0.34, rt: "plate", rg: 0.1, tr: 0.52 },
+    oldies: { n: "Old record", hp: 220, lo: 0, mf: 1500, mg: 4, hi: -3, lp: 5200, cr: 5, dr: 0.6, et: 0.12, ef: 0.2, eg: 0.2, rt: "small", rg: 0.14, tr: 0.46 },
+    phone: { n: "Telephone", hp: 420, lo: 0, mf: 1700, mg: 7, hi: 0, lp: 3300, cr: 6, dr: 1, tr: 0.48 }
+  };
+  var VF_TUNE = [["off", "Off"], ["light", "Light (just the worst notes)"], ["medium", "Medium"], ["strong", "Strong"], ["robot", "Robot (the famous autotune sound)"]];
+  function vfMsg(t) { $("vf-msg").textContent = t; }
+  function vfVoice(T) { return T.kind !== "music"; }
+  function vfDur() { return VF.tracks.reduce(function (a, T) { return Math.max(a, T.dur + vfAt(T)); }, 0); }
+  function vfAt(T) { return (T.at || 0) + (T.nudge || 0) / 1000; }
+
+  /* ---------- the sound: the same code runs live and when saving ---------- */
+  /* a room's echo pattern: fading noise that gets darker, the same every time */
+  function vfRoom(ctx, kind, lite) {
+    var R2 = { small: [0.5, 0.004, 6500], plate: [1.5, 0.012, 7500], hall: [2.8, 0.028, 5200], dream: [4.2, 0.035, 4200] }[kind], T60 = R2[0] * (lite ? 0.6 : 1), sr = ctx.sampleRate, n = Math.ceil((T60 + R2[1]) * sr), b = ctx.createBuffer(2, n, sr), sd = 12345;
+    for (var c = 0; c < 2; c++) { var d = b.getChannelData(c), z = 0, p = Math.round(R2[1] * sr); for (var i = p; i < n; i++) { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; var t = (i - p) / sr, al = 1 - Math.exp(-2 * Math.PI * R2[2] * Math.exp(-1.1 * t / T60) / sr); z += al * ((sd / 2147483648 - 1) - z); d[i] = z * Math.exp(-6.9 * t / T60) * Math.min(1, (i - p) / (0.004 * sr)); } }
+    var cv = ctx.createConvolver(); cv.buffer = b; return cv;
+  }
+  function vfDesk(ctx, dest) {
+    var lim = ctx.createDynamicsCompressor(), out = ctx.createGain(), rooms = {}, lite = liteSnd(ctx);
+    lim.threshold.value = -4; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.12; out.connect(lim); lim.connect(dest);
+    var lfo = [];
+    return { out: out, room: function (k) { if (!rooms[k]) { var hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 180; rooms[k] = hp; var cv = vfRoom(ctx, k, lite); hp.connect(cv); cv.connect(out); } return rooms[k]; }, lfos: lfo, stop: function () { lfo.forEach(function (o) { try { o.stop(); } catch (e) {} }); try { lim.disconnect(); } catch (e) {} } };
+  }
+  /* quiet and loud files get the same treatment: turned to one level going into the effects, and back again after */
+  function vfLevel(b) {
+    if (!b) return 1; if (b._lv) return b._lv; var d = b.getChannelData(0), w = Math.round(b.sampleRate / 20), L = []; for (var i = 0; i + w < d.length; i += w) { var s = 0; for (var j = 0; j < w; j += 4) s += d[i + j] * d[i + j]; L.push(Math.sqrt(s / (w / 4))); }
+    L.sort(function (x, y) { return x - y; }); var v = L[Math.floor(L.length * 0.8)] || 0; return (b._lv = v > 0.0005 ? clamp(0.14 / v, 0.1, 20) : 1);
+  }
+  /* one track: effects → left/right → volume. Returns its input and the two knobs that move while it plays */
+  function vfStrip(ctx, desk, T, t0) {
+    var lv = T.fx === "none" ? 1 : vfLevel(T.buf), P = VF_FX[T.fx] || VF_FX.none, a = T.fx === "none" ? 0 : (T.amt == null ? 100 : T.amt) / 100, inp = ctx.createGain(), at = inp, vol = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(), sum = ctx.createGain();
+    function bq(type, f, g, q) { var b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (g != null) b.gain.value = g; if (q) b.Q.value = q; at.connect(b); at = b; }
+    if (a > 0) {
+      inp.gain.value = lv;
+      if (P.hp) bq("highpass", 20 + (P.hp - 20) * Math.min(1, a), null, 0.707); if (P.lo) bq("lowshelf", 220, P.lo * a); if (P.mg) bq("peaking", P.mf, P.mg * a, 0.9); if (P.hi) bq("highshelf", 7000, P.hi * a);
+      if (P.lp) { bq("lowpass", 18000 + (P.lp - 18000) * Math.min(1, a), null, 0.8); }
+      if (P.dr) { var ws = ctx.createWaveShaper(), cu = new Float32Array(1025), dr = 1 + 5 * P.dr * a, i; for (i = 0; i < 1025; i++) { var x = i / 512 - 1; cu[i] = Math.tanh((x + 0.06 * P.dr) * dr) / dr * (1 + 0.5 * P.dr) - Math.tanh(0.06 * P.dr * dr) / dr * (1 + 0.5 * P.dr); } ws.curve = cu; ws.oversample = "2x"; at.connect(ws); at = ws; }
+      var cp = ctx.createDynamicsCompressor(); cp.threshold.value = -26; cp.knee.value = 14; cp.ratio.value = 1 + (P.cr - 1) * Math.min(1.5, a); cp.attack.value = 0.006; cp.release.value = 0.16; at.connect(cp); at = cp;
+      var tr = ctx.createGain(); tr.gain.value = (1 + (P.tr - 1) * Math.min(1, a)) / lv; at.connect(tr); at = tr;
+      if (P.db) [[0.017, -0.85, 0.7], [0.026, 0.85, 0.9]].forEach(function (v) {   /* two copies, a hair late and slightly out of tune, one on each side */
+        var d = ctx.createDelay(0.1), lf = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+        d.delayTime.value = v[0]; lf.frequency.value = v[2]; lg.gain.value = 0.0016; lf.connect(lg); lg.connect(d.delayTime); lf.start(t0 || 0); desk.lfos.push(lf); g.gain.value = P.db * a; if (p.pan) p.pan.value = v[1]; at.connect(d); d.connect(g); g.connect(p); p.connect(sum);
+      });
+      if (P.eg) { var dl = ctx.createDelay(1), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), eg = ctx.createGain(); dl.delayTime.value = P.et; fb.gain.value = P.ef; lp.type = "lowpass"; lp.frequency.value = 3400; eg.gain.value = P.eg * a; at.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(eg); eg.connect(sum); }
+      if (P.rg) { var sd = ctx.createGain(); sd.gain.value = P.rg * a * 1.6; pan.connect(vol); vol.connect(sd); sd.connect(desk.room(P.rt)); }
+    }
+    at.connect(sum); sum.connect(pan); pan.connect(vol); vol.connect(desk.out);
+    vol.gain.value = T.mute ? 0 : (T.vol == null ? 100 : T.vol) / 100; if (pan.pan) pan.pan.value = (T.pan || 0) / 100;
+    return { inp: inp, vol: vol, pan: pan };
+  }
+
+  /* ---------- keeping the mix on this device ---------- */
+  function vfPut(vals) { return bkPut("pitchy-vocal", "kv", vals); }
+  function vfGet(k) { return bkDb("pitchy-vocal", "kv").then(function (db) { return new Promise(function (res, rej) { var r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = function () { db.close(); res(r.result); }; r.onerror = function () { db.close(); rej(r.error); }; }); }); }
+  function vfDel(ks) { return bkDb("pitchy-vocal", "kv").then(function (db) { return new Promise(function (res) { var tx = db.transaction("kv", "readwrite"); ks.forEach(function (k) { tx.objectStore("kv").delete(k); }); tx.oncomplete = tx.onerror = function () { db.close(); res(); }; }); }).then(null, function () {}); }
+  var VF_KEEP = ["id", "name", "kind", "vol", "pan", "mute", "fx", "amt", "tune", "clean", "at", "nudge", "dur", "info", "infoKey"];
+  function vfMeta(T) { var o = {}; VF_KEEP.forEach(function (k) { if (T[k] !== undefined) o[k] = T[k]; }); return o; }
+  function vfSave() { clearTimeout(VF.sv); VF.sv = setTimeout(function () { vfPut({ proj: { key: VF.key, tracks: VF.tracks.map(vfMeta) } }).then(null, function () {}); }, 300); }
+  function vfLoad() {
+    if (!VF.loaded) VF.loaded = vfGet("proj").then(function (p) { if (p && p.tracks) { VF.tracks = p.tracks.concat(VF.tracks); VF.key = p.key == null ? "auto" : p.key; } }, function () {});
+    return VF.loaded;
+  }
+  function vfRaw(T) { return T.blob ? Promise.resolve(T.blob) : vfGet("a:" + T.id).then(function (b) { if (!b) throw new Error("gone"); return b; }); }
+  /* what a voice's cleaned and tuned copy was made with; music and untouched voices need no copy */
+  function vfKey(T) { return !vfVoice(T) || ((T.clean || "off") === "off" && (T.tune || "off") === "off") ? "" : "1|" + (T.clean || "off") + "|" + (T.tune || "off") + ((T.tune || "off") === "off" ? "" : "|" + VF.key + "|" + a4); }
+  /* the sound to play for a track, made (or fetched) when needed */
+  function vfBuf(T, prog) {
+    var k = vfKey(T); if (T.buf && T.bufKey === k) return Promise.resolve(T.buf);
+    var keep = function (b) { if (vfKey(T) === k) { T.buf = b; T.bufKey = k; } return b; };
+    if (!k) return vfRaw(T).then(audioToBuffer).then(keep);
+    return vfGet("p:" + T.id).then(null, function () { return null; }).then(function (c) {
+      if (c && c.key === k) return audioToBuffer(c.blob).then(keep);
+      return vfRaw(T).then(audioToBuffer).then(function (b) {
+        var sr = b.sampleRate, x = vcMono(b), two = (T.clean || "off") !== "off" && (T.tune || "off") !== "off";
+        return ((T.clean || "off") === "off" ? Promise.resolve({ v: x }) : vcRun({ sr: sr, mode: T.clean, V: x }, function (f) { prog(two ? f * 0.6 : f); })).then(function (r) {
+          if ((T.tune || "off") === "off") return r;
+          var keys = VF.key === "auto" ? null : VF.key === "any" ? new Array(12).fill(1) : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (pc) { return [0, 2, 4, 5, 7, 9, 11].indexOf((pc - VF.key + 12) % 12) >= 0 ? 1 : 0; });
+          return vcRun({ fn: "tune", sr: sr, V: r.v, a4: a4, amt: T.tune, keys: keys }, function (f) { prog(two ? 0.6 + 0.4 * f : f); }).then(function (q) { T.info = Math.round(q.off); T.infoKey = q.key; return q; });
+        }).then(function (r) {
+          var o = ac.createBuffer(1, r.v.length, sr); o.copyToChannel(r.v, 0); keep(o); vfSave();
+          var v = {}; v["p:" + T.id] = { key: k, blob: bufToWav(o) }; vfPut(v).then(null, function () {}); return o;
+        });
+      });
+    });
+  }
+  /* every track ready to play, one after the other */
+  function vfReady(list) {
+    var bad = []; return list.reduce(function (p, T, i) {
+      return p.then(function () { return vfBuf(T, function (f) { progSay($("vf-msg"), "Getting " + T.name + " ready…", f); }).then(null, function () { bad.push(T.name); }); });
+    }, ensureContext()).then(function () { if (bad.length) vfMsg("Couldn't open " + bad.join(", ") + "."); else if (/ready…/.test($("vf-msg").textContent)) vfMsg("Ready."); return list.filter(function (T) { return T.buf; }); });
+  }
+
+  /* ---------- play ---------- */
+  function vfNow() { return VF.playing ? clamp(VF.from + ac.currentTime - VF.t0, 0, vfDur()) : VF.pos; }
+  function vfStart(from, list, lead) {
+    vfStop(); var desk = vfDesk(ac, master()), t0 = ac.currentTime + (lead || 0.08), S = [];
+    list.forEach(function (T) {
+      var a = vfAt(T), off = Math.max(0, from - a); if (off >= T.buf.duration) return;
+      var st = vfStrip(ac, desk, T, t0), n = ac.createBufferSource(); n.buffer = T.buf; n.connect(st.inp); n.start(t0 + Math.max(0, a - from), off); S.push({ T: T, n: n, st: st });
+    });
+    VF.ctxNodes = { desk: desk, S: S }; VF.t0 = t0; VF.from = from; VF.playing = true; $("vf-play").textContent = "Stop";
+    clearInterval(VF.iv); VF.iv = setInterval(vfTick, 100); return t0;
+  }
+  function vfStop() {
+    if (!VF.playing) return; VF.pos = vfNow(); VF.playing = false; clearInterval(VF.iv); $("vf-play").textContent = "Play";
+    var N = VF.ctxNodes; VF.ctxNodes = null; N.S.forEach(function (s) { try { s.n.stop(); } catch (e) {} }); N.desk.stop(); vfTime();
+  }
+  function vfTime() { var d = vfDur(), p = vfNow(); $("vf-time").textContent = fmt(p) + " / " + fmt(d); $("vf-pos").max = Math.max(0.1, d); if (document.activeElement !== $("vf-pos") || VF.playing) $("vf-pos").value = p; }
+  function vfTick() { vfTime(); if (!VF.rec && vfNow() >= vfDur() - 0.02) { vfStop(); VF.pos = 0; vfTime(); } }
+  function vfPlay() {
+    if (VF.playing) { vfStop(); return; } if (VF.busy) return; stopPlaying(); if (running) stopAll();
+    var me = ++VF.run; VF.busy = true; vfReady(VF.tracks).then(function (L) { VF.busy = false; if (me !== VF.run || mode !== "vfx") return; vfCards(); if (L.length) vfStart(VF.pos >= vfDur() - 0.1 ? 0 : VF.pos, L); }, function () { VF.busy = false; });
+  }
+  /* a setting changed that needs the sound made again: keep playing, then switch over at the same spot */
+  function vfAgain() {
+    vfSave(); if (!VF.playing || VF.rec) return; var me = ++VF.run;
+    vfReady(VF.tracks).then(function (L) { if (me !== VF.run || !VF.playing || mode !== "vfx") return; vfStart(vfNow(), L); vfCards(); });
+  }
+  function vfLive(T) { var s = VF.ctxNodes && VF.ctxNodes.S.filter(function (x) { return x.T === T; })[0]; if (s) { s.st.vol.gain.setTargetAtTime(T.mute ? 0 : T.vol / 100, ac.currentTime, 0.02); if (s.st.pan.pan) s.st.pan.pan.setTargetAtTime(T.pan / 100, ac.currentTime, 0.02); } vfSave(); }
+
+  /* ---------- add tracks ---------- */
+  function vfAdd(o, blob, buf) {
+    if (VF.tracks.length >= 8) { vfMsg("That's 8 tracks already. Remove one to add another."); return Promise.resolve(null); }
+    var T = Object.assign({ id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), vol: 100, pan: 0, mute: false, fx: o.kind === "music" ? "none" : "natural", amt: 100, tune: "off", clean: o.kind === "music" ? "off" : "full", at: 0, nudge: 0, dur: buf.duration }, o), v = {};
+    if (!vfKey(T)) { T.buf = buf; T.bufKey = ""; }
+    T.blob = blob; VF.tracks.push(T); v["a:" + T.id] = blob; vfSave(); vfUI();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    return vfPut(v).then(function () { T.blob = null; return T; }, function () { vfMsg("There's no room to keep this track on the device, so save your MP3 before you close the app."); return T; });
+  }
+  function vfAddFile(f, o) {
+    return audioToBuffer(f).then(function (b) {
+      if (b.duration > 600) { vfMsg(f.name + " is over 10 minutes. Try a shorter one."); return null; }
+      var g = fileKindByName(f.name || ""), nm = (f.name || "File").replace(/\.[^.]+$/, "").slice(0, 40);
+      return vfAdd(Object.assign({ name: nm, kind: g === "vocals" || g === "take" ? "voice" : "music" }, o || {}), f, b);
+    }, function () { vfMsg("Couldn't read " + (f.name || "that file") + ". Try an MP3, M4A or WAV."); return null; });
+  }
+  function vfAddFiles(list) {
+    vfStop(); vfMsg("Opening…"); var n0 = VF.tracks.length;
+    return list.reduce(function (p, f) { return p.then(function () { return vfAddFile(f); }); }, Promise.resolve()).then(function () { if (VF.tracks.length > n0 && $("vf-msg").textContent === "Opening…") vfMsg("Added. Pick an effect on its card, then tap Play. If a file is just a voice, set “This is” to A voice for the pitch touch-up."); });
+  }
+  function vfFromSong() {
+    if (!song.file) { vfMsg("No song is open yet. Open one in Sing › Song, or tap Add a file."); return; }
+    vfAddFiles([song.file].concat(BKT.tracks.map(function (t) { return t.file; }).filter(Boolean)));
+  }
+  /* the last take: my voice and the music as two tracks, lined up again (their recorders start at slightly different moments) */
+  function vfFromTake() {
+    var V = TAKEP.voice, M = TAKEP.music, X = takeBlob; if (!V && !X) { vfMsg("There's no take yet. Sing with Start listening on, tap Stop, then come back here."); return Promise.resolve(); }
+    var fresh = !VF.tracks.length || confirm("Start a new mix with this take?\n\nOK: start a new mix (the current one is removed).\nCancel: add the take to the mix you have.");
+    return (fresh && VF.tracks.length ? vfClear() : Promise.resolve()).then(function () {
+      vfMsg("Opening your take…"); if (!V) return audioToBuffer(X).then(function (b) { return vfAdd({ name: "My take", kind: "voice" }, X, b); });
+      return Promise.all([V, M, X].map(function (b) { return b ? audioToBuffer(b).then(null, function () { return null; }) : null; })).then(function (B) {
+        if (!B[0]) throw new Error("take"); var quiet = !B[1] || !vfLoud(B[1]);
+        if (quiet || !fresh || !B[2]) return vfAdd({ name: "My take", kind: "voice" }, V, B[0]);
+        return vcRun({ sr: B[0].sampleRate, mode: "light", V: vcMono(B[0]), M: vcMono(B[1]), X: vcMono(B[2]) }, function (f) { progSay($("vf-msg"), "Lining up your voice and the music…", f); }).then(function (r) {
+          var lv = r.lagV / B[0].sampleRate, lm = r.lagM / B[0].sampleRate, lo = Math.min(lv, lm);
+          return vfAdd({ name: "Music", kind: "music", at: lm - lo }, M, B[1]).then(function () { return vfAdd({ name: "My take", kind: "voice", at: lv - lo }, V, B[0]); });
+        });
+      });
+    }).then(function (T) { if (T) vfMsg("Your take is here. Pick an effect, tap Play, and tap Record a harmony to sing over it."); }, function () { vfMsg("Couldn't open that take."); });
+  }
+  function vfLoud(b) { var d = b.getChannelData(0), m = 0; for (var i = 0; i < d.length; i += 16) m = Math.max(m, Math.abs(d[i])); return m > 0.004; }
+  function vfClear() { vfStop(); var ks = ["proj"]; VF.tracks.forEach(function (T) { ks.push("a:" + T.id, "p:" + T.id); }); clearTimeout(VF.sv); VF.tracks = []; VF.pos = 0; vfUI(); return vfDel(ks); }
+
+  /* ---------- record a voice over the mix ----------
+     The raw sound is taken straight from the audio clock (pm-tap.js), so it lands exactly where it was sung; the delay of
+     headphones and mic is the app's own timing setting (Song › Line up my timing), and each track can be nudged after. */
+  function vfRecord() {
+    if (VF.rec) { vfRecStop(); return; } if (VF.busy) return; if (VF.tracks.length >= 8) { vfMsg("That's 8 tracks already. Remove one to add another."); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { vfMsg("This browser can't record here. Open the app in Chrome or Safari."); return; }
+    vfStop(); stopPlaying(); if (running) stopAll(); VF.busy = true; audioMode("play-and-record"); var L = [], me = ++VF.run, str = null;
+    var fail = function (e) { VF.busy = false; VF.rec = null; if (str) str.getTracks().forEach(function (t) { t.stop(); }); audioMode("playback"); vfUI(); vfMsg(e && /NotAllowed|Security/.test(e.name) ? "Microphone access was blocked. Allow it in your browser's settings, then try again." : "Couldn't start recording. Check the microphone and try again."); };
+    vfReady(VF.tracks).then(function (l) {
+      L = l; var id = prefs.micId && prefs.micId !== "auto" ? prefs.micId : null;
+      return navigator.mediaDevices.getUserMedia(micConstraints(id)).then(null, function (e) { if (id) return navigator.mediaDevices.getUserMedia(micConstraints(null)); throw e; });
+    }).then(micPick).then(function (s) { str = s; return ac.audioWorklet && typeof AudioWorkletNode !== "undefined" ? ac.audioWorklet.addModule("pm-tap.js").then(function () { return true; }, function () { return false; }) : false; }).then(function (wk) {
+      if (me !== VF.run || mode !== "vfx") { fail(); vfMsg(""); return; }
+      var src = ac.createMediaStreamSource(str), R2 = { str: str, src: src, x: [], f0: null, n: 0 }, mute = ac.createGain(), node; mute.gain.value = 0;
+      var got = function (x, end) { if (VF.rec !== R2) return; if (R2.f0 == null) R2.f0 = end - x.length; R2.x.push(x); R2.n += x.length; var m = 0; for (var i = 0; i < x.length; i += 4) m = Math.max(m, Math.abs(x[i])); $("vf-lvl").style.width = Math.min(100, Math.sqrt(m) * 110) + "%"; if (R2.n > 600 * ac.sampleRate) vfRecStop(); };
+      if (wk) { node = new AudioWorkletNode(ac, "pm-tap", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { hop: 2048 } }); node.port.onmessage = function (e) { got(e.data.x, e.data.f); }; }
+      else { node = ac.createScriptProcessor(4096, 1, 1); node.onaudioprocess = function (e) { got(e.inputBuffer.getChannelData(0).slice(), Math.round(ac.currentTime * ac.sampleRate)); }; }
+      R2.node = node; R2.mute = mute; src.connect(node); node.connect(mute); mute.connect(ac.destination);
+      VF.busy = false; VF.rec = R2; R2.from = L.length ? (VF.pos >= vfDur() - 0.5 ? 0 : VF.pos) : 0; if (wk) node.port.postMessage({ on: true });
+      R2.t0 = L.length ? vfStart(R2.from, L, 0.25) : ac.currentTime; R2.over = L.length > 0; vfUI();
+      vfMsg(L.length ? "Recording. Sing along; tap Stop recording when you're done." : "Recording. Tap Stop recording when you're done.");
+      R2.iv = setInterval(function () { if (VF.rec !== R2) return; $("vf-rec").textContent = "Stop recording (" + fmt(R2.n / ac.sampleRate) + ")"; if (R2.over && vfNow() >= vfDur() - 0.02 && ac.currentTime - R2.t0 > vfDur() - R2.from + 1) vfRecStop(); }, 250);
+    }).then(null, fail);
+  }
+  function vfRecStop() {
+    var R2 = VF.rec; if (!R2) return; clearInterval(R2.iv); vfStop(); VF.rec = null; try { R2.src.disconnect(); R2.node.disconnect(); R2.mute.disconnect(); } catch (e) {} R2.str.getTracks().forEach(function (t) { t.stop(); }); audioMode("playback");
+    var sr = ac.sampleRate, x = new Float32Array(R2.n), o = 0; R2.x.forEach(function (c) { x.set(c, o); o += c.length; }); R2.x = null; vfUI(); VF.pos = R2.from; vfTime();
+    var at = R2.f0 == null ? 0 : R2.over ? R2.from + R2.f0 / sr - R2.t0 - songLag() : 0, cut = Math.max(0, Math.round((R2.from - at) * sr)); x = x.subarray(cut); at = R2.over ? at + cut / sr : 0;
+    if (x.length < sr * 0.5) { vfMsg("That was too short to keep."); return; }
+    var pk = 0; for (var i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i])); if (pk < 0.003) { vfMsg("I couldn't hear anything in that one, so it wasn't kept. Check Menu › Microphone."); return; }
+    var b = ac.createBuffer(1, x.length, sr); b.copyToChannel(x, 0); var nv = VF.tracks.filter(vfVoice).length;
+    vfAdd(nv ? { name: "Harmony " + nv, kind: "voice", at: at, vol: 65, pan: nv % 2 ? -45 : 45 } : { name: "Lead voice", kind: "voice", at: at }, bufToWav(b), b).then(function (T) { if (T) vfMsg(T.name + " is in. Tap Play to hear it" + (nv ? ". If it's early or late, move its Timing slider." : ", or Record a harmony to sing over it.")); });
+  }
+
+  /* ---------- save ---------- */
+  function vfRender(what) {
+    var want = VF.tracks.filter(function (T) { return !T.mute && (what !== "voices" || vfVoice(T)); }); if (!want.length) return Promise.reject(new Error("none"));
+    return vfReady(want).then(function (L) {
+      if (L.length < want.length) throw new Error("gone");
+      var sr = ac.sampleRate, dur = L.reduce(function (a, T) { return Math.max(a, T.buf.duration + vfAt(T)); }, 0), tail = L.some(function (T) { return T.fx !== "none"; }) ? 2.5 : 0.05, oc = new OfflineAudioContext(2, Math.ceil((dur + tail) * sr), sr), desk = vfDesk(oc, oc.destination);
+      L.forEach(function (T) { var st = vfStrip(oc, desk, T, 0), n = oc.createBufferSource(), a = vfAt(T); n.buffer = T.buf; n.connect(st.inp); n.start(Math.max(0, a), Math.max(0, -a)); });
+      return oc.startRendering();
+    }).then(function (b) {
+      var pk = 0, c, i, d; for (c = 0; c < 2; c++) { d = b.getChannelData(c); for (i = 0; i < d.length; i++) { var v = Math.abs(d[i]); if (v > pk) pk = v; } }
+      if (pk > 0.0001) { var g = Math.min(4, 0.95 / pk); for (c = 0; c < 2; c++) { d = b.getChannelData(c); for (i = 0; i < d.length; i++) d[i] *= g; } } return b;
+    });
+  }
+  function vfOut(wav) {
+    if (VF.busy || VF.rec) return; vfStop(); VF.busy = true; var bs = [$("vf-mp3"), $("vf-wav")], end = function () { VF.busy = false; bs.forEach(function (b) { b.disabled = false; }); }; bs.forEach(function (b) { b.disabled = true; });
+    var lead = VF.tracks.filter(vfVoice)[0] || VF.tracks[0], what = $("vf-what").value, nm = stampName((lead ? lead.name : "mix").replace(/[^\w\- ]+/g, "").trim() + (what === "voices" ? " voices" : " mix"));
+    vfMsg("Mixing…");
+    vfRender(what).then(function (b) { return wav ? { blob: bufToWav(b), ext: "wav" } : toMp3(b, function (f) { progSay($("vf-msg"), "Making the MP3…", f); }); }).then(function (o) { end(); vfCards(); fileOut(o.blob, nm + "." + o.ext, "vf-msg", !wav && o.ext === "wav" ? "the MP3 maker couldn't load, so this is a WAV" : ""); }, function (e) { end(); vfMsg(e && e.message === "none" ? "There's nothing to save with these settings. Check Mute and What to save." : e && e.message === "gone" ? $("vf-msg").textContent + " Remove or mute it, then save again." : "Couldn't make the file. If the mix is long, close other apps and try again."); });
+  }
+
+  /* ---------- the screen ---------- */
+  function vfKeyName(k) { return KEY_MAJ[k] + " major / " + KEY_MIN[(k + 9) % 12] + " minor"; }
+  function vfUI() {
+    var n = VF.tracks.length, nv = VF.tracks.filter(vfVoice).length, R2 = !!VF.rec; $("vf-ctl").hidden = !n; $("vf-ctl").style.display = n ? "flex" : "none"; $("vf-meter").hidden = !R2; $("vf-rec").classList.toggle("stop", R2);
+    $("vf-rec").textContent = R2 ? "Stop recording" : nv ? "Record a harmony" : n ? "Record my voice over it" : "Record a voice"; $("vf-song").hidden = !song.file; $("vf-take").hidden = !takeBlob && !TAKEP.voice;
+    ["vf-play", "vf-pos", "vf-mp3", "vf-wav", "vf-new", "vf-song", "vf-take", "vf-file"].forEach(function (id) { $(id).disabled = R2; }); $("vf-key").value = String(VF.key); vfCards(); vfTime();
+  }
+  function vfCards() {
+    var host = $("vf-list"), f = host.contains(document.activeElement) && document.activeElement.getAttribute("data-k"); host.innerHTML = ""; $("vf-keywrap").hidden = !VF.tracks.some(function (T) { return vfVoice(T) && T.tune !== "off"; });
+    VF.tracks.forEach(function (T, ti) {
+      var d = document.createElement("div"); d.className = "vf-card"; d.style.cssText = "border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px"; if (T.mute) d.style.opacity = "0.65";
+      var el = function (tag, css, txt) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
+      var btn = function (t, fn) { var b = el("button", "width:auto;min-height:0;padding:6px 10px;font-size:13px;flex:0 0 auto", t); b.type = "button"; b.className = "ghost"; b.addEventListener("click", fn); return b; };
+      var pick = function (lab, k, opts, fn) { var l = el("label", "flex:1 1 150px;min-width:0"); l.className = "fld"; l.appendChild(document.createTextNode(lab)); var s = document.createElement("select"); s.setAttribute("data-k", k + ti); opts.forEach(function (o) { var p = document.createElement("option"); p.value = o[0]; p.textContent = o[1]; s.appendChild(p); }); s.value = T[k]; s.addEventListener("change", function () { T[k] = this.value; fn(); }); l.appendChild(s); return l; };
+      var slide = function (lab, k, lo, hi, st, say, fn) { var l = el("label", "flex:1 1 150px;min-width:0"), top = el("span", "display:flex;justify-content:space-between"), v = el("b", "", say(T[k])), r = document.createElement("input"); l.className = "fld"; top.appendChild(document.createTextNode(lab)); top.appendChild(v); r.type = "range"; r.min = lo; r.max = hi; r.step = st; r.value = T[k]; r.setAttribute("data-k", k + ti); r.setAttribute("aria-label", lab + " of " + T.name); r.addEventListener("input", function () { T[k] = +this.value; v.textContent = say(T[k]); if (fn === vfLive) fn(T); }); if (fn !== vfLive) r.addEventListener("change", fn); l.appendChild(top); l.appendChild(r); return l; };
+      var row = function (xs) { var r = el("div", "display:flex;flex-wrap:wrap;gap:8px"); xs.forEach(function (x) { r.appendChild(x); }); d.appendChild(r); };
+      var nmI = el("input", "flex:1;min-width:0;font-weight:700;font-size:16px;color:var(--text);background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 2px"); nmI.type = "text"; nmI.value = T.name; nmI.setAttribute("aria-label", "Track name"); nmI.addEventListener("change", function () { T.name = this.value.trim() || T.name; vfSave(); });
+      var top = el("div", "display:flex;gap:6px;align-items:center"); top.appendChild(nmI); var mb2 = btn(T.mute ? "Unmute" : "Mute", function () { T.mute = !T.mute; vfLive(T); vfCards(); }); top.appendChild(mb2);
+      top.appendChild(btn("✕", function () { if (VF.rec || !confirm("Remove “" + T.name + "” from the mix? This can't be undone.")) return; vfStop(); VF.tracks.splice(VF.tracks.indexOf(T), 1); vfDel(["a:" + T.id, "p:" + T.id]); vfSave(); vfUI(); })); top.lastChild.setAttribute("aria-label", "Remove " + T.name); d.appendChild(top);
+      var pct = function (v) { return v + "%"; };
+      row([pick("Effect", "fx", Object.keys(VF_FX).map(function (k) { return [k, VF_FX[k].n]; }), function () { vfAgain(); vfCards(); })].concat(T.fx !== "none" ? [slide("How much effect", "amt", 10, 150, 5, pct, vfAgain)] : []));
+      row([slide("Volume", "vol", 0, 150, 5, pct, vfLive), slide("Left / right", "pan", -100, 100, 5, function (v) { return v ? Math.abs(v) + (v < 0 ? "% left" : "% right") : "middle"; }, vfLive)]);
+      if (vfVoice(T)) {
+        row([pick("Pitch touch-up", "tune", VF_TUNE, function () { vfAgain(); vfCards(); })]);
+        if (T.tune !== "off" && T.buf && T.bufKey === vfKey(T) && T.info != null) { var p = el("div", "margin:0", "You were " + T.info + "¢ off on average (100¢ is one half step)." + (VF.key === "auto" ? T.infoKey >= 0 ? " Key it heard: " + vfKeyName(T.infoKey) + "." : " It couldn't tell the key, so it used the nearest note." : "")); p.className = "small"; d.appendChild(p); }
+      }
+      var more = document.createElement("details"), su = document.createElement("summary"); su.className = "small"; su.textContent = "More: timing" + (vfVoice(T) ? ", clean-up" : "") + ", type of track"; su.style.cursor = "pointer"; more.appendChild(su); more.open = !!T.open; more.addEventListener("toggle", function () { T.open = more.open; }); d.appendChild(more);
+      var host2 = d; d = more; row([slide("Timing", "nudge", -400, 400, 10, function (v) { return v ? Math.abs(v) + " ms " + (v < 0 ? "earlier" : "later") : "as recorded"; }, vfAgain)].concat(vfVoice(T) ? [pick("Clean up", "clean", [["full", "Full: noise, volume and sharp s"], ["light", "Light: noise only"], ["off", "Off"]], function () { vfAgain(); })] : [], [pick("This is", "kind", [["voice", "A voice"], ["music", "Music or a full song"]], function () { if (T.kind === "music") { T.clean = "off"; T.tune = "off"; } else if (T.fx === "none") T.fx = "natural"; vfAgain(); vfUI(); })])); d = host2;
+      if (VF.rec) [].forEach.call(d.querySelectorAll("select,button,input"), function (e) { e.disabled = e.type !== "range"; });
+      host.appendChild(d);
+    });
+    if (f) { var e2 = host.querySelector('[data-k="' + f + '"]'); if (e2) e2.focus({ preventScroll: true }); }
+  }
+  function vfEnter() { vfLoad().then(vfUI); }
+  function vfLeave() { if (!VF) return; VF.run++; if (VF.rec) vfRecStop(); vfStop();
+    if (!VF.busy) VF.tracks.forEach(function (T) { if (!T.blob) T.buf = null; });   /* it's all kept on the device, so give the memory back */
+  }
+  (function () {
+    var ks = $("vf-key"), add = function (v, t) { var o = document.createElement("option"); o.value = v; o.textContent = t; ks.appendChild(o); }; add("auto", "Find it for me"); add("any", "Any note (nearest one)"); for (var i = 0; i < 12; i++) add(i, vfKeyName(i));
+    ks.addEventListener("change", function () { VF.key = this.value === "auto" || this.value === "any" ? this.value : +this.value; vfAgain(); vfCards(); });
+    $("vf-rec").addEventListener("click", vfRecord); $("vf-play").addEventListener("click", vfPlay); $("vf-song").addEventListener("click", vfFromSong); $("vf-take").addEventListener("click", vfFromTake);
+    $("vf-file").addEventListener("change", function (e) { var L = [].slice.call(e.target.files || []); e.target.value = ""; if (L.length) vfAddFiles(L); });
+    $("vf-pos").addEventListener("input", function () { var v = +this.value; if (VF.playing) { var L = VF.tracks.filter(function (T) { return T.buf; }); vfStart(v, L); } else VF.pos = v; vfTime(); });
+    $("vf-mp3").addEventListener("click", function () { vfOut(false); }); $("vf-wav").addEventListener("click", function () { vfOut(true); });
+    $("vf-new").addEventListener("click", function () { if (VF.rec || !confirm("Start a new mix? This removes every track in this one. Save your MP3 first if you want to keep it.")) return; vfClear().then(function () { vfMsg("New mix. Record a voice or add a file."); }); });
+    $("rv-vfx").addEventListener("click", function () { rvAudio.pause(); goTab("vfx"); vfLoad().then(vfFromTake); });
+  })();
 
   /* ---------- a new version of the app is ready (told by sw.js; the app opens from its saved copy, so opening never waits) ---------- */
   function newVersion() {
