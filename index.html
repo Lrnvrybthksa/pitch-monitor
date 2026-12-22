@@ -130,6 +130,11 @@ canvas { display: block; width: 100%; height: 640px; border-radius: 10px; backgr
 .trace-cap { font-size: 12px; color: var(--muted); margin: 8px 4px 0; display: flex; justify-content: space-between; }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#sco-live { margin-bottom: 8px; }
+.sco { display: flex; align-items: center; gap: 14px; background: color-mix(in srgb, var(--text) 4.5%, transparent); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; }
+.sco-n { flex: 0 0 74px; text-align: center; } .sco-n b { display: block; font-size: 34px; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; } .sco-n span { font-size: 11px; color: var(--muted); }
+.sco-p { flex: 1; min-width: 0; display: grid; gap: 5px; } .sco-p div { display: grid; grid-template-columns: 76px 1fr 26px; align-items: center; gap: 8px; font-size: 12px; }
+.sco-p i { display: block; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; } .sco-p i u { display: block; height: 100%; border-radius: 4px; background: var(--c); } .sco-p em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .stat { background: var(--field); border-radius: 12px; padding: 10px 4px; text-align: center; }
 .stat b { display: block; font-family: var(--mono); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat span { font-size: 11px; color: var(--muted); }
@@ -1413,6 +1418,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       <div id="vf-onwrap" hidden><span class="small">Tap a track to turn it on or off:</span><div id="vf-on" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div></div>
       <div id="vf-cmp" hidden style="border:2px solid var(--accent);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px">
         <b id="vfc-t">Compare line by line</b>
+        <div id="vfc-sco"></div>
         <div class="row" style="flex-wrap:nowrap;align-items:flex-end"><button type="button" class="ghost" id="vfc-prev" style="flex:0 0 52px" aria-label="Line before">◀</button><label class="fld" style="flex:1;min-width:0">Line<select id="vfc-line"></select></label><button type="button" class="ghost" id="vfc-next" style="flex:0 0 52px" aria-label="Next line">▶</button></div>
         <label class="fld">Order<select id="vfc-order"><option value="weak">Weakest first</option><option value="song">As in the song</option></select></label>
         <p class="small" id="vfc-rep" style="margin:0"></p>
@@ -1659,6 +1665,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
 
   <section class="panel" id="review" hidden>
     <div><b id="rv-title" style="font-size:22px;font-weight:700;display:block">Last take</b><span id="rv-info" style="font-family:var(--mono);font-size:12px;color:var(--muted)"></span></div>
+    <div id="rv-score" hidden></div>
     <div id="rv-stats" class="stgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:8px 0"></div>
     <canvas id="rv-canvas" style="height:280px" aria-label="Pitch chart of the whole take"></canvas>
     <div class="row">
@@ -1707,6 +1714,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   </section>
 
   <section>
+    <div id="sco-live" aria-label="Your score right now"></div>
     <div class="stats" aria-label="Session stats">
       <div class="stat"><b id="st-pct">--</b><span>On pitch</span></div>
       <div class="stat"><b id="st-hold">0.0s</b><span>Longest hold</span></div>
@@ -7469,15 +7477,15 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var tgt = new Float32Array(cen.length).fill(NaN); L.forEach(function (g) { if (!g.ok) return; for (u = g.a * 2; u < g.b * 2 && u < cen.length; u++) { var q = Math.round((u / 2 + G + (sh[Math.min(g.b - 1, u >> 1)] || 0)) * 2), t = q >= 0 && q < R.note.length ? R.note[q] : -1; if (t > 0) { tgt[u] = t + K + g.oct + (K % 12 === 0 ? R.tun : 0); if (cen[u] > 0) { wrongN++; if (Math.abs(cen[u] - tgt[u]) > 0.6) wrong++; } } } });
     /* a report on every short section (lines over 8 s are split at their quietest spot): where it is in both recordings, how late (s),
        how much of it is on another note, and how sharp or flat the rest is (cents) */
-    var secs = []; L.forEach(function (g) {
+    var secs = [], all = [], lts = [], secPts = function (q) { var p = [], l = []; for (var u = q[0] * 2; u < q[1] * 2 && u < cen.length; u++) p.push({ t: u * hs, x: cen[u] > 0 && mid[u] > 0 ? mid[u] : null, r: tgt[u] === tgt[u] ? tgt[u] : null }); for (u = q[0] + 6; u < q[1]; u += 12) if (sh[u] === sh[u]) l.push([-sh[u] * h, 0.24]); return { p: p, l: l }; }; L.forEach(function (g) {
       if (!g.ok) return; var Q = [[g.a, g.b]]; for (i = 0; i < Q.length; i++) while (Q[i][1] - Q[i][0] > 400) { var q0 = Q[i][0], q1 = Q[i][1], bu = q0, bv = 9; for (u = Math.round(q0 + (q1 - q0) * 0.3); u < q0 + (q1 - q0) * 0.7; u++) if (U.env[u] < bv) { bv = U.env[u]; bu = u; } Q.splice(i, 1, [q0, bu], [bu, q1]); }
       Q.forEach(function (q) {
         var S = [], no = 0, wr = 0, ce = 0, cn = 0; for (u = q[0]; u < q[1]; u++) if (sh[u] === sh[u]) S.push(sh[u]);
         for (u = q[0] * 2; u < q[1] * 2 && u < cen.length; u++) if (cen[u] > 0 && tgt[u] === tgt[u]) { var d = cen[u] - tgt[u]; d -= 12 * Math.round(d / 12); no++; if (Math.abs(d) > 0.6) wr++; else { ce += d; cn++; } }
-        S.sort(function (x, y) { return x - y; }); secs.push({ a: q[0] * h, b: q[1] * h, ra: (q[0] + G + (sh[q[0]] || 0)) * h, rb: (q[1] + G + (sh[q[1] - 1] || 0)) * h, late: S.length ? -S[S.length >> 1] * h : 0, wrong: no ? wr / no : 0, cents: cn ? ce / cn * 100 : 0 });
+        S.sort(function (x, y) { return x - y; }); var Z = secPts(q); all = all.concat(Z.p); lts = lts.concat(Z.l); var Y = scoreTake(Z.p, { kind: "ref", oct: true, late: Z.l }); secs.push({ sco: Y && Y.score != null ? { score: Y.score, parts: Y.parts } : null, a: q[0] * h, b: q[1] * h, ra: (q[0] + G + (sh[q[0]] || 0)) * h, rb: (q[1] + G + (sh[q[1] - 1] || 0)) * h, late: S.length ? -S[S.length >> 1] * h : 0, wrong: no ? wr / no : 0, cents: cn ? ce / cn * 100 : 0 });
       });
     });
-    return { sh: sh, tgt: tgt, lag: lagF * h, L: L, on: U.on, K: K, info: { lines: L.length, miss: miss, late: lateN ? late / lateN : 0, wrong: wrongN ? wrong / wrongN : 0, key: K, bad: L.filter(function (g) { return !g.ok; }).map(function (g) { return [g.a * h, g.b * h]; }), secs: secs } };
+    return { sh: sh, tgt: tgt, lag: lagF * h, L: L, on: U.on, K: K, info: { lines: L.length, miss: miss, late: lateN ? late / lateN : 0, wrong: wrongN ? wrong / wrongN : 0, key: K, bad: L.filter(function (g) { return !g.ok; }).map(function (g) { return [g.a * h, g.b * h]; }), secs: secs, sco: (function () { var Y = scoreTake(all, { kind: "ref", oct: true, late: lts }); return Y && Y.score != null ? { score: Y.score, parts: Y.parts } : null; })() } };
   }
   /* how much later (s) each 20 ms should come out: amt of the way to the original, never faster than double or slower than half speed */
   function ptShift(M, amt, h) {
@@ -7500,10 +7508,97 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       /* a note an octave away (sung or heard that way) is corrected in its own octave */
       o = 12 * Math.round(o / (v - u) / 12); if (o) for (j = u; j < v; j++) tg[j] += o; for (j = u; j < v; j++) s += Math.abs(cen[A + j] - tg[j]); if (tg[u] !== tg[u] || s / (v - u) > 7) for (j = u; j < v; j++) tg[j] = other ? other[j] : cen[A + j]; u = v; }
   }
+
+  /* ======================= The score: one fair number out of 100 for a take, and what it's made of =======================
+     Judged note by note, always by the same ruler (whatever tolerance is set): slides between notes don't count, and vibrato is
+     measured as vibrato, not as wobbling. Parts that can't be judged are left out rather than guessed. */
+  /* a value on a curve given as points [[x, y], ...] */
+  function scoCurve(P, x) { if (x <= P[0][0]) return P[0][1]; for (var i = 1; i < P.length; i++) if (x <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return P[P.length - 1][1]; }
+  function scoK() { return {
+    P: [[8, 100], [20, 80], [35, 50], [50, 25], [60, 15]],             /* cents off the note */
+    N: [[0, 100], [0.05, 93], [0.1, 84], [0.2, 66], [0.4, 32], [0.7, 0]],    /* share of the singing on a wrong note, or missed */
+    T: [[0.04, 100], [0.1, 85], [0.2, 55], [0.35, 20], [0.5, 0]],          /* seconds early or late */
+    S: [[5, 100], [10, 88], [18, 65], [30, 35], [50, 5]],                  /* cents a held note wanders, vibrato taken out */
+    W: { pitch: 35, notes: 30, timing: 20, steady: 15 } }; }
+  /* vibrato in a stretch of singing (half steps, every dt seconds): how fast, how wide (cents each way), how even (0 to 1); null when there's none */
+  function vibOf(v, dt) {
+    var n = v.length, i, k; if (n * dt < 0.45) return null; var mx = (n - 1) / 2, my = 0, sxy = 0, sxx = 0; for (i = 0; i < n; i++) my += v[i] / n; for (i = 0; i < n; i++) { sxy += (i - mx) * (v[i] - my); sxx += (i - mx) * (i - mx); }
+    /* take out the slow part (a straight line and what changes over about a third of a second), and look for a steady repeat */
+    var sl = sxy / sxx, y = [], h = Math.round(0.17 / dt), z = []; for (i = 0; i < n; i++) y.push(v[i] - my - sl * (i - mx)); for (i = 0; i < n; i++) { var a = Math.max(0, i - h), b = Math.min(n - 1, i + h), s = 0; for (k = a; k <= b; k++) s += y[k]; z.push(y[i] - s / (b - a + 1)); }
+    var e = 0; for (i = 0; i < n; i++) e += z[i] * z[i]; var amp = Math.sqrt(2 * e / n) * 100; if (amp < 9) return null;
+    var ac2 = function (l) { var p = 0, q = 0, r = 0; for (var j = 0; j + l < n; j++) { p += z[j] * z[j + l]; q += z[j] * z[j]; r += z[j + l] * z[j + l]; } return p / Math.sqrt(q * r + 1e-9); }, l0 = Math.floor(1 / 9 / dt), l1 = Math.min(Math.ceil(1 / 3.5 / dt), n - Math.ceil(0.2 / dt)), A = [], bl = -1;
+    for (k = l0 - 1; k <= l1 + 1; k++) A[k] = ac2(k); /* the shortest repeat wins unless a longer one is clearly better; heights are read between the samples */
+    var pk = -9; for (k = l0; k <= l1; k++) if (A[k] >= A[k - 1] && A[k] > A[k + 1]) { var c2 = A[k - 1] - 2 * A[k] + A[k + 1], q2 = c2 < 0 ? A[k] - (A[k - 1] - A[k + 1]) * (A[k - 1] - A[k + 1]) / 8 / c2 : A[k]; if (bl < 0 || q2 > pk + 0.15) { bl = k; pk = q2; } }
+    if (bl < 0 || A[bl] < 0.45) return null; var d = A[bl - 1] - 2 * A[bl] + A[bl + 1], L = bl + (d < 0 ? 0.5 * (A[bl - 1] - A[bl + 1]) / d : 0);
+    /* the slow-part window also takes a slice of the vibrato itself: put it back */
+    var f = 1 / (L * dt), w = (2 * h + 1) * dt, g = 1 - Math.sin(Math.PI * f * w) / (Math.PI * f * w); return { rate: f, amp: amp / Math.max(0.6, g), even: Math.min(1, A[bl]) };
+  }
+  /* held notes in a pitch line X (half steps every dt s, NaN = silent): slides and quick passing sounds are left out */
+  function scoNotes(X, dt) {
+    var n = X.length, C = new Float32Array(n).fill(NaN), h = Math.round(0.09 / dt), i, j, a = -1, runs = [], out = []; for (i = 0; i <= n; i++) { var on = i < n && X[i] === X[i]; if (on && a < 0) a = i; if (!on && a >= 0) { runs.push([a, i]); a = -1; } }
+    runs.forEach(function (r) {
+      var cur = null, q = Math.max(1, Math.round(0.06 / dt)), k0, k1, s; for (i = r[0]; i < r[1]; i++) { k0 = Math.max(r[0], i - h); k1 = Math.min(r[1] - 1, i + h); s = 0; for (j = k0; j <= k1; j++) s += X[j]; C[i] = s / (k1 - k0 + 1); }
+      var end = function () { if (cur && (cur.b - cur.a) * dt >= 0.1) out.push(cur); cur = null; };
+      for (i = r[0]; i < r[1]; i++) {
+        var ok = Math.abs(C[Math.min(r[1] - 1, i + q)] - C[Math.max(r[0], i - q)]) < 0.34; if (!ok) continue;
+        if (cur && ((i - cur.b) * dt > 0.2 || Math.abs(C[i] - cur.s / cur.n) > 0.7)) end(); if (!cur) cur = { a: i, b: i, s: 0, n: 0, r0: r[0] }; cur.b = i + 1; cur.s += C[i]; cur.n++;
+      } end();
+    });
+    out.forEach(function (N) { var v = []; for (i = N.a; i < N.b; i++) v.push(C[i]); v.sort(function (x, y) { return x - y; }); N.m = v[v.length >> 1]; N.d = (N.b - N.a) * dt; }); return out;
+  }
+  /* pts: { t (s), x (half steps, null = silent), r (the note to sing, or null), s (place in the song) }
+     o.kind: "song", "ref" (a note to match), "key" (o.inKey(note)), "free"; o.oct: any octave is fine; o.ref(s): the song's line;
+     o.shift: singing a harmony that many half steps away; o.lagSet: the delay of this device was measured; o.late: [[s late, weight], ...] if timing is already known */
+  function scoreTake(pts, o) {
+    var dt = 0.02, n = pts.length, i, j, k, SCO = scoK(); if (n < 10) return null; var T0 = pts[0].t, N = Math.min(60000, Math.floor((pts[n - 1].t - T0) / dt) + 1), X = new Float32Array(N).fill(NaN), Rr = new Float32Array(N).fill(NaN), Sg = new Float32Array(N).fill(NaN);
+    var x = pts.map(function (p, i2) { var q = pts[i2 - 1], w = pts[i2 + 1]; if (p.x == null) return null; if (!q || !w || q.x == null || w.x == null) return p.x; var u = Math.max(Math.min(q.x, p.x), Math.min(Math.max(q.x, p.x), w.x)); return Math.abs(p.x - u) > 1.6 ? u : p.x; /* only real glitches: vibrato's peaks stay */ });
+    for (i = 0, k = 0; i < N; i++) {
+      var t = T0 + i * dt; while (k < n - 2 && pts[k + 1].t <= t) k++; var A = pts[k], B = pts[k + 1], g = B.t - A.t, f = g > 0 ? Math.min(1, Math.max(0, (t - A.t) / g)) : 0, nr = f < 0.5 ? A : B; if (g > 0.4) continue;
+      if (x[k] != null && x[k + 1] != null && g < 0.13 && Math.abs(x[k] - x[k + 1]) < 3) X[i] = x[k] + (x[k + 1] - x[k]) * f; else if (g < 0.13) { var v0 = x[f < 0.5 ? k : k + 1]; if (v0 != null) X[i] = v0; }
+      if (nr.r != null) Rr[i] = nr.r + (o.shift || 0); if (nr.s != null) Sg[i] = A.s != null && B.s != null && Math.abs(B.s - A.s) < 1 ? A.s + (B.s - A.s) * f : nr.s;
+    }
+    var L = scoNotes(X, dt), fold = function (d) { return o.oct ? d - 12 * Math.round(d / 12) : d; }, G = [], tot = 0, right = 0, pc = 0, pw = 0, lean = 0, sc = 0, sw2 = 0, wn = 0, vb = [], by = {}, hold = 0, sung = 0;
+    for (i = 0; i < N; i++) if (X[i] === X[i]) sung += dt;
+    L.forEach(function (M) {
+      var tg = null, d, ok = true, v = []; hold = Math.max(hold, M.d); if (o.kind === "song" || o.kind === "ref") { for (i = M.a; i < M.b; i++) if (Rr[i] === Rr[i]) v.push(Rr[i]); if (v.length < (M.b - M.a) * 0.5) return; v.sort(function (a, b) { return a - b; }); tg = v[v.length >> 1]; } else tg = Math.round(M.m);
+      d = fold(M.m - tg); if (o.kind === "song" || o.kind === "ref") ok = Math.abs(d) <= 0.6; else if (o.kind === "key") ok = o.inKey(Math.round(M.m)); M.ok = ok; M.off = d * 100; G.push(M); tot += M.d; if (ok) right += M.d; else if (o.kind !== "key") return;
+      var c = scoCurve(SCO.P, Math.abs(d) * 100); pc += c * M.d; pw += M.d; lean += d * 100 * M.d; var nm = Math.round(tg + (o.oct ? 12 * Math.round((M.m - tg) / 12) : 0)), y = by[nm] || (by[nm] = { m: nm, w: 0, c: 0, d: 0, n: 0 }); y.w += M.d; y.c += c * M.d; y.d += d * 100 * M.d; y.n++;
+    });
+    /* held notes: vibrato, and how much the middle of the note wanders */
+    L.forEach(function (M) {
+      if (M.d < 0.45) return; var v = Array.from(X.subarray(M.a, M.b)), V = vibOf(v, dt), h = Math.round((V ? 1 / V.rate : 0.12) / dt / 2), c = []; if (V) vb.push([V, M.d]);
+      for (i = h; i < v.length - h; i++) { var s = 0; for (j = i - h; j <= i + h; j++) s += v[j]; c.push(s / (2 * h + 1)); } var m = 0, e = 0; c.forEach(function (q) { m += q / c.length; }); c.forEach(function (q) { e += (q - m) * (q - m) / c.length; }); M.w = Math.sqrt(e) * 100; wn += M.w * M.d; sc += scoCurve(SCO.S, M.w) * M.d; sw2 += M.d;
+    });
+    var R = { parts: {}, sung: sung, hold: hold, notes: G.length }, P = R.parts, miss = 0, need = o.kind === "song" ? 3 : 1.5;
+    /* parts of the song nobody sang */
+    if (o.kind === "song" && o.ref) { var near = Math.round(0.15 / dt), last = -1e9; var nx = new Int32Array(N); for (i = N - 1, j = 1e9; i >= 0; i--) { if (X[i] === X[i]) j = i; nx[i] = Math.min(j, 1e9); } for (i = 0; i < N; i++) { if (X[i] === X[i]) last = i; if (Rr[i] === Rr[i] && i - last > near && nx[i] - i > near) miss += dt; } R.sang = tot + miss > 0 ? tot / (tot + miss) : 0; }
+    if (pw >= need) { P.pitch = pc / pw; R.lean = lean / pw; }
+    if (o.kind !== "free" && tot >= need) { R.right = right / tot; P.notes = scoCurve(SCO.N, 1 - right / (tot + miss)); }
+    if (sw2 >= 1) P.steady = sc / sw2; if (sw2 > 0) R.wander = wn / sw2;
+    /* timing: where each of the song's notes starts, and where I started it */
+    var dv = o.late || []; if (o.kind === "song" && o.ref && !o.late) {
+      var ps = 0; for (i = 1; i <= N; i++) if (i === N || (Sg[i] === Sg[i] && Sg[i - 1] === Sg[i - 1] && Math.abs(Sg[i] - Sg[i - 1]) > 0.5) || (Sg[i] === Sg[i]) !== (Sg[i - 1] === Sg[i - 1])) {
+        if (Sg[ps] === Sg[ps] && (i - ps) * dt > 2) { var W = new Float32Array(i - ps); for (j = ps; j < i; j++) { var q = o.ref(Sg[j]); W[j - ps] = q == null ? NaN : q + (o.shift || 0); }
+          var K = scoNotes(W, dt); K.forEach(function (Q, qi) { var pv = K[qi - 1]; if (pv && Q.a - pv.b < 0.15 / dt && Math.abs(Q.m - pv.m) < 0.8) return; var bd = 0.5 / dt, bm = null; G.forEach(function (M) { if (!M.ok || M.a < ps || M.a >= i || Math.abs(fold(M.m - Q.m)) > 0.6) return; var e = M.a - ps - Q.a; if (Math.abs(e) < Math.abs(bd)) { bd = e; bm = M; } }); if (bm && Q.a > 0.2 / dt) dv.push([bd * dt, 1]); }); }
+        ps = i;
+      }
+    }
+    if (dv.length >= (o.late ? 1 : 5)) {
+      var sd = dv.map(function (q) { return q[0]; }).sort(function (a, b) { return a - b; }), md = sd[sd.length >> 1], ofs = o.late || o.lagSet || Math.abs(md) > 0.25 ? 0 : md, tc = 0, tw = 0, ta = 0; dv.forEach(function (q) { tc += scoCurve(SCO.T, Math.abs(q[0] - ofs)) * q[1]; ta += Math.abs(q[0] - ofs) * q[1]; tw += q[1]; });
+      P.timing = tc / tw; R.off = ta / tw; if (o.late || o.lagSet || Math.abs(md) > 0.25) R.early = md;
+    }
+    /* the parts together; the weakest one counts a bit extra, the way one bad thing stands out to a listener */
+    var s1 = 0, w1 = 0, lw = 100; Object.keys(P).forEach(function (p) { s1 += P[p] * SCO.W[p]; w1 += SCO.W[p]; lw = Math.min(lw, P[p]); }); R.score = P.pitch == null && P.notes == null ? null : Math.round(s1 / w1 * 0.75 + lw * 0.25);
+    Object.keys(P).forEach(function (p) { P[p] = Math.round(P[p]); });
+    if (vb.length) { var vw = 0, z = { rate: 0, amp: 0, even: 0 }; vb.forEach(function (q) { vw += q[1]; }); vb.forEach(function (q) { z.rate += q[0].rate * q[1] / vw; z.amp += q[0].amp * q[1] / vw; z.even += q[0].even * q[1] / vw; }); z.n = vb.length; z.of = L.filter(function (M) { return M.d >= 0.45; }).length; R.vib = z; }
+    R.by = Object.keys(by).map(function (q) { var y = by[q]; return { m: y.m, c: y.c / y.w, d: y.d / y.w, w: y.w, n: y.n }; }).filter(function (y) { return y.w >= 0.4; }).sort(function (a, b) { return b.c - a.c; });
+    return R;
+  }
+
   /* runs vcCore, or ptCore when job.fn is "tune" */
   function vcRun(job, prog) {
     if (!VCW.w && !VCW.bad) try {
-      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ",ptCore=" + ptCore.toString() + ";" + [ptFeat, ptMatch, ptShift, ptAim].map(String).join(";") + ";onmessage=function(e){var j=e.data;try{var r=(j.fn?ptCore:vcCore)(j,function(p){postMessage({id:j.id,p:p});});r.id=j.id;postMessage(r,[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
+      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ",ptCore=" + ptCore.toString() + ";" + [ptFeat, ptMatch, ptShift, ptAim, scoK, scoCurve, vibOf, scoNotes, scoreTake].map(String).join(";") + ";onmessage=function(e){var j=e.data;try{var r=(j.fn?ptCore:vcCore)(j,function(p){postMessage({id:j.id,p:p});});r.id=j.id;postMessage(r,[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
       VCW.w.onmessage = function (e) { var m = e.data, j = VCW.jobs[m.id]; if (!j) return; if (m.p != null) { if (j.prog) j.prog(m.p); return; } delete VCW.jobs[m.id]; if (m.err) j.rej(new Error(m.err)); else j.res(m); };
       VCW.w.onerror = function () { VCW.bad = true; VCW.w = null; Object.keys(VCW.jobs).forEach(function (k) { VCW.jobs[k].rej(new Error("worker")); }); VCW.jobs = {}; };
     } catch (e) { VCW.bad = true; }
@@ -7537,7 +7632,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -7821,6 +7916,48 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       }, type || "image/png", 0.9);
     } catch (e) { if (!done) { done = true; if (tries < 2) safeBlob(cv, cb, type, tries + 1); else cb(null); } }
   }
+  /* ---------- the score on screen ---------- */
+  var SCO_L = { pitch: "Pitch", notes: "Right notes", timing: "Timing", steady: "Steadiness" };
+  function scoAt() { return mode === "song" && song.track && song.playing ? songTime() - songLag() : null; }
+  /* readings [[t, value], ...] on an even 20 ms grid */
+  function scoEven(q) { var o = [], k = 0; if (!q.length) return o; for (var t = q[0][0]; t <= q[q.length - 1][0]; t += 0.02) { while (k < q.length - 2 && q[k + 1][0] <= t) k++; var a = q[k], b = q[k + 1] || a, g = b[0] - a[0]; o.push(g > 0 ? a[1] + (b[1] - a[1]) * Math.min(1, (t - a[0]) / g) : a[1]); } return o; }
+  /* how much a held note wanders once its vibrato is averaged out: w in cents, c the smoothed line */
+  function scoWander(v, dt) { var V = vibOf(v, dt), h = Math.round((V ? 1 / V.rate : 0.12) / dt / 2), c = [], m = 0, e = 0; for (var i = h; i < v.length - h; i++) { var s = 0; for (var j = i - h; j <= i + h; j++) s += v[j]; c.push(s / (2 * h + 1)); } c.forEach(function (x) { m += x / c.length; }); c.forEach(function (x) { e += (x - m) * (x - m) / c.length; }); return { w: Math.sqrt(e) * 100, c: c }; }
+  function scoKind(pts) { var s = 0, r2 = 0, v = 0; pts.forEach(function (p) { if (p.m == null) return; v++; if (p.r != null) { r2++; if (p.s != null) s++; } }); return r2 < v * 0.2 ? (mode === "key" ? "key" : "free") : s > r2 / 2 ? "song" : "ref"; }
+  function scoTake(pts) {
+    var K = scoKind(pts), R = scoreTake(pts.map(function (p) { return { t: p.t / 1000, x: p.m == null ? null : p.x != null ? p.x : p.m, r: p.r, s: p.s }; }), { kind: K, oct: K === "free" || K === "key" || (anyOct && !exactNow()), inKey: function (m) { return keyDegree(pcOf(m + (typeof xp === "number" ? xp : 0))) >= 0; }, ref: function (t) { var q = trackAt(t); return q != null && prefs.harmGrade && harmSemi() ? q + harmSemi() : q; }, lagSet: prefs.lag != null });
+    if (R) R.kind = K; return R;
+  }
+  function scoHTML(R, cap) {
+    var col = function (x) { return x >= 80 ? "var(--good)" : x >= 60 ? "var(--accent)" : "var(--warn)"; };
+    return '<div class="sco"><div class="sco-n"><b' + (R && R.score != null ? ' style="color:' + col(R.score) + '"' : "") + ">" + (R && R.score != null ? R.score : "--") + "</b><span>" + cap + '</span></div><div class="sco-p">' + Object.keys(SCO_L).map(function (k) { var x = R && R.parts[k]; return "<div><span>" + SCO_L[k] + '</span><i><u style="--c:' + col(x || 0) + ";width:" + (x || 0) + '%"></u></i><em>' + (x == null ? "--" : x) + "</em></div>"; }).join("") + "</div></div>";
+  }
+  /* while singing: the last 45 seconds, every 2 seconds */
+  var SCO_AT = 0;
+  function scoLive(now) {
+    if (now - SCO_AT < 2000) return; SCO_AT = now; if (!sw("stats") || mode === "tune" || mode === "guitar") return; var i = log.length - 1, t = now - logStart - 45000; while (i > 0 && log[i].t > t) i--;
+    var R = null; try { R = scoTake(log.slice(i)); } catch (e) {} $("sco-live").innerHTML = scoHTML(R, "last 45 s");
+  }
+  $("sco-live").innerHTML = scoHTML(null, "last 45 s");
+  function scoHist() { try { return JSON.parse(localStorage.getItem("pm-score2") || "{}") || {}; } catch (e) { return {}; } }
+  /* the summary after a take: the score, what stood out, and how it compares with last time */
+  function scoShow(R) {
+    var el = $("rv-score"); el.hidden = true; if (!R || R.score == null || mode === "tune" || mode === "guitar") return; var T = [], P = R.parts, k = R.kind === "song" ? "song:" + ssKey() : R.kind === "ref" ? null : R.kind, x = R.score;
+    var ph = x >= 90 ? "Excellent!" : x >= 80 ? "Great take!" : x >= 65 ? "Good, and getting there." : x >= 50 ? "A fair start." : "Keep at it.", lo = null; Object.keys(P).forEach(function (q) { if (lo == null || P[q] < P[lo]) lo = q; }); if (P[lo] < 85) ph += " Biggest thing to work on: " + SCO_L[lo].toLowerCase() + ".";
+    if (k && R.sung >= 10) {
+      var H = scoHist(), L = H[k] || (H[k] = []), pv = L[L.length - 1], dd = function (d) { return new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+      if (pv) { var df = x - pv.s, bs = Math.max.apply(null, L.map(function (q) { return q.s; })); T.push((df > 0 ? "▲ " + df + (df === 1 ? " point" : " points") + " up from" : df < 0 ? "▼ " + -df + (df === -1 ? " point" : " points") + " down from" : "Same as") + " last time (" + pv.s + ", " + dd(pv.d) + ")." + (x > bs ? " That's your best yet! 🎉" : " Your best is " + bs + ".")); }
+      L.push({ d: Date.now(), s: x, p: P }); if (L.length > 60) L.splice(0, L.length - 60); try { localStorage.setItem("pm-score2", JSON.stringify(H)); } catch (e) {}
+    }
+    if (R.sang != null && R.sang < 0.93) T.push("You sang " + Math.round(R.sang * 100) + "% of the melody; the parts left out count against right notes.");
+    if (P.timing != null && R.early != null) T.push(Math.abs(R.early) < 0.04 ? "You come in right on time." : "You usually come in " + Math.abs(R.early).toFixed(2) + " s " + (R.early > 0 ? "late." : "early."));
+    else if (P.timing != null) T.push("Timing here means how evenly you come in. Use “Line up my timing” (Song, Singing with music) to also see if you're early or late.");
+    if (R.lean != null) T.push(Math.abs(R.lean) < 5 ? "You're centered, not leaning sharp or flat." : "You lean " + Math.round(Math.abs(R.lean)) + "¢ " + (R.lean > 0 ? "sharp." : "flat."));
+    var B = R.by.filter(function (b) { return b.n >= 2; }), w = B[B.length - 1]; if (B.length >= 3) T.push("Strongest note: " + noteLabel(B[0].m) + "." + (w.c < 85 ? " Weakest: " + noteLabel(w.m) + (Math.abs(w.d) >= 8 ? ", usually " + Math.round(Math.abs(w.d)) + "¢ " + (w.d > 0 ? "sharp." : "flat.") : ", it moves around.") : ""));
+    if (R.vib) T.push("Vibrato on " + R.vib.n + " of " + R.vib.of + " held notes: " + R.vib.rate.toFixed(1) + " a second, ±" + Math.round(R.vib.amp) + "¢, " + (R.vib.even > 0.85 ? "nice and even." : R.vib.even > 0.65 ? "fairly even." : "a bit uneven."));
+    if (R.kind === "free") T.push("With no song or key to follow, only pitch and steadiness can be scored.");
+    el.innerHTML = scoHTML(R, "out of 100") + '<p style="margin:8px 0 2px;font-weight:700"></p><ul class="small" style="margin:0;padding-left:18px"></ul>'; el.querySelector("p").textContent = ph; T.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; el.querySelector("ul").appendChild(li); }); el.hidden = false;
+  }
   function showReview(pts, title, isTake) {
     var lo = 1e9, hi = -1e9, vo = 0, gd = 0;
     pts.forEach(function (p) {
@@ -7836,7 +7973,9 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     while (hi - lo < 11) { hi++; if (hi - lo < 11) lo--; }
     takeClear();
     rv = { pts: pts, title: title, dur: Math.max(1, pts[pts.length - 1].t / 1000), lo: lo, hi: hi, take: !!isTake, cursor: null, marks: ncClassify(pts) };
-    try { rv.stats = statPairs(takeStats(pts, isTake)); } catch (e) { rv.stats = []; }
+    var sR = null; try { sR = scoTake(pts); } catch (e) {}
+    try { var tS = takeStats(pts, isTake); if (tS && sR) { tS.steady = sR.wander == null ? null : sR.wander; tS.vibPct = sR.vib ? sR.vib.n / sR.vib.of : 0; tS.vibRate = sR.vib ? sR.vib.rate : null; tS.vibW = sR.vib ? sR.vib.amp : null; } rv.stats = statPairs(tS); } catch (e) { rv.stats = []; }
+    scoShow(isTake ? sR : null);
     $("rv-stats").innerHTML = statsHTML(rv.stats);
     $("rv-title").textContent = title;
     $("rv-info").textContent = fmt(rv.dur) + (isTake ? " · " + Math.round(gd / vo * 100) + "% on pitch" : "") + " · " + (Math.round(vlo) === Math.round(vhi) ? noteLabel(vlo) : noteLabel(vlo) + " to " + noteLabel(vhi));
@@ -13818,18 +13957,11 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   function vibratoNow() {
     if (raw.length < 16 || raw[raw.length - 1].t - raw[0].t < 700) return null;
-    var v = raw.map(function (r) { return r.m * 100; }), mean = 0, i, cross = 0;
-    v.forEach(function (x) { mean += x; }); mean /= v.length;
-    var s = v.slice().sort(function (a, b) { return a - b; });
-    if (s[s.length - 1] - s[0] > 250) return null;
-    for (i = 1; i < v.length; i++) if ((v[i] - mean) * (v[i - 1] - mean) < 0) cross++;
-    var rate = cross / 2 / ((raw[raw.length - 1].t - raw[0].t) / 1000);
-    var amp = (s[Math.floor(s.length * 0.9)] - s[Math.floor(s.length * 0.1)]) / 1.9;
-    VB.on = false;
-    if (amp < 8) return "Steady";
-    if (rate >= 3.5 && rate <= 8.5 && amp <= 120) { VB.on = true; VB.c = mean / 100; VB.at = raw[raw.length - 1].t; VB.rate = rate; VB.amp = amp; VB.t0 = raw[0].t; }
-    if (rate >= 3.5 && rate <= 8.5 && amp <= 120) return rate.toFixed(1) + "Hz ±" + Math.round(amp) + "¢";
-    return null;
+    var v = scoEven(raw.map(function (r) { return [r.t / 1000, r.m]; })), s = v.slice().sort(function (a, b) { return a - b; }), mean = 0; v.forEach(function (x) { mean += x / v.length; }); VB.on = false;
+    if (s[s.length - 1] - s[0] > 2.5) return null;
+    var V = vibOf(v, 0.02); if (!V) return s[Math.floor(s.length * 0.9)] - s[Math.floor(s.length * 0.1)] < 0.3 ? "None" : null;
+    if (V.amp <= 130) { VB.on = true; VB.c = mean; VB.at = raw[raw.length - 1].t; VB.rate = V.rate; VB.amp = V.amp; VB.t0 = raw[0].t; }
+    return V.rate.toFixed(1) + "/s \u00B1" + Math.round(V.amp) + "\u00A2";
   }
   function renderStats() {
     setTxt($("st-pct"), voicedMs > 0 ? Math.round(goodMs / voicedMs * 100) + "%" : "--");
@@ -13840,7 +13972,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     setTxt($("st-time"), Math.floor(sec / 60) + ":" + ("0" + sec % 60).slice(-2));
   }
   $("reset-stats").addEventListener("click", function () {
-    voicedMs = goodMs = holdCur = holdGap = longest = 0; lo = hi = null; $("st-vib").textContent = "--"; NC.n = { jump: 0, slide: 0, scoop: 0 }; NC.marks = []; ncSum(); renderStats();
+    voicedMs = goodMs = holdCur = holdGap = longest = 0; $("sco-live").innerHTML = scoHTML(null, "last 45 s"); lo = hi = null; $("st-vib").textContent = "--"; NC.n = { jump: 0, slide: 0, scoop: 0 }; NC.marks = []; ncSum(); renderStats();
   });
 
   /* Pitch smoothing: a short median removes glitches, then an easing that follows big note changes quickly and calms small wobbles. */
@@ -14529,7 +14661,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     curSm = sm; curGood = good;
     if (mode === "song" && song.playing && ref != null) { if (good) { if (!LOCK.since) LOCK.since = now; LOCK.streak += dt; LOCK.miss = 0; } else { LOCK.since = 0; LOCK.miss += dt; if (LOCK.miss > 350) LOCK.streak = 0; } }
     if (CSV.pr && CSV.pr.on) saxPrTick(sm, dt);
-    if (log.length < 60000) log.push({ t: now - logStart, m: sm, x: m, g: good, r: ref });
+    if (log.length < 60000) log.push({ t: now - logStart, m: sm, x: m, g: good, r: ref, s: scoAt() });
     showPitch(sm, cents, good, ref, keyOut);
     if (mode === "key") hsTick(sm);
     if (KF.on) kfTick(sm, dt);
@@ -14542,7 +14674,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     ncTick(now, sm, plot);
     if (mode === "tune") tuUpdate(now, sm);
     voicedMs += dt;
-    var rec = dayRec(); rec.sing += dt; daysDirty = true;
+    var rec = dayRec(); rec.sing += dt; daysDirty = true; scoLive(now);
     if (holdCur > 300 && !ungraded()) { var rm = Math.round(sm); if (rec.lo == null || rm < rec.lo) rec.lo = rm; if (rec.hi == null || rm > rec.hi) rec.hi = rm; }
     if (good) { goodMs += dt; rec.good += dt; holdCur += dt; holdGap = 0; if (holdCur > longest) longest = holdCur; }
     else { holdGap += dt; if (holdGap > 200) holdCur = 0; }
@@ -14554,17 +14686,14 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       if (mode === "range" && rf.step === 1 && (rf.low == null || md < rf.low)) { rf.low = md; rfRender(); }
       if (mode === "range" && rf.step === 2 && (rf.high == null || md > rf.high)) { rf.high = md; rfRender(); }
     }
-    var rn = Math.round(sm);
-    if (rn !== steadyNote) { steadyNote = rn; steady = []; }
+    /* a new note is when the middle of the last moment has moved away: vibrato, however wide, stays one note */
+    if (steady.length > 6) { var s6 = sm; for (var i6 = 1; i6 < 6; i6++) s6 += steady[steady.length - i6].c / 100; if (Math.abs(s6 / 6 - steadyNote) > 0.6) { steadyNote = s6 / 6; steady = steady.slice(-3); } }
+    if (!steady.length) steadyNote = sm;
     steady.push({ t: now, c: sm * 100 }); if (steady.length > 200) steady.shift();
     if (now - lastVibAt > 300 && steady.length > 30 && now - steady[0].t >= 1200) {
-      var sn = steady.length, mean = 0, sd = 0, third = Math.max(3, Math.floor(sn * 0.3)), a0 = 0, a1 = 0, si;
-      for (si = 0; si < sn; si++) mean += steady[si].c; mean /= sn;
-      for (si = 0; si < sn; si++) sd += Math.pow(steady[si].c - mean, 2);
-      for (si = 0; si < third; si++) { a0 += steady[si].c; a1 += steady[sn - 1 - si].c; }
-      var drift = (a1 - a0) / third;
-      $("st-steady").textContent = "\u00B1" + Math.round(Math.sqrt(sd / sn)) + "\u00A2";
-      $("st-drift").textContent = Math.abs(drift) < 5 ? "none" : (drift > 0 ? "\u2191 " : "\u2193 ") + Math.round(Math.abs(drift)) + "\u00A2";
+      var sq = scoEven(steady.map(function (q) { return [q.t / 1000, q.c / 100]; })).slice(5), sw3 = scoWander(sq, 0.02), sm3 = sw3.c, th = Math.max(3, Math.floor(sm3.length * 0.3)), a0 = 0, a1 = 0;
+      for (var si = 0; si < th; si++) { a0 += sm3[si] || 0; a1 += sm3[sm3.length - 1 - si] || 0; } var drift = (a1 - a0) / th * 100;
+      setTxt($("st-steady"), "\u00B1" + Math.round(sw3.w) + "\u00A2"); setTxt($("st-drift"), Math.abs(drift) < 5 ? "none" : (drift > 0 ? "\u2191 " : "\u2193 ") + Math.round(Math.abs(drift)) + "\u00A2");
     }
     if (now - lastVibAt > 300) { var vb = vibratoNow(); if (vb) { $("st-vib").textContent = vb; lastVibAt = now; } else VB.on = false; }
     renderStats();
@@ -14573,7 +14702,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function unvoiced(now, dt) {
     LOCK.since = 0; if (mode === "song" && song.playing && trackAt(songTime() - songLag()) != null) { LOCK.miss += dt; if (LOCK.miss > 700) LOCK.streak = 0; }
     holdGap += dt; if (holdGap > 200) holdCur = 0; ssUnvoiced(dt); coUnvoiced();
-    if (log.length < 60000) log.push({ t: now - logStart, m: null, g: false, r: modeRef(now) });
+    if (log.length < 60000) log.push({ t: now - logStart, m: null, g: false, r: modeRef(now), s: scoAt() });
     if (now - lastVoice > 250) {
       steady = []; steadyNote = null;
       recent = []; stab = []; raw = []; psm = null; GG.last = null; GG.pend = []; VB.on = false; NC.stable = null; NC.cand = null; if (mode === "tune") tuIdle();
@@ -18581,7 +18710,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   /* what a voice's cleaned and tuned copy was made with; music and untouched voices need no copy */
   function vfKey(T) {
     var c = T.clean || "off", t = T.tune || "off", S = vfSrc(T), rev = (S || T).rev || 0, M = vfVoice(T) ? vfMatch(T) : null; if (!vfVoice(T) || (c === "off" && t === "off" && !T.harm && !M)) return "";
-    return (M ? "3|" : "2|") + c + "|" + t + (t === "off" && !T.harm ? "" : "|" + VF.key + "|" + a4) + (T.harm ? "|h" + T.harm : "") + (rev ? "|r" + rev : "") + (M ? "|m" + [M.R.id, M.R.rev || 0, M.time, M.notes, Math.round(M.off * 1000), a4].join(",") : "");
+    return (M ? "4|" : "2|") + c + "|" + t + (t === "off" && !T.harm ? "" : "|" + VF.key + "|" + a4) + (T.harm ? "|h" + T.harm : "") + (rev ? "|r" + rev : "") + (M ? "|m" + [M.R.id, M.R.rev || 0, M.time, M.notes, Math.round(M.off * 1000), a4].join(",") : "");
   }
   /* the sound to play for a track, made (or fetched) when needed */
   function vfBuf(T, prog) {
@@ -18789,8 +18918,9 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   /* ---------- compare line by line: the original, my take as I sang it, and the matched one, looping in step ----------
      Every version of the line is cut to one same-length clip and they all loop together, so switching is only a volume change. */
   var VFC_N = { orig: "Original", raw: "My take", fit: "Matched", rest: "Music and the rest" };
-  function vfcBad(x) { return Math.min(1, Math.abs(x.late) / 0.35) + 1.5 * Math.min(1, x.wrong / 0.4) + 0.6 * Math.min(1, Math.abs(x.cents) / 40); }
-  function vfcWord(x) { var b = vfcBad(x); return b < 0.45 ? "great" : b < 0.95 ? "good" : b < 1.5 ? "work on it" : "weakest"; }
+  function vfcScore(x) { return x.sco ? x.sco.score : Math.round(100 - 30 * (Math.min(1, Math.abs(x.late) / 0.35) + 1.5 * Math.min(1, x.wrong / 0.4) + 0.6 * Math.min(1, Math.abs(x.cents) / 40))); }
+  function vfcBad(x) { return 100 - vfcScore(x); }
+  function vfcWord(x) { var b = vfcScore(x); return b + (b >= 88 ? " great" : b >= 75 ? " good" : " work on it"); }
   function vfcOpen(T) {
     if (VF.busy || VF.rec) return; if (VF.fix && VF.fix.old) { vfMsg("First choose Keep the new one or Go back to the old one."); return; }
     vfStop(); VF.fix = null; if (T.match) T.match.off = false; var M = vfMatch(T); if (!M) return; VF.busy = true; vfUI(); var me = ++VF.run, say = function (f) { progSay($("vf-msg"), "Getting the comparison ready…", f); };
@@ -18802,7 +18932,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       VF.busy = false; if (me !== VF.run || mode !== "vfx") return; var I = T.minfo;
       if (!I || I.no || !I.secs || !I.secs.length) { vfMsg("I couldn't find the same lines in both recordings, so there's nothing to compare."); return; }
       C.L = I.secs; C.key = I.key; C.rest = VF.tracks.some(function (x) { return x !== T && x !== M.R && x.src !== T.id && !x.guide; }); VF.cmp = C; vfcSort(); vfUI(); $("vf-cmp").scrollIntoView({ block: "start", behavior: "smooth" });
-      var w = C.L.filter(function (x) { return vfcBad(x) >= 0.95; }).length; vfMsg(w ? w + (w === 1 ? " line" : " lines") + " to work on, weakest first. Tap Loop this line, then switch voices while it plays." : "No weak lines, nice! Tap Loop this line to listen anyway.");
+      var w = C.L.filter(function (x) { return vfcScore(x) < 75; }).length; vfMsg(w ? w + (w === 1 ? " line" : " lines") + " to work on, weakest first. Tap Loop this line, then switch voices while it plays." : "No weak lines, nice! Tap Loop this line to listen anyway.");
     }, function () { VF.busy = false; vfMsg("Couldn't get the comparison ready. Try again."); });
   }
   function vfcSort() { var C = VF.cmp, cur = C.O && C.O[C.k]; C.O = C.L.map(function (x, i) { return i; }); if (C.order === "weak") C.O.sort(function (a, b) { return vfcBad(C.L[b]) - vfcBad(C.L[a]) || a - b; }); C.k = cur == null || C.order === "weak" ? 0 : C.O.indexOf(cur); }
@@ -18816,8 +18946,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var C = VF.cmp, box = $("vf-cmp"); box.hidden = !C; box.style.display = C ? "flex" : "none"; if (!C) return;
     var s = $("vfc-line"), l = vfcLine(), x = l.x, at = vfAt(C.T); $("vfc-t").textContent = "Compare " + C.T.name + " line by line"; s.innerHTML = "";
     C.O.forEach(function (i, k) { var o = document.createElement("option"), y = C.L[i]; o.value = k; o.textContent = (i + 1) + " · " + fmt(y.a + at) + " · " + vfcWord(y); s.appendChild(o); }); s.value = C.k; $("vfc-order").value = C.order; $("vfc-mode").value = C.mode;
-    var t = Math.abs(x.late) < 0.04 ? "Right on time" : Math.abs(x.late).toFixed(2) + " s " + (x.late > 0 ? "late" : "early"), n = x.wrong < 0.03 ? "all the right notes" : Math.round(x.wrong * 100) + "% of it on another note", c = Math.abs(x.cents) < 8 ? "in tune" : (Math.abs(x.cents) < 20 ? "a little " : "") + (x.cents > 0 ? "sharp" : "flat") + " (" + Math.abs(Math.round(x.cents)) + "¢)";
-    $("vfc-rep").textContent = "Your take: " + t + ", " + n + ", " + c + "." + (l.mv ? " It's moved here so both start together." : "");
+    var t = Math.abs(x.late) < 0.04 ? "Right on time" : Math.abs(x.late).toFixed(2) + " s " + (x.late > 0 ? "late" : "early"), n = x.wrong < 0.03 ? "all the right notes" : Math.round(x.wrong * 100) + "% of it on another note", c = Math.abs(x.cents) < 8 ? (x.sco && x.sco.parts.pitch < 75 ? "sometimes sharp, sometimes flat" : "in tune") : (Math.abs(x.cents) < 20 ? "a little " : "") + (x.cents > 0 ? "sharp" : "flat") + " (" + Math.abs(Math.round(x.cents)) + "¢)";
+    $("vfc-sco").innerHTML = C.T.minfo.sco ? scoHTML(C.T.minfo.sco, "Your whole take") : ""; $("vfc-rep").textContent = "This line: " + vfcScore(x) + " out of 100. " + t + ", " + n + ", " + c + "." + (l.mv ? " It's moved here so both start together." : "");
     var h = $("vfc-on"); h.innerHTML = ""; C.B = {}; ["orig", "raw", "fit", "rest"].forEach(function (k) { if (k === "rest" && !C.rest) return; var b = document.createElement("button"); b.type = "button"; b.textContent = VFC_N[k]; b.setAttribute("aria-pressed", String(!!C.on[k])); b.addEventListener("click", function () { vfcTog(k); }); h.appendChild(b); C.B[k] = b; });
     $("vfc-play").textContent = C.P ? "Stop" : "Loop this line"; vfcDraw();
   }

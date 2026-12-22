@@ -40,6 +40,14 @@ guide track; for a full song, the AI vocal splitter pulls the voice out first.
 matched version running in step, so switching is only a volume change; they can also play together or take turns. Every track also has
 an on / off button under Play. The guide track is never saved in the mix.
 
+## The score
+
+Each take gets a score out of 100 from up to four parts: pitch, right notes, timing and steadiness (`scoreTake`). It's judged note by
+note with partial credit, always by the same ruler whatever tolerance is set. Slides between notes don't count, and vibrato is measured
+on its own instead of counting as wobble. Parts that can't be judged (no song, no key) are left out, and the weakest part counts a bit
+extra. While singing it covers the last 45 seconds; after a take it's compared with the last one of the same song (kept on this device
+only). The old "On pitch" percentage still follows the tolerance setting. Tests: `tests/score.test.js`.
+
 ## Lite mode, screen and backup
 Menu › **Speed and screen**: Lite mode draws the chart 30 times a second, a little less sharp, with no blurred glows, and plays
 one instrument per melody part. On Auto it turns itself on when the device can't keep up (over 30% of pictures late, for 16 s in
