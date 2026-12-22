@@ -1293,7 +1293,11 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       <button type="button" class="ghost" id="co-i-rand">🎲 Surprise me</button>
     </div></details>
 
-    <div class="seg" id="co-tabs" role="group" aria-label="Coach sections" style="margin:12px 0 4px;flex-wrap:wrap"><button type="button" data-cot="over" aria-pressed="true">Overview</button><button type="button" data-cot="chat" aria-pressed="false">💬 Chat</button><button type="button" data-cot="plans" aria-pressed="false">📅 Plans</button><button type="button" data-cot="voice" aria-pressed="false">🎙️ My voice</button><button type="button" data-cot="song" aria-pressed="false">🎵 This song</button></div>
+    <div class="seg" id="co-tabs" role="group" aria-label="Coach sections" style="margin:12px 0 4px;flex-wrap:wrap"><button type="button" data-cot="over" aria-pressed="true">Overview</button><button type="button" data-cot="skills" aria-pressed="false">🎯 Skills</button><button type="button" data-cot="chat" aria-pressed="false">💬 Chat</button><button type="button" data-cot="plans" aria-pressed="false">📅 Plans</button><button type="button" data-cot="voice" aria-pressed="false">🎙️ My voice</button><button type="button" data-cot="song" aria-pressed="false">🎵 This song</button></div>
+    <div id="cot-skills" hidden>
+      <div id="sk-tabs" role="group" aria-label="Skills" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"></div>
+      <div id="sk-body"></div>
+    </div>
     <div id="cot-chat" hidden>
       <div id="co-link" style="border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:4px 0 10px;display:flex;flex-direction:column;gap:8px">
         <b>Talk to my coach in Claude</b>
@@ -3097,7 +3101,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     return out;
   }
   function gliding() { return mode === "exercise" && ex.state === "running" && ex.kind === "glide"; }
-  function curTol() { if (mode === "song" && song.track && song.playing && prefs.songTol) return prefs.songTol; return gliding() || (mode === "song" && song.track && song.playing) ? Math.max(tol, 35) : tol; }
+  function curTol() { var lt = player === "voice" ? lvlTol(mode === "song" && song.track && song.playing) : 0; if (lt) return gliding() ? Math.max(lt, 25) : lt; if (mode === "song" && song.track && song.playing && prefs.songTol) return prefs.songTol; return gliding() || (mode === "song" && song.track && song.playing) ? Math.max(tol, 35) : tol; }
   function glideAt(sec) {
     var g = ex.def.glide; sec = clamp(sec, 0, g[g.length - 1][0]);
     for (var i = 1; i < g.length; i++) if (sec <= g[i][0]) {
@@ -3603,8 +3607,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (ungraded() || dt > 200) return;
     var k = Math.round(ref != null ? ref : sm), jit = null;
     if (COS.prevN === k) jit = Math.min(60, Math.abs(dev - COS.prevDev) / Math.max(0.01, dt / 1000) / 20);
-    COS.prevN = k; COS.prevDev = dev; coShape(k, dev, dt); if (CO.hw && CO.hw.length) hwTick(k, good, dt);
-    coAdd(ref != null ? CO.n : CO.f, k, good, dev, dt, jit);
+    COS.prevN = k; COS.prevDev = dev; if (player === "voice") { coShape(k, dev, dt); if (CO.hw && CO.hw.length) hwTick(k, good, dt); hcTick(sm, good, dt); }
+    coAdd(insStore(ref != null), k, good, dev, dt, jit);
     if (!COS.ses) COS.ses = { st: Date.now(), m: {}, mode: mode }; COS.ses.mode = mode;
     coAdd(COS.ses.m, k, good, dev, dt, jit);
     if (COS.run) coAdd(COS.run, k, good, dev, dt, jit);
@@ -3693,8 +3697,11 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     CO.eh.push({ d: Date.now(), n: name, g: g, s: s }); if (CO.eh.length > 1000) CO.eh.splice(0, CO.eh.length - 1000);
     var prev = CO.eh.filter(function (e) { return e.g === g && e.n === name; }), before = prev.length > 1 ? prev[prev.length - 2].s : null;
     var tip = { "Ear games": s >= 80 ? "your ear is ready for the next level." : "replay the notes and hum them before you answer.", "Rhythm": s >= 80 ? "try a faster tempo next." : "count out loud and clap with the metronome before playing.", "Play along": s >= 80 ? "try it with the guide quieter." : "loop the hardest line slower first." }[g] || "keep going.";
-    coCard({ title: "Debrief · " + g + ": " + name + " · " + s + "%", good: coSay("good") + " " + (before != null && s > before ? "up from " + before + "% last time." : s >= 70 ? s + "% — solid." : "you did the reps."), fix: s < 70 ? coSay("fix") + " " + (g === "Rhythm" ? "timing drifted — " : g === "Ear games" ? "some notes got mixed up — " : "a few spots were off — ") + "that's normal at this level." : "", next: coSay("next") + " " + tip });
+    var RC1 = g === "Rhythm" ? rcAfter(s) : null; if (RC1) tip = RC1.text;
+    coCard({ act: RC1 && RC1.act, title: "Debrief · " + g + ": " + name + " · " + s + "%", good: coSay("good") + " " + (before != null && s > before ? "up from " + before + "% last time." : s >= 70 ? s + "% — solid." : "you did the reps."), fix: s < 70 ? coSay("fix") + " " + (g === "Rhythm" ? "timing drifted — " : g === "Ear games" ? "some notes got mixed up — " : "a few spots were off — ") + "that's normal at this level." : "", next: coSay("next") + " " + tip });
   }
+  /* small actions a debrief button can run */
+  function coActFn(n) { if (n === "rhythm") rcGo(); }
   function coSongTrends() {
     var H = ssHistAll(), out = [];
     Object.keys(H).forEach(function (k) { var L = H[k]; if (!L || !L.length) return; var first = L[0].m, last = L[L.length - 1].m, best = L.reduce(function (b, x) { return Math.max(b, x.m); }, 0); out.push({ k: k, n: L.length, first: first, last: last, best: best, d: L[L.length - 1].d }); });
@@ -3766,6 +3773,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function coGo(name, root, go) {
     var i = coEx(name); if (i < 0) return;
     if (ex.state === "running" || ex.repT) exStop();
+    harmSel.value = COS.harm || "0"; COS.harm = null; HCT.t = HCT.slip = 0;
     goTab("exercise"); exSel.value = String(i); exSel.dispatchEvent(new Event("change"));
     var r = root != null ? root : coRoot(EX[i]);
     if ([].some.call(rootSel.options, function (o) { return +o.value === r; })) { rootSel.value = String(r); rootSel.dispatchEvent(new Event("change")); }
@@ -3805,7 +3813,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     [["✅", D.good], ["🔧", D.fix], ["➡️", D.next]].forEach(function (r) { if (!r[1]) return; var p = document.createElement("div"); p.className = "small"; p.style.lineHeight = "1.4"; p.textContent = r[0] + " " + r[1]; host.appendChild(p); });
     if (D.act && live) {
       var b = document.createElement("button"); b.type = "button"; b.className = "big"; b.style.cssText = "min-height:40px;font-size:14px"; b.textContent = D.act.label;
-      b.addEventListener("click", function () { var c = $("co-card"); if (c) c.remove(); if (D.act.tab) { goTab("coach"); coTab(D.act.tab); window.scrollTo(0, 0); } else if (D.act.ex) coGo(D.act.ex, D.act.root, true); else if (D.act.loop) coLoopSpot(D.act.loop[0], D.act.loop[1]); });
+      b.addEventListener("click", function () { var c = $("co-card"); if (c) c.remove(); if (D.act.fn) coActFn(D.act.fn); else if (D.act.tab) { goTab("coach"); coTab(D.act.tab); window.scrollTo(0, 0); } else if (D.act.ex) coGo(D.act.ex, D.act.root, true); else if (D.act.loop) coLoopSpot(D.act.loop[0], D.act.loop[1]); });
       host.appendChild(b);
     }
   }
@@ -3819,7 +3827,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       coCard({ title: "Debrief · " + def.name + " · I couldn't hear you", short: "I couldn't hear you that round", fix: "I didn't pick up your voice, so this round doesn't count. Get closer to the mic, and check Menu › Microphone to see which mic is listening.", next: "Same start note again.", say: "I couldn't hear you that time. Get a little closer." });
       return ex.root;
     }
-    CO.eh.push({ d: Date.now(), n: def.name, g: grp, s: s, r: ex.root }); if (CO.eh.length > 1000) CO.eh.splice(0, CO.eh.length - 1000);
+    CO.eh.push({ d: Date.now(), n: def.name, g: grp, s: s, r: ex.root }); if (player !== "voice") CO.eh[CO.eh.length - 1].p = player; if (CO.eh.length > 1000) CO.eh.splice(0, CO.eh.length - 1000);
     var rt = 0, ro = 0, rw = 0; st.forEach(function (x) { rt += x.t; ro += x.off * x.t; rw += x.wrong * x.t; }); var away = rw / rt > 0.6 ? Math.round(ro / rt / 100) : 0;
     var best = st.slice().sort(function (a, b) { return b.acc - a.acc; })[0], worst = st.slice().sort(function (a, b) { return a.acc - b.acc; })[0];
     var D = { title: "Debrief · " + def.name + " from " + noteLabel(ex.root) + " · " + s + "%" };
@@ -3833,6 +3841,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     else if (s < 50) { a.ok = 0; a.root = Math.max(ex.root - 1, r ? r.lo : 0); D.next = coSay("next") + (a.root < ex.root ? " let's go down to " + noteLabel(a.root) + " and make it easy first. Easy wins build it." : " stay at " + noteLabel(a.root) + ", listen to each note first, and try Exercise mode › Hold each note longer."); }
     else { a.ok = 0; a.root = ex.root; D.next = coSay("next") + " same start note again — aim for 80%."; }
     if (!$("ex-rep") || $("ex-rep").value !== "coach") D.act = { label: "▶ Next round from " + noteLabel(a.root), ex: def.name, root: a.root };
+    if (ex.harm) hcAfter(D, s);
     D.short = s + "% · next: " + noteLabel(a.root);
     D.say = s + " percent. " + (Math.abs(away) >= 2 ? "You were on different notes. Hum the first one, then sing." : worst && worst.acc < 0.75 ? noteLabel(worst.m) + (worst.wrong > 0.5 ? " was a different note. Hum it first." : worst.bias < -15 ? " was a little flat. Go lighter." : worst.bias > 15 ? " was a little sharp. Relax." : " moved around. Hold it calmly.") : s >= 85 ? "Clean." : "Good.") + (a.root !== ex.root ? " Next, " + noteLabel(a.root) + "." : "");
     coCard(D);
@@ -4057,7 +4066,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function coToneAdd(M, k, T, db, w) { var s = M[k] || (M[k] = { t: 0, hnr: 0, cen: 0, h12: 0, db: 0 }); s.t += w; s.hnr += T.hnr * w; s.cen += T.cen * w; s.h12 += T.h12 * w; s.db += db * w; }
   /* called every analysis frame from the main loop */
   function coFrame(now, dt, f, lvl) {
-    brTick(now, dt, f, lvl);
+    brTick(now, dt, f, lvl); vwTick(f);
     if (!(f > 0) || ungraded()) return;
     if (now - (COS.tAt || 0) >= 100) {
       COS.tAt = now;
@@ -4445,6 +4454,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var nd = CO.db.filter(function (D) { return D.d > since; }), show = (nd.length ? nd : CO.db).slice(-10);
     if (show.length) { L.push("", nd.length && since ? "New debriefs since my last check-in:" : "Recent debriefs:"); show.forEach(function (D) { L.push("- " + new Date(D.d).toLocaleDateString() + ", " + D.title + ": " + [D.good, D.fix, D.next].filter(Boolean).join(" ")); }); }
     talkText(since).forEach(function (x) { L.push(x); });
+    skText().forEach(function (x) { L.push(x); });
     var fl = feelNow(); if (fl) L.push("My voice feels today: " + FEEL[fl].toLowerCase() + "." + (feelRun(CO.feel, Date.now()) > 2 ? " Hoarse for about " + feelRun(CO.feel, Date.now()) + " days." : ""));
     L.push("", coReport(true));
     if (CO.goals.length) { var SA = sgmAll(); L.push("", "Song goals:"); CO.goals.forEach(function (g) { var S = goalStat(SA[g.key], g, Date.now()); L.push("- " + g.name + ", ready by " + g.date + " (" + S.days + " days): " + S.parts.map(function (p) { return p.label + " " + (p.v == null ? "not sung yet" : p.v + "%"); }).join(", ") + "; sung through " + S.runs + " times" + (S.ready ? "; ready" : "")); }); }
@@ -4680,6 +4690,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
       var r = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); r.appendChild(mkBtn("Connect it", function () { coTab("chat"); $("cl-url").scrollIntoView({ block: "center" }); $("cl-url").focus(); })); r.appendChild(mkBtn("Remind me tomorrow", function () { CO.lk.snooze = Date.now() + 20 * 36e5; coSave(); topRender(); })); n.appendChild(r); host.appendChild(n);
     }
     talkRender(host);
+    var LT = lvlTip(); if (LT && LT.to > CO.set.lvl) { var lb = mk("div", CO_BOX); lb.id = "co-lvl"; lb.appendChild(mk("b", "", "Ready for the next level")); smallP(lb, "You're averaging " + LT.a + "% on " + LEVELS[CO.set.lvl][0] + "."); lb.appendChild(mkBtn("Go to " + LEVELS[LT.to][0], function () { lvlSet(LT.to); topRender(); })); host.appendChild(lb); }
     if (CO.focus && Date.now() - CO.focus.d < 14 * 864e5) { var f = mk("div", CO_BOX); f.appendChild(mk("b", "", "From your Claude coach")); var ft = mk("div", "", CO.focus.t); ft.className = "small"; f.appendChild(ft); host.appendChild(f); }
     var L = CO.letters[CO.letters.length - 1];
     if (L && !L.read) { var b = letBox(L), rr = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); b.id = "co-letter"; b.style.borderColor = "var(--accent)"; if (L.ex && coEx(L.ex) >= 0) rr.appendChild(mkBtn("▶ " + L.ex, function () { L.read = 1; coSave(); coGo(L.ex, null, true); })); rr.appendChild(mkBtn("Got it", function () { L.read = 1; coSave(); topRender(); })); b.appendChild(rr); host.appendChild(b); }
@@ -4864,10 +4875,209 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     $("ask-now").addEventListener("click", askRange); ["ask-a", "ask-b"].forEach(function (id) { $(id).addEventListener("input", askLbl); }); $("ask-box").addEventListener("toggle", function () { if (this.open) askRange(); });
     $("ask-go").addEventListener("click", function () { this.href = clUrl((CO.lk || {}).url) || "https://claude.ai/new"; clCopy(askText(), function (y) { $("ask-msg").textContent = y ? "Question copied. In Claude, paste it and press send." : "This browser blocked copying. Copy it from the box in Coach › Chat."; }); });
   })();
+
+  /* ================= Coach, part 5: Skills. Level, harmony, rhythm, ear, style, vowels, performing, set list, songwriting, guitar and sax ================= */
+  ["hc", "rc", "ear", "sty", "vw", "sg", "setl", "ins"].forEach(function (k) { CO[k] = CO[k] || {}; }); CO.pf = CO.pf || []; CO.wr = CO.wr || [];
+  function smallP(host, t, css) { var p = mk("div", "line-height:1.45;" + (css || ""), t); p.className = "small"; host.appendChild(p); return p; }
+  function skSel(host, label, opts, val, fn) { var l = mk("label", "", label), s = mk("select"); l.className = "fld"; opts.forEach(function (o) { var x = document.createElement("option"); x.value = o[0]; x.textContent = o[1]; s.appendChild(x); }); s.value = String(val); s.addEventListener("change", function () { fn(this.value); }); l.appendChild(s); host.appendChild(l); return s; }
+
+  /* ---------- level: how close counts as on pitch ---------- */
+  var LEVELS = [["My own settings", 0, 0], ["Easy", 35, 50], ["Normal", 25, 35], ["Hard", 18, 25], ["Expert", 12, 15]];
+  function lvlTol(song2) { if (!CO || !LEVELS || !CO.set) return 0; var L = LEVELS[CO.set.lvl || 0]; return L && L[1] ? L[song2 ? 2 : 1] : 0; }
+  /* the last 8 singing results at this level: 85+ on average is ready for the next, under 50 is too hard */
+  function lvlTip() {
+    var lv = CO.set.lvl || 0; if (!lv) return null; var E = CO.eh.filter(function (e) { return e.d >= (CO.set.lvlAt || 0) && !e.p && !/^(Breathing|Rhythm|Ear games)$/.test(e.g); }).slice(-8); if (E.length < 8) return null;
+    var a = Math.round(E.reduce(function (x, e) { return x + e.s; }, 0) / E.length); return a >= 85 && lv < 4 ? { to: lv + 1, a: a } : a < 50 && lv > 1 ? { to: lv - 1, a: a } : null;
+  }
+  function lvlSet(v) { CO.set.lvl = +v; CO.set.lvlAt = Date.now(); coSave(); applyScale(); }
+
+  /* ---------- harmony: hold your own note against the melody ---------- */
+  var HC_EX = [["Harmony 1: one held note", [0], 3], ["Harmony 2: three notes", [0, 2, 4, 2, 0], 0.8], ["Harmony 3: five notes", [0, 2, 4, 5, 7, 5, 4, 2, 0], 0.6], ["Harmony 4: with jumps", [0, 4, 7, 4, 5, 2, 0], 0.6]], HCT = { t: 0, slip: 0 };
+  HC_EX.forEach(function (h) { EX.push({ group: "Harmony", name: h[0], steps: h[1], hold: h[2], beats: h[2] > 1 ? 4 : 2, tip: "You hear the melody note, then sing your harmony note on the chart. Keep your own note, even when the melody pulls you." }); }); GROUPS.push("Harmony");
+  function hcTick(sm, good, dt) {
+    var mel = null; if (mode === "exercise" && ex.state === "running" && ex.harm && ex.kind === "steps") mel = ex.play[ex.idx]; else if (mode === "song" && song.playing && prefs.harmGrade && harmSemi()) { var r = modeRef(); mel = r == null ? null : r - harmSemi(); }
+    if (mel == null) return; HCT.t += dt; var d = sm - mel; d -= Math.round(d / 12) * 12; if (!good && Math.abs(d) < 0.6) HCT.slip += dt;
+  }
+  function hcEnd() { var o = HCT.t > 2500 ? Math.round(HCT.slip / HCT.t * 100) : null; HCT.t = HCT.slip = 0; return o; }
+  /* after a harmony round: how often you fell onto the melody, and the next step */
+  function hcAfter(D, s) {
+    var sl = hcEnd(); if (sl == null) return; if (sl >= 15) D.fix = (D.fix ? D.fix + " " : "") + "You slipped onto the melody " + sl + "% of the time. Hum your note before you start, and sing a bit louder than you hear."; else D.good += " You kept your own part (" + sl + "% slips).";
+    if (/^Harmony \d/.test(ex.def && ex.def.name)) { var i = +ex.def.name.charAt(8) - 1; CO.hc.slip = sl; if (s >= 75 && sl < 20 && (CO.hc.lv || 0) === i) { CO.hc.lv = i + 1; D.next = i < 3 ? "Next step unlocked: " + HC_EX[i + 1][0] + "." : "You're ready to sing harmony on a real song."; } }
+  }
+
+  /* ---------- rhythm: 10 patterns, each clapped slow, clapped at speed, then sung on "ta" ---------- */
+  var RC_PAT = ["Quarter notes", "Eighth notes", "Off-beats", "Charleston", "Tresillo (3-3-2)", "Triplets", "Bolero", "Cumbia güiro", "Swing ride", "Funk sixteenths"], RC_ST = [["Clap it slowly", 0.75], ["Clap it at full speed", 1], ["Sing it on “ta”, one easy note", 1]], RCN = { on: false };
+  function rcAt(i) { var p = RHY.filter(function (r) { return r.name === RC_PAT[Math.floor(i / 3)]; })[0], st = RC_ST[i % 3]; return p && st ? { p: p, st: st, bpm: Math.max(40, Math.round(p.bpm * st[1]) - (CO.rc.slow || 0)), i: i } : null; }
+  function rcGo() { var c = rcAt(CO.rc.i || 0); if (!c) return; goTab("rhythm"); $("rh-sel").value = String(RHY.indexOf(c.p)); rhStop(); rhApply(true); $("rh-bpm").value = c.bpm; rhApply(false); RCN.on = true; $("rh-tip").textContent = c.st[0] + ". " + c.p.tip; window.scrollTo(0, 0); setTimeout(function () { if (RCN.on && !rh.on) rhGo("run"); }, 700); }
+  /* returns what the coach says next; a pass is 80 */
+  function rcAfter(s) {
+    if (!RCN.on) return null; RCN.on = false; var i = CO.rc.i || 0; if (s >= 80) { CO.rc.i = Math.min(RC_PAT.length * 3 - 1, i + 1); CO.rc.slow = 0; if (i === RC_PAT.length * 3 - 1) CO.rc.top = Date.now(); } else if (s < 50) CO.rc.slow = Math.min(30, (CO.rc.slow || 0) + 8);
+    var c = rcAt(CO.rc.i || 0); return { text: (s >= 80 ? "Passed! Next: " : s < 50 ? "Again, a little slower: " : "Close. Once more: ") + c.p.name + ", " + c.st[0].toLowerCase() + ", " + c.bpm + " bpm.", act: { label: "▶ " + c.p.name + " · " + c.bpm + " bpm", fn: "rhythm" } };
+  }
+
+  /* ---------- ear: remembers what you mix up and asks it more ---------- */
+  function earAdd(game, ans, ok) { var G = CO.ear[game] || (CO.ear[game] = {}), a = G[ans] || (G[ans] = [0, 0]); a[0]++; if (ok) a[1]++; if (a[0] > 24) { a[0] *= 0.5; a[1] *= 0.5; } }
+  function earW(game, ans) { var a = (CO.ear[game] || {})[ans]; return !a || a[0] < 2 ? 2 : 1 + 5 * (1 - a[1] / a[0]); }
+  function earPick(game, C) { var w = C.map(function (c) { return earW(game, c); }), t = w.reduce(function (a, b) { return a + b; }, 0) * Math.random(), i = 0; while (i < C.length - 1 && (t -= w[i]) > 0) i++; return C[i]; }
+  function earWeak() { var o = []; Object.keys(CO.ear).forEach(function (g) { Object.keys(CO.ear[g]).forEach(function (k) { var a = CO.ear[g][k]; if (a[0] >= 3 && a[1] / a[0] < 0.75) o.push({ g: g, n: k, p: Math.round(a[1] / a[0] * 100) }); }); }); return o.sort(function (a, b) { return a.p - b.p; }); }
+
+  /* ---------- style: how a singer sings, next to how you sing ---------- */
+  function styOf(track, hop) {
+    var dt = 0.02, N = Math.floor(track.length * hop / dt), X = new Float32Array(N).fill(NaN), i; for (i = 0; i < N; i++) { var v = track[Math.min(track.length - 1, Math.round(i * dt / hop))]; if (v != null) X[i] = v; }
+    var L = scoNotes(X, dt), held = 0, vib = 0, r = 0, a = 0, len = [], ph = [], run = 0, gap = 0; L.forEach(function (M) { len.push(M.d); if (M.d < 0.45) return; held += M.d; M.V = vibOf(Array.from(X.subarray(M.a, M.b)), dt); if (M.V) { vib += M.d; r += M.V.rate * M.d; a += M.V.amp * M.d; } });
+    for (i = 0; i <= N; i++) { if (i < N && X[i] === X[i]) { run += gap + 1; gap = 0; } else { gap++; if (gap * dt > 0.3 || i === N) { if (run * dt > 0.6) ph.push(run * dt); run = 0; gap = 0; } else if (!run) gap = 0; } }
+    if (L.length < 8) return null; var md = function (q) { q.sort(function (x, y) { return x - y; }); return q[q.length >> 1] || 0; }, H = scoHits(L, X, dt), low = H ? H.b.slice(0, 3).reduce(function (x, y) { return x + y; }, 0) / H.n : null;
+    return { vib: held ? Math.round(vib / held * 100) : 0, rate: vib ? +(r / vib).toFixed(1) : 0, amp: vib ? Math.round(a / vib) : 0, scoop: low == null ? null : Math.round(low * 100), note: +md(len).toFixed(2), phrase: +md(ph).toFixed(1), held: held };
+  }
+  /* what I sang along the song, laid out like the song's own line (the newest pass wins) */
+  function styMine() {
+    if (!song.track) return null; var h = song.hop, o = new Array(song.track.length), p = null, i; for (i = 0; i < o.length; i++) o[i] = null;
+    LR.rec.forEach(function (q) { if (q.sp && q.sp < 0.95) { p = null; return; } if (p && q.st > p.st && q.st - p.st < 0.09) for (i = Math.round(p.st / h); i <= Math.round(q.st / h); i++) if (i >= 0 && i < o.length) o[i] = p.m + (q.m - p.m) * Math.min(1, Math.max(0, (i * h - p.st) / (q.st - p.st))); p = q; }); return styOf(o, h);
+  }
+  function styTips(S, M) {
+    var T = [], add = function (w, t, x) { T.push({ w: w, t: t, x: x }); };
+    if (S.vib - M.vib > 25) add((S.vib - M.vib) / 25, "They use vibrato on " + S.vib + "% of held notes, you on " + M.vib + "%. Add it at the end of long notes first.", "vib"); else if (M.vib - S.vib > 25) add((M.vib - S.vib) / 25, "They keep most held notes straight (" + S.vib + "% vibrato). Try holding yours still.", "steady");
+    if (S.vib > 15 && M.vib > 15 && S.rate && Math.abs(S.rate - M.rate) > 0.8) add(Math.abs(S.rate - M.rate), "Their vibrato is " + (S.rate > M.rate ? "faster" : "slower") + " (" + S.rate + " against " + M.rate + " per second).", "vib"); if (S.vib > 15 && M.vib > 15 && Math.abs(S.amp - M.amp) > 15) add(Math.abs(S.amp - M.amp) / 15, "Their vibrato is " + (S.amp > M.amp ? "wider" : "narrower") + " (±" + S.amp + "¢ against ±" + M.amp + "¢).", "vib");
+    if (S.scoop != null && M.scoop != null && Math.abs(S.scoop - M.scoop) > 15) add(Math.abs(S.scoop - M.scoop) / 15, S.scoop > M.scoop ? "They slide up into notes more (" + S.scoop + "% against " + M.scoop + "%). Lean into the first word of a line from below." : "They hit notes straight on. You slide up into " + M.scoop + "%, they do it on " + S.scoop + "%.", "scoop");
+    if (S.phrase - M.phrase > 0.8) add((S.phrase - M.phrase) / 0.8, "They sing longer lines on one breath (" + S.phrase + " s against " + M.phrase + " s).", "breath"); if (M.phrase - S.phrase > 1.5) add(1, "They break lines up more. Leave a little space between phrases.", ""); return T.sort(function (a, b) { return b.w - a.w; }).slice(0, 3);
+  }
+
+  /* ---------- vowels: the same note on five vowels ---------- */
+  var VW_L = [["ah", "“ah” as in father"], ["eh", "“eh” as in bed"], ["ee", "“ee” as in see"], ["oh", "“oh” as in go"], ["oo", "“oo” as in moon"]], VWR = { on: false, i: 0, ph: "", t: 0, m: 60, d: [], res: [], iv: 0 };
+  var VW_FIX = { ah: "Shade it toward “uh” and drop your jaw, not your chin.", eh: "Make it taller, a little toward “ih”.", ee: "Open it a little toward “ih”, with loose lips.", oh: "Round your lips and think of “oo” inside it.", oo: "Keep it round and light, with space in the mouth." };
+  function vwScore(d) { if (d.length < 15) return null; var c = d.map(function (x) { return x.c; }).sort(function (a, b) { return a - b; }), md = c[c.length >> 1], sp = c[Math.floor(c.length * 0.85)] - c[Math.floor(c.length * 0.15)], db = d.reduce(function (a, x) { return a + x.db; }, 0) / d.length; return { off: Math.round(md), move: Math.round(sp), db: db }; }
+  function vwRank(R2) { var ok = R2.filter(function (r) { return r.s; }), lo = Math.min.apply(null, ok.map(function (r) { return r.s.db; })); ok.forEach(function (r) { r.cost = Math.round(Math.abs(r.s.off) + r.s.move * 0.6 + Math.max(0, r.s.db - lo - 2) * 3); }); return ok.sort(function (a, b) { return a.cost - b.cost; }); }
+  function vwStop() { VWR.on = false; clearInterval(VWR.iv); }
+  function vwStart(m, paint) {
+    var go = function () { vwStop(); VWR.on = true; VWR.m = m; VWR.i = 0; VWR.res = []; VWR.ph = "ready"; VWR.t = performance.now(); VWR.d = []; playTone(m, 0.9);
+      VWR.iv = setInterval(function () {
+        if (!VWR.on || mode !== "coach") { vwStop(); return; } var el = (performance.now() - VWR.t) / 1000;
+        if (VWR.ph === "ready" && el > 1.8) { VWR.ph = "sing"; VWR.t = performance.now(); VWR.d = []; } else if (VWR.ph === "sing" && el > 3.2) { VWR.res.push({ v: VW_L[VWR.i][0], s: vwScore(VWR.d) }); VWR.i++; if (VWR.i >= VW_L.length) { vwStop(); var K = vwRank(VWR.res); if (K.length > 1) { CO.vw = { d: Date.now(), m: m, easy: K[0].v, hard: K[K.length - 1].v, r: K.map(function (x) { return { v: x.v, off: x.s.off, move: x.s.move, cost: x.cost }; }) }; coSave(); } skRender(); return; } VWR.ph = "ready"; VWR.t = performance.now(); playTone(m, 0.9); }
+        paint();
+      }, 100); paint(); };
+    if (running) go(); else startMic().then(function (ok) { if (ok) go(); });
+  }
+  function vwTick(f) { if (VWR.on && VWR.ph === "sing" && f > 0 && performance.now() - VWR.t > 500) { var m = 69 + 12 * Math.log2(f / a4), c = (m - VWR.m) * 100; c -= Math.round(c / 1200) * 1200; VWR.d.push({ c: c, db: curDb }); } }
+
+  /* ---------- performing: one take, no stopping, people listening ---------- */
+  var VENUE = { room: ["Friends in a living room", 0.35, 1600], open: ["Open mic", 0.6, 1300], church: ["Church", 0.5, 900], hall: ["Big hall", 0.9, 700] }, PF = { on: false, iv: 0, nodes: [] };
+  function pfNoise(dur, level, freq, clap) {
+    var sr = ac.sampleRate, b = ac.createBuffer(1, Math.round(sr * dur), sr), x = b.getChannelData(0), i, k; if (clap) { for (k = 0; k < dur * 90; k++) { var at = Math.floor(Math.pow(Math.random(), 0.9) * (x.length - 900)), g0 = 0.3 + Math.random() * 0.7; for (i = 0; i < 700; i++) x[at + i] += (Math.random() * 2 - 1) * Math.exp(-i / 110) * g0; } } else { var lp = 0; for (i = 0; i < x.length; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.2; x[i] = lp * (0.6 + 0.4 * Math.sin(i / sr * 5.1) * Math.sin(i / sr * 2.3)); } }
+    var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 0.5; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(level * (clap ? 0.5 : 0.8), t + 0.4); g.gain.setValueAtTime(level * (clap ? 0.5 : 0.8), t + dur * 0.65); g.gain.linearRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(output()); s.start(); PF.nodes.push(s); ignoreUntil = Math.max(ignoreUntil, performance.now() + dur * 1000 + 200);
+  }
+  function pfBar(t) { var el = $("pf-bar"); if (!el) { el = mk("div", "position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:59;width:min(560px,calc(100vw - 16px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.45);display:flex;gap:8px;align-items:center"); el.id = "pf-bar"; el.appendChild(mk("b", "flex:1;font-size:14px")); el.appendChild(mkBtn("Leave the stage", function () { pfEnd(false); })); document.body.appendChild(el); } el.firstChild.textContent = t; }
+  function pfGo(venue, oops) {
+    if (!song.buf || !song.track) { toast("Load a song in Sing › Song first."); return; } if (PF.on) return; var V = VENUE[venue] || VENUE.open;
+    var go = function () {
+      PF.on = true; PF.v = venue; PF.oops = oops; PF.hit = 0; PF.song = song.gname || "Song"; PF.key = sgmKey(); goTab("song"); songPause(); $("sp-speed").value = "1"; $("sp-speed").dispatchEvent(new Event("change")); song.loopOn = false; if ($("lp-on")) $("lp-on").checked = false; lpShow(); song.offset = 0; ssReset();
+      ensureContext().then(function () {
+        pfNoise(5, V[1] * 0.5, V[2]); var n = 5; pfBar(V[0] + ". You're on in " + n + "…"); window.scrollTo(0, 0); clearInterval(PF.iv);
+        PF.iv = setInterval(function () {
+          if (!PF.on) return; if (n > 0) { n--; pfBar(n ? V[0] + ". You're on in " + n + "…" : "You're on! Don't stop, whatever happens."); if (!n) { songPlay(); PF.t = performance.now(); PF.at = oops && song.dur > 30 ? song.dur * (0.3 + Math.random() * 0.35) : 0; } return; }
+          if (performance.now() - PF.t < 2500) return; var t = songTime();
+          if (PF.at && !PF.hit && t > PF.at) { PF.hit = t; var g = mxIn().gain; g.setTargetAtTime(0, ac.currentTime, 0.03); g.setTargetAtTime(1, ac.currentTime + 4, 0.15); pfBar("The music cut out! Keep singing."); setTimeout(function () { if (PF.on) pfBar("It's back. Nice, keep going."); }, 4200); }
+          if (!song.playing) pfEnd(t >= song.dur - 0.6 || song.offset < 0.1);
+        }, 1000);
+      });
+    };
+    if (running) go(); else startMic().then(function (ok) { if (ok) go(); });
+  }
+  function pfEnd(done) {
+    if (!PF.on) return; PF.on = false; clearInterval(PF.iv); var el = $("pf-bar"); if (el) el.remove(); PF.nodes.forEach(function (s) { try { s.stop(); } catch (e) {} }); PF.nodes = []; try { mxIn().gain.cancelScheduledValues(0); mxIn().gain.value = 1; } catch (e) {}
+    var V = VENUE[PF.v], sang = SS.n + SS.miss > 0 ? SS.n / (SS.n + SS.miss) : 0, pct = SS.n > 3000 ? Math.round(SS.ok / SS.n * 100) : null; if (song.playing) songPause(); if (!done) { toast("You left the stage. Try again when you're ready."); return; }
+    pfNoise(6, V[1], V[2] * 1.6, true); var kept = null; if (PF.hit) { var a = PF.hit, r = LR.rec.filter(function (p) { return p.st > a + 0.3 && p.st < a + 4 && Date.now() - p.w < (song.dur + 30) * 1000; }); kept = r.length > 15; }
+    CO.pf.push({ d: Date.now(), song: PF.song, key: PF.key, v: PF.v, pct: pct, sang: Math.round(sang * 100), kept: kept }); if (CO.pf.length > 60) CO.pf.shift(); coSave();
+    setTimeout(function () { coCard({ title: "Performance · " + PF.song + " · " + V[0], good: coSay("good") + " you sang it start to finish" + (pct != null ? ", " + pct + "% on pitch" : "") + "." + (kept ? " And when the music cut out, you kept going. That's what people remember." : ""), fix: kept === false ? "You stopped when the music cut out. Next time keep singing, even quietly. Most people won't notice." : sang < 0.7 ? "You left out about " + Math.round(100 - sang * 100) + "% of the notes. Breathe earlier so you don't miss line starts." : "", next: coSay("next") + " " + (CO.pf.filter(function (x) { return x.key === PF.key; }).length < 3 ? "do it again another day. Three times makes it feel normal." : "try a bigger room, or sing it for one real person.") }); }, 900);
+  }
+
+  /* ---------- show ready: is this song solid enough for people? ---------- */
+  function readyOf(M, key, C) {
+    if (!M) return { pct: 0, todo: ["Sing it once along with the song"] };
+    var S = goalStat(M, { date: "2099-01-01" }, Date.now()), P = S.parts, a = P.length ? P.reduce(function (x, p) { return x + Math.min(1, (p.v || 0) / 85); }, 0) / P.length : 0, r = Math.min(3, S.runs) / 3, pf = C.pf.filter(function (x) { return x.key === key; }), sg = C.sg[key], R0 = sg && sg.inR != null ? sg.inR : null, o = Math.round(a * 50 + r * 25 + Math.min(1, pf.length) * 15 + (R0 == null ? 1 : clamp((R0 - 0.7) / 0.25, 0, 1)) * 10), w = [];
+    if (S.left.length) w.push("Bring " + S.left[0].label + " up to 75%"); if (S.runs < 3) w.push("Sing it all the way through " + (3 - S.runs) + " more time" + (S.runs === 2 ? "" : "s")); if (!pf.length) w.push("Do one pretend performance"); if (R0 != null && R0 < 0.9) w.push("Lower the key: only " + Math.round(R0 * 100) + "% is in your range"); return { pct: P.length ? o : 0, todo: w };
+  }
+  /* what a song asks of the voice, kept when it's opened */
+  function sgKeep() { try { var I = coSongInfo(); if (!I) return; var k = sgmKey(), v = 0, n = 0; song.track.forEach(function (m) { if (m != null) { v += m; n++; } }); CO.sg[k] = { n: I.name.slice(0, 60), hi: I.hi, lo: I.lo, avg: +(v / n).toFixed(1), dur: Math.round(I.dur), inR: I.inR == null ? null : +I.inR.toFixed(2), at: Date.now() }; var ks = Object.keys(CO.sg); if (ks.length > 60) { ks.sort(function (a, b) { return CO.sg[a].at - CO.sg[b].at; }); delete CO.sg[ks[0]]; } coSave(); } catch (e) {} }
+  /* easy one first, the hardest a bit past the middle, a sure one last */
+  function setOrder(L) {
+    var S = L.slice().sort(function (a, b) { return a.dem - b.dem; }); if (S.length < 3) return S; var first = S.shift(), hard = S.pop(), last = S.slice().sort(function (a, b) { return b.ready - a.ready || a.dem - b.dem; })[0]; if (!last) return [first, hard]; S.splice(S.indexOf(last), 1); S.splice(Math.ceil(S.length * 0.6), 0, hard); return [first].concat(S, [last]);
+  }
+
+  /* ---------- songwriting: one small thing a day ---------- */
+  var WR = ["Write one true line about today. Don't make it pretty.", "Hum four notes until you like them. That's a hook.", "Describe a room you miss, using only things you can touch.", "Write the first line of a letter you'd never send.", "Take a sad chord you like and sing one word over it, five ways.", "Finish this: “I didn't know it was the last time…”", "Write a chorus with only six different words.", "Pick an object near you. What would it say about you?", "Write two lines that rhyme by sound, not spelling.", "Sing nonsense over a groove for two minutes. Keep one good second.", "Write a question you're scared to ask.", "Change one line you already wrote so it says the opposite.", "Write a line someone in your family always says.", "Make a melody that only goes down.", "Write a line with a color, a place and a time.", "Tell a tiny story in three lines: before, during, after.", "Take one hook you like of your own and sing it slower.", "Write what the weather is doing, but mean something else.", "Write a verse with no “I” in it.", "Make a melody with one big jump, then rest there.", "Write one line in Spanish and answer it in English.", "List five things you do when you can't sleep. Circle one.", "Write the title first. Just the title.", "Write a line you'd want on a wall.", "Clap a rhythm, then put words on it.", "Write the last line of a song. Stop there.", "Write about a smell.", "Sing the same line happy, then tired, then angry. Which was true?", "Write a line for someone who needs to hear it.", "Take your worst line from this week and keep one word."];
+  function wrToday(now) { var d = new Date(now), k = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(2026, 0, 1)) / 864e5 + 0.5); return WR[((k * 7) % WR.length + WR.length) % WR.length]; }
+
+  /* ---------- guitar and sax: their own weak notes, kept apart from your voice ---------- */
+  function insStore(ref) { if (player === "voice") return ref ? CO.n : CO.f; var o = CO.ins[player] || (CO.ins[player] = { n: {}, f: {} }); return ref ? o.n : o.f; }
+  function insStats(p) { var o = CO.ins[p]; if (!o) return []; var M = {}; [o.n, o.f].forEach(function (S) { Object.keys(S).forEach(function (k) { var s = S[k], q = M[k] || (M[k] = coNew()); Object.keys(s).forEach(function (z) { q[z] = (q[z] || 0) + s[z]; }); }); }); return coStats(M, 1500); }
+  var INS = { guitar: "Guitar", bass: "Bass guitar", ssax: "Soprano sax", asax: "Alto sax", tsax: "Tenor sax" };
+  function insTip(p, x) { var sax = /sax/.test(p); if (x.wrong > 0.5) return "often a different note. Check the fingering."; if (x.bias > 15) return "sharp by " + Math.round(x.bias) + "¢. " + (sax ? "Loosen your jaw a little and think “oh”." : "Press lighter and closer to the fret, and don't bend the string."); if (x.bias < -15) return "flat by " + Math.round(-x.bias) + "¢. " + (sax ? "Give it faster air and a firmer mouth." : "Tune up, and press right behind the fret."); return "it wavers. " + (sax ? "Play it as a long tone, 8 slow counts." : "Let it ring fully before the next note."); }
+
+  /* ---------- the Skills section ---------- */
+  var SK = { cur: "over", ven: "open", oops: false, inst: "tsax" }, SK_T = [["over", "My levels"], ["perf", "Perform"], ["harm", "Harmony"], ["rhy", "Rhythm"], ["ear", "Ear"], ["style", "Style"], ["vow", "Vowels"], ["set", "Set list"], ["write", "Songwriting"], ["inst", "Guitar and sax"]];
+  function skLine() { var W = earWeak()[0], hl = CO.hc.lv || 0, ri = CO.rc.i || 0, sm = Object.keys(CO.sty).length; return [["over", "On-pitch level", LEVELS[CO.set.lvl || 0][0]], ["harm", "Harmony", hl > 3 ? "Ready for real songs" : "Step " + (hl + 1) + " of 4"], ["rhy", "Rhythm", CO.rc.top ? "All 30 steps done" : "Step " + (ri + 1) + " of 30"], ["ear", "Ear", (EG.level > 1 ? "Level " + EG.level : "Level 1") + (W ? " · mixes up " + W.n : "")], ["perf", "Performances", String(CO.pf.length)], ["style", "Singers studied", String(sm)], ["write", "Songwriting", CO.wr.length + (CO.wr.length === 1 ? " idea" : " ideas")]]; }
+  function skRender() {
+    var tabs = $("sk-tabs"), host = $("sk-body"); if (!host) return; tabs.innerHTML = ""; host.innerHTML = ""; SK_T.forEach(function (t) { var b = mkBtn(t[1], function () { SK.cur = t[0]; vwStop(); skRender(); }); b.setAttribute("data-sk", t[0]); b.setAttribute("aria-pressed", String(SK.cur === t[0])); if (SK.cur === t[0]) { b.style.background = "var(--accent)"; b.style.color = "var(--accent-ink)"; } tabs.appendChild(b); });
+    var box = mk("div", CO_BOX); host.appendChild(box); SKF[SK.cur](box, host);
+  }
+  var SKF = {
+    over: function (b, host) {
+      b.appendChild(mk("b", "", "How strict is “on pitch”?")); skSel(b, "Level", LEVELS.map(function (l, i) { return [i, l[0] + (l[1] ? " (exercises ±" + l[1] + "¢, songs ±" + l[2] + "¢)" : "")]; }), CO.set.lvl || 0, function (v) { lvlSet(v); skRender(); }).id = "sk-lvl";
+      var T = lvlTip(); if (T) { smallP(b, T.to > CO.set.lvl ? "You're averaging " + T.a + "%. You're ready for " + LEVELS[T.to][0] + "." : "This level averages " + T.a + "%. Dropping to " + LEVELS[T.to][0] + " for a while will help more."); b.appendChild(mkBtn("Switch to " + LEVELS[T.to][0], function () { lvlSet(T.to); skRender(); })); } else smallP(b, "At 85% or more over 8 rounds, I'll suggest the next level.");
+      var l = mk("label", "", null), c = mk("input"); l.className = "check"; c.type = "checkbox"; c.id = "sk-vib"; c.checked = !!prefs.vibCopy; c.addEventListener("change", function () { prefs.vibCopy = this.checked; savePrefs(); }); l.appendChild(c); l.appendChild(document.createTextNode(" Expert: I must copy the singer's vibrato too")); b.appendChild(l); smallP(b, "Off (normal): on songs you're judged by the middle of each note, so your vibrato, or none, is fine.");
+      var x = mk("div", CO_BOX + ";margin-top:8px"); x.appendChild(mk("b", "", "Where you are")); skLine().forEach(function (r) { var q = mk("div", "display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px solid var(--line);padding-top:5px"); q.appendChild(mk("span", "", r[1])); q.appendChild(mk("b", "text-align:right", r[2])); x.appendChild(q); }); host.appendChild(x);
+    },
+    harm: function (b) {
+      var lv = Math.min(3, CO.hc.lv || 0), cur = CO.hc.part || "d2"; b.appendChild(mk("b", "", "Sing a second voice")); smallP(b, "You hear the melody and sing your own note. I tell you when you slip back onto the melody. Headphones help a lot.");
+      skSel(b, "Your part", [["d2", "A third above"], ["d-2", "A third below"], ["d5", "A sixth above"], ["d-5", "A sixth below"]], cur, function (v) { CO.hc.part = v; coSave(); });
+      HC_EX.forEach(function (h, i) { b.appendChild(mkBtn((i < (CO.hc.lv || 0) ? "✓ " : i === lv ? "▶ " : "") + h[0], function () { COS.harm = CO.hc.part || "d2"; coGo(h[0], null, true); })); }); if (CO.hc.slip != null) smallP(b, "Last time you slipped onto the melody " + CO.hc.slip + "% of the time.");
+      b.appendChild(mkBtn("Harmony on my loaded song", function () { if (!song.track) { toast("Load a song in Sing › Song first."); return; } var v = CO.hc.part || "d2", s = { d2: 4, "d-2": -3, d5: 7, "d-5": -5 }[v]; $("lane-sel").value = String(s); $("lane-sel").dispatchEvent(new Event("change")); $("harm-grade").checked = true; $("harm-grade").dispatchEvent(new Event("change")); goTab("song"); toast("The dashed line is your harmony, and it's what you're scored on. Turn it off under Harmony lane."); })); smallP(b, "On a song the harmony keeps the same distance all the time, so a few notes may not fit the chords.");
+    },
+    rhy: function (b) { var c = rcAt(CO.rc.i || 0); b.appendChild(mk("b", "", "Rhythm coach: step " + ((CO.rc.i || 0) + 1) + " of 30")); smallP(b, c.p.name + ". " + c.st[0] + ", " + c.bpm + " bpm. 80% moves you up, and if it's too fast I slow it down."); var g = mkBtn("▶ Start this step", rcGo, true); g.id = "sk-rhy"; b.appendChild(g); var R0 = rtRecent(); if (R0) smallP(b, "On songs: " + rtWord(R0).text); if (prefs.lat == null) smallP(b, "Run Rhythm › Calibrate timing once on this device first."); if (CO.rc.i) b.appendChild(mkBtn("Start over from step 1", function () { CO.rc = {}; coSave(); skRender(); })); },
+    ear: function (b) { b.appendChild(mk("b", "", "Ear training that learns you")); var W = earWeak(); smallP(b, W.length ? "What you mix up most: " + W.slice(0, 4).map(function (w) { return w.n + " (" + w.p + "%)"; }).join(", ") + ". You'll hear these more often." : "Play a round or two. I'll notice what you mix up and ask it more often."); var go = function (g) { return function () { goTab("ear"); $("eg-game").value = g; $("eg-game").dispatchEvent(new Event("change")); $("eg-start").click(); }; }; b.appendChild(mkBtn("▶ " + (W[0] ? "Practice my weak ones" : "Start a round"), go(W[0] ? W[0].g : "int"), true)); [["int", "Intervals"], ["ch", "Chord types"], ["sc", "Scales"]].forEach(function (x) { b.appendChild(mkBtn(x[1], go(x[0]))); }); },
+    style: function (b, host) {
+      b.appendChild(mk("b", "", "Learn how a singer sings")); var S = song.track ? styOf(song.track, song.hop) : null, M = S ? styMine() : null; if (!S) smallP(b, song.track ? "This one has too few sung notes to read a style from. Try a full vocal track." : "Load a song's vocal track in Sing › Song. I'll read its vibrato, slides and phrasing and compare them with yours. A vocals-only file works best.");
+      else {
+        smallP(b, song.gname || "Song"); var rows = [["Vibrato on held notes", "vib", "%"], ["Vibrato speed", "rate", " per s"], ["Vibrato width", "amp", "¢"], ["Slides up into notes", "scoop", "%"], ["Typical note", "note", " s"], ["Line on one breath", "phrase", " s"]], t = mk("div", "display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 1fr;gap:4px 8px;font-size:13px"); ["", "Singer", "You"].forEach(function (h) { t.appendChild(mk("b", "", h)); }); rows.forEach(function (r) { t.appendChild(mk("span", "", r[0])); [S, M].forEach(function (z) { t.appendChild(mk("span", "", z && z[r[1]] != null ? (r[1] === "amp" ? "±" : "") + z[r[1]] + r[2] : "–")); }); }); b.appendChild(t);
+        if (M) { var T = styTips(S, M); if (!T.length) smallP(b, "You're close to their style already."); T.forEach(function (x) { smallP(b, "• " + x.t); }); if (T.some(function (x) { return x.x === "vib"; })) b.appendChild(mkBtn("▶ Vibrato drills", function () { goTab("exercise"); setTimeout(function () { var v = [].filter.call(document.querySelectorAll("#ex-secs button"), function (q) { return /^Vibrato/.test(q.textContent); })[0]; if (v) v.click(); }, 60); })); if (T.some(function (x) { return x.x === "breath"; })) b.appendChild(mkBtn("▶ Longer breaths", function () { brOpen("hiss"); })); } else smallP(b, "Sing along at full speed, then come back to see yours.");
+        var l = mk("label", "", "Singer's name"), i = mk("input", "border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"); l.className = "fld"; i.type = "text"; i.maxLength = 40; i.id = "sk-singer"; l.appendChild(i); b.appendChild(l); b.appendChild(mkBtn("Save this singer's style", function () { var n = i.value.trim(); if (!n) return; var o = CO.sty[n]; CO.sty[n] = o ? Object.assign({}, S, { k: o.k + 1, vib: Math.round((o.vib * o.k + S.vib) / (o.k + 1)), rate: +((o.rate * o.k + S.rate) / (o.k + 1)).toFixed(1), amp: Math.round((o.amp * o.k + S.amp) / (o.k + 1)) }) : Object.assign({ k: 1 }, S); coSave(); skRender(); }));
+      }
+      var ks = Object.keys(CO.sty); if (ks.length) { var y = mk("div", CO_BOX + ";margin-top:8px"); y.appendChild(mk("b", "", "Singers you've studied")); ks.forEach(function (k) { var s = CO.sty[k], r = mk("div", "display:flex;gap:6px;align-items:center;font-size:13px"); r.appendChild(mk("span", "flex:1", k + ": vibrato on " + s.vib + "%" + (s.vib ? ", " + s.rate + " per s, ±" + s.amp + "¢" : "") + (s.scoop != null ? ", slides " + s.scoop + "%" : "") + " (" + s.k + (s.k === 1 ? " song)" : " songs)"))); r.appendChild(mkBtn("✕", function () { delete CO.sty[k]; coSave(); skRender(); })); y.appendChild(r); }); host.appendChild(y); }
+    },
+    vow: function (b) {
+      var r = coRange(), m = VWR.pick || (r ? r.hi - 2 : 64), say2 = mk("div", "font-size:22px;font-weight:700;text-align:center;padding:10px 0;min-height:32px"), opts = []; for (var i = 48; i <= 79; i++) opts.push([i, noteLabel(i)]); b.appendChild(mk("b", "", "Which vowel is hardest up high?")); smallP(b, "You sing the same high note on five vowels, 3 seconds each. I compare how steady and how pushed each one is.");
+      skSel(b, "Note", opts, m, function (v) { VWR.pick = +v; }).id = "sk-vnote"; say2.id = "sk-vsay"; say2.setAttribute("role", "status"); b.appendChild(say2); var paint = function () { say2.textContent = !VWR.on ? "" : (VWR.ph === "ready" ? "Get ready: " : "Sing: ") + VW_L[VWR.i][1]; }; paint();
+      b.appendChild(mkBtn(VWR.on ? "Stop" : "Start the vowel check", function () { if (VWR.on) { vwStop(); skRender(); } else vwStart(VWR.pick || m, paint); }, true)); var V = CO.vw; if (V && V.r) { smallP(b, "Last check on " + noteLabel(V.m) + ", easiest first:"); V.r.forEach(function (x) { smallP(b, "“" + x.v + "”: " + (Math.abs(x.off) < 12 ? "centered" : Math.abs(x.off) + "¢ " + (x.off < 0 ? "flat" : "sharp")) + ", moved " + x.move + "¢"); }); smallP(b, "“" + V.hard + "” was hardest. " + VW_FIX[V.hard] + " Practice the hard word on “" + V.easy + "” first, then slip the real vowel back in."); }
+    },
+    perf: function (b, host) {
+      b.appendChild(mk("b", "", "Pretend performance")); smallP(b, song.track ? "Song: " + (song.gname || "Song") + ". One take, no stopping, then applause and a debrief." : "Load a song in Sing › Song first (the backing track, or the full song)."); skSel(b, "Where", Object.keys(VENUE).map(function (k) { return [k, VENUE[k][0]]; }), SK.ven, function (v) { SK.ven = v; });
+      var l = mk("label"), c = mk("input"); l.className = "check"; c.type = "checkbox"; c.checked = SK.oops; c.addEventListener("change", function () { SK.oops = this.checked; }); l.appendChild(c); l.appendChild(document.createTextNode(" Something goes wrong (the music cuts out for 4 seconds)")); b.appendChild(l); var g = mkBtn("Walk on stage", function () { pfGo(SK.ven, SK.oops); }, true); g.id = "sk-stage"; b.appendChild(g); CO.pf.slice(-4).reverse().forEach(function (p) { smallP(b, new Date(p.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + p.song + " · " + VENUE[p.v][0] + (p.pct != null ? " · " + p.pct + "%" : "") + (p.kept ? " · kept going" : "")); });
+      var A = sgmAll(), y = mk("div", CO_BOX + ";margin-top:8px"); y.appendChild(mk("b", "", "Show ready")); var ks = Object.keys(CO.sg).map(function (k) { return { k: k, R: readyOf(A[k], k, CO) }; }).sort(function (p, q) { return q.R.pct - p.R.pct; }).slice(0, 8); if (!ks.length) smallP(y, "Open a song and sing along, and it shows up here."); ks.forEach(function (s) { var r = mk("div", "border-top:1px solid var(--line);padding-top:6px"); r.appendChild(mk("div", "font-size:14px;display:flex;justify-content:space-between;gap:8px")); r.firstChild.appendChild(mk("span", "overflow:hidden;text-overflow:ellipsis", CO.sg[s.k].n)); r.firstChild.appendChild(mk("b", "", s.R.pct + "%")); var t = mk("div", "height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 0"); t.appendChild(mk("div", "height:100%;width:" + s.R.pct + "%;background:" + (s.R.pct >= 85 ? GOOD : "var(--accent)"))); r.appendChild(t); smallP(r, s.R.todo.length ? s.R.todo[0] + "." : "Ready for people! 🎉"); y.appendChild(r); }); host.appendChild(y);
+    },
+    set: function (b) {
+      b.appendChild(mk("b", "", "Set list")); var A = sgmAll(), ks = Object.keys(CO.sg).sort(function (x, y) { return CO.sg[y].at - CO.sg[x].at; }); if (ks.length < 2) { smallP(b, "Open at least two songs in Sing › Song so I know how hard each one is on your voice. Then pick them here."); return; } var P = CO.setl.k || (CO.setl.k = []); smallP(b, "Pick your songs, then I'll put them in an order that's easy on your voice."); ks.slice(0, 20).forEach(function (k) { var l = mk("label"), c = mk("input"); l.className = "check"; c.type = "checkbox"; c.checked = P.indexOf(k) >= 0; c.addEventListener("change", function () { var i = P.indexOf(k); if (this.checked && i < 0) P.push(k); if (!this.checked && i >= 0) P.splice(i, 1); coSave(); skRender(); }); l.appendChild(c); l.appendChild(document.createTextNode(" " + CO.sg[k].n + " (top " + noteLabel(CO.sg[k].hi) + ")")); b.appendChild(l); });
+      var L = P.filter(function (k) { return CO.sg[k]; }).map(function (k) { var s = CO.sg[k]; return { k: k, n: s.n, dem: s.hi + s.avg * 0.5, ready: readyOf(A[k], k, CO).pct, dur: s.dur, hi: s.hi }; }); if (L.length < 2) return; var O = setOrder(L), res = L.slice().sort(function (x, y) { return y.ready - x.ready; })[0], hd = L.slice().sort(function (x, y) { return y.dem - x.dem; })[0]; b.appendChild(mk("b", "", "Your order (about " + Math.max(1, Math.round(O.reduce(function (a, x) { return a + x.dur; }, 0) / 60)) + " min)")); O.forEach(function (x, i) { var r = smallP(b, (i + 1) + ". " + x.n + (i === 0 ? " · easiest, to settle in" : x === hd ? " · the hardest, once you're warm" : i === O.length - 1 ? " · strong finish" : "")); r.className = "small sk-set"; }); smallP(b, "Rescue song: " + res.n + ". If nerves hit, sing this one. It's your most solid.");
+    },
+    write: function (b, host) {
+      b.appendChild(mk("b", "", "Today's small idea")); var p = wrToday(Date.now()) ; if (SK.wr != null) p = WR[SK.wr]; var q = mk("div", "font-size:17px;line-height:1.4", p); q.id = "sk-prompt"; b.appendChild(q); var t = mk("textarea", "width:100%;box-sizing:border-box;border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"); t.rows = 3; t.id = "sk-write"; t.setAttribute("aria-label", "Your idea"); t.placeholder = "Bad ideas count. Write anything."; b.appendChild(t); var s = mkBtn("Keep it", function () { var v = t.value.trim(); if (!v) return; CO.wr.push({ d: Date.now(), p: p, t: v.slice(0, 1000) }); if (CO.wr.length > 300) CO.wr.shift(); coSave(); skRender(); }, true); s.id = "sk-keep"; b.appendChild(s); b.appendChild(mkBtn("Another prompt", function () { SK.wr = Math.floor(Math.random() * WR.length); skRender(); })); b.appendChild(mkBtn("Hum it in Songwriter", function () { goTab("songw"); }));
+      if (CO.wr.length) { var y = mk("div", CO_BOX + ";margin-top:8px"); y.appendChild(mk("b", "", "Your ideas (" + CO.wr.length + ")")); CO.wr.slice(-12).reverse().forEach(function (w) { var r = mk("div", "border-top:1px solid var(--line);padding-top:5px"); r.appendChild(mk("div", "white-space:pre-wrap;font-size:14px", w.t)); smallP(r, new Date(w.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + w.p, "opacity:.75"); y.appendChild(r); }); host.appendChild(y); }
+    },
+    inst: function (b) {
+      if (!SK.pick && player !== "voice") SK.inst = player; b.appendChild(mk("b", "", "Guitar and sax coach")); skSel(b, "Instrument", Object.keys(INS).map(function (k) { return [k, INS[k]]; }), SK.inst, function (v) { SK.inst = v; SK.pick = 1; skRender(); }); var p = SK.inst, xp0 = PLAYERS[p].xp || 0, nl = function (m) { return rawLabel(m + xp0); }, L = insStats(p), W = L.filter(function (x) { return x.acc < 0.7; }).sort(function (x, y) { return x.acc - y.acc; }), G = L.filter(function (x) { return x.acc >= 0.8; }).sort(function (x, y) { return y.acc - x.acc; });
+      if (!L.length) smallP(b, "Start an exercise below and play into the mic, one note at a time. I'll learn your weak notes. This stays apart from your singing."); if (G.length) smallP(b, "Solid: " + G.slice(0, 5).map(function (x) { return nl(x.m) + " " + Math.round(x.acc * 100) + "%"; }).join(", ") + "."); W.slice(0, 4).forEach(function (x) { smallP(b, nl(x.m) + " (" + Math.round(x.acc * 100) + "%): " + insTip(p, x)); }); if (xp0) smallP(b, "Notes are named the way you read them on your " + INS[p].toLowerCase() + ".");
+      EX.forEach(function (e) { if (!e.inst || e.inst.indexOf(p) < 0 || e.group !== INST_GROUP) return; var h = CO.eh.filter(function (q) { return q.n === e.name && q.p === p; }).pop(); b.appendChild(mkBtn("▶ " + e.name + (h ? " · last " + h.s + "%" : ""), function () { var s = $("player-sel") || $("player"); if (s && player !== p) { s.value = p; s.dispatchEvent(new Event("change")); } var i = EX.filter(function (q) { return q.name === e.name; }); goTab("exercise"); exSel.value = String(EX.indexOf(e)); exSel.dispatchEvent(new Event("change")); if (i) $("ex-start").click(); window.scrollTo(0, 0); })); }); if (player !== "voice") b.appendChild(mkBtn("Back to singing", function () { var s = $("player-sel") || $("player"); if (s) { s.value = "voice"; s.dispatchEvent(new Event("change")); } skRender(); }));
+    }
+  };
+  /* for the report to the Claude coach */
+  function skText() {
+    var L = ["", "Skills:"], W = earWeak(); L.push("- Level: " + LEVELS[CO.set.lvl || 0][0] + (lvlTol() ? " (exercises within " + lvlTol() + "¢, songs within " + lvlTol(1) + "¢)" : "")); L.push("- Harmony step " + Math.min(4, (CO.hc.lv || 0) + 1) + " of 4" + (CO.hc.slip != null ? ", slips onto the melody " + CO.hc.slip + "%" : "") + "; rhythm step " + ((CO.rc.i || 0) + 1) + " of 30"); if (W.length) L.push("- Ear: mixes up " + W.slice(0, 4).map(function (w) { return w.n + " " + w.p + "%"; }).join(", ")); if (CO.vw.r) L.push("- Vowels on " + noteLabel(CO.vw.m) + ": easiest " + CO.vw.easy + ", hardest " + CO.vw.hard); CO.pf.slice(-3).forEach(function (p) { L.push("- Pretend performance, " + new Date(p.d).toLocaleDateString() + ": " + p.song + (p.pct != null ? " " + p.pct + "%" : "") + (p.kept === true ? ", kept singing when the music cut out" : p.kept === false ? ", stopped when the music cut out" : "")); });
+    Object.keys(CO.ins).forEach(function (p) { var S = insStats(p).filter(function (x) { return x.acc < 0.7; }).slice(0, 4); if (S.length) L.push("- " + INS[p] + " weak notes: " + S.map(function (x) { return rawLabel(x.m + (PLAYERS[p].xp || 0)) + " " + Math.round(x.acc * 100) + "%"; }).join(", ")); }); return L;
+  }
   function coTab(t) {
     document.querySelectorAll("#co-tabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cot") === t)); });
-    ["over", "chat", "plans", "voice", "song"].forEach(function (k) { $("cot-" + k).hidden = k !== t; });
+    ["over", "skills", "chat", "plans", "voice", "song"].forEach(function (k) { $("cot-" + k).hidden = k !== t; });
     COS.cot = t;
+    if (t === "skills") skRender(); else vwStop();
     if (t === "chat") coChatShow(); else if (t === "plans") coCalRender(); else if (t === "voice") { coVoiceRender(); tnRender(); } else if (t === "song") { goalRender(); coSongRender(); }
   }
   (function () {
@@ -5132,7 +5342,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var sl = $("vz-song"); $("vz-songl").hidden = !ks.length; sl.innerHTML = ""; if (all) { var a = document.createElement("option"); a.value = ""; a.textContent = "All my singing"; sl.appendChild(a); }
     if (ks.indexOf(VZ.song) < 0 && !(all && VZ.song === "")) { VZ.song = all ? "" : ks[0] || null; VZ.sel = null; } ks.forEach(function (k) { var o = document.createElement("option"); o.value = k; o.textContent = vzSongName(k) + " (" + H[k].length + ")"; sl.appendChild(o); }); if (VZ.song != null) sl.value = VZ.song;
   }
-  function vzHist(ok) { var H = scoHist(), O = {}; Object.keys(H).forEach(function (k) { if (!Array.isArray(H[k])) return; var l = H[k].filter(ok).sort(function (a, b) { return a.d - b.d; }); if (l.length) O[k] = l; }); return { H: O, ks: Object.keys(O).sort(function (a, b) { return O[b][O[b].length - 1].d - O[a][O[a].length - 1].d; }) }; }
+  function vzMine(k) { return /^(song:|free$|key$)/.test(k); } /* singing, not guitar or sax */
+  function vzHist(ok) { var H = scoHist(), O = {}; Object.keys(H).forEach(function (k) { if (!Array.isArray(H[k]) || !vzMine(k)) return; var l = H[k].filter(ok).sort(function (a, b) { return a.d - b.d; }); if (l.length) O[k] = l; }); return { H: O, ks: Object.keys(O).sort(function (a, b) { return O[b][O[b].length - 1].d - O[a][O[a].length - 1].d; }) }; }
   function vzNone(t) { vzCv("vz-cv", VZ.W, 20); vzCv("vz-side", 30, 20); VZ.n = 0; VZ.hit = null; $("vz-key").innerHTML = ""; $("vz-sum").textContent = ""; vzTable([], []); vzRead("", t); return t; }
   function vzD(x) { return new Date(x.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }); }
   function vzAvg(a) { return a.length ? a.reduce(function (u, v) { return u + v; }, 0) / a.length : null; }
@@ -5194,7 +5405,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     vzTable(["Session", "Sang", "First 3 min", "After"], A.slice().reverse().map(function (x) { return [vzD(x), x.m.length + " min", Math.round(vzAvg(x.m.slice(0, 3))) + "%", Math.round(vzAvg(x.m.slice(3))) + "%"]; })); return "Accuracy by minute of singing. " + $("vz-sum").textContent;
   }
   function vzScore() {
-    var H = scoHist(), ks = Object.keys(H).filter(function (k) { return Array.isArray(H[k]) && H[k].length; }).sort(function (a, b) { return H[b][H[b].length - 1].d - H[a][H[a].length - 1].d; }); $("vz-key").innerHTML = ""; vzSongs(ks, H);
+    var H = scoHist(), ks = Object.keys(H).filter(function (k) { return Array.isArray(H[k]) && H[k].length && vzMine(k); }).sort(function (a, b) { return H[b][H[b].length - 1].d - H[a][H[a].length - 1].d; }); $("vz-key").innerHTML = ""; vzSongs(ks, H);
     var all = (H[VZ.song] || []).slice().sort(function (a, b) { return a.d - b.d; }), L = all.slice(-60), n = L.length, W = VZ.W, HH = 150, ph = 58, T = 14, B = HH - 18, PK = Object.keys(SCO_L).filter(function (p) { return L.some(function (x) { return x.p && x.p[p] != null; }); }), rows = Math.ceil(PK.length / 2), g = vzCv("vz-cv", W, n ? HH + 8 + rows * (ph + 10) : 20), sd = vzCv("vz-side", 30, n ? HH + 8 + rows * (ph + 10) : 20);
     if (!n) { VZ.n = 0; VZ.hit = null; $("vz-sum").textContent = ""; vzTable([], []); vzRead("", "No scores yet. Sing for at least 10 seconds, tap Stop, and your take is scored and shows up here."); return "No scores yet"; }
     var pos = function (x0, x1) { return function (i) { return n === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (n - 1); }; }, X = pos(8, W - 26), Y = function (v) { return B - (B - T) * v / 100; }, sel = VZ.sel == null ? n - 1 : Math.min(VZ.sel, n - 1);
@@ -5411,9 +5622,16 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     for (i = 0; i < n; i++) { if (tr[i] == null) { c[i] = null; continue; } var s0 = 0, k = 0; for (j = i - 1; j >= i - half && j >= 0 && tr[j] != null; j--) { s0 += tr[j]; k++; } for (j = i; j <= i + half && j < n && tr[j] != null; j++) { s0 += tr[j]; k++; } c[i] = s0 / k; }
     SCEN.tr = tr; SCEN.c = c; return c;
   }
-  function trackAt(sec, raw) {
+  /* the line you're judged by: the middle of the singer's vibrato (a running median, so note changes stay sharp) */
+  var SAIM = { tr: null, c: null };
+  function songAim() {
+    if (SAIM.tr === song.track && SAIM.c) return SAIM.c; var tr = song.track, n = tr.length, h = Math.max(2, Math.round(0.18 / song.hop)), st = Math.max(1, Math.floor(h / 9)), c = new Array(n), i, j;
+    for (i = 0; i < n; i++) { if (tr[i] == null) { c[i] = null; continue; } var w = []; for (j = i; j >= i - h && j >= 0 && tr[j] != null; j -= st) w.push(tr[j]); for (j = i + st; j <= i + h && j < n && tr[j] != null; j += st) w.push(tr[j]); w.sort(function (a, b) { return a - b; }); c[i] = w.length & 1 ? w[w.length >> 1] : (w[w.length / 2 - 1] + w[w.length / 2]) / 2; }
+    SAIM.tr = tr; SAIM.c = c; return c;
+  }
+  function trackAt(sec, raw, aim) {
     if (!song.track || sec < 0 || sec > song.dur) return null;
-    var v = prefs.songLine === "notes" && NM.on && !$("nm-box").hidden ? nmNoteAt(sec) : (prefs.songLine === "center" ? songCenter() : song.track)[Math.round((sec - 0.04) / song.hop)];
+    var v = prefs.songLine === "notes" && NM.on && !$("nm-box").hidden ? nmNoteAt(sec) : (aim && !prefs.vibCopy ? songAim() : prefs.songLine === "center" ? songCenter() : song.track)[Math.round((sec - 0.04) / song.hop)];
     if (v == null) return null;
     return song.duet && !raw ? duetNote(v + song.shift, song.duet) : v + song.shift;
   }
@@ -7527,7 +7745,10 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (song.playing) lpRestart(); else songPlay();
     spMsg("Looping " + fmt(song.loopA) + "–" + fmt(song.loopB) + ". Pick Loop › Off to stop, or a new length to loop from where you are.");
   });
-  $("sp-tol").addEventListener("change", function () { prefs.songTol = +this.value; savePrefs(); });
+  $("sp-tol").addEventListener("change", function () { prefs.songTol = +this.value; savePrefs(); lvlOff(); });
+  /* choosing your own closeness turns the coach's level off */
+  function lvlOff() { if (CO.set.lvl) { CO.set.lvl = 0; coSave(); toast("Level is now “My own settings”."); applyScale(); } }
+  $("tol").addEventListener("change", lvlOff);
   $("sp-line").addEventListener("change", function () { prefs.songLine = this.value; savePrefs(); });
   $("sp-hear").addEventListener("change", function () { $("nm-play").value = this.value; $("nm-play").dispatchEvent(new Event("change")); if (this.value !== "orig" && (!NM.notes || !NM.notes.length)) spMsg("The note map isn't ready yet; open Note map once the song is charted."); else spMsg(this.value === "notes" ? "Hearing the melody on " + $("sp-inst").selectedOptions[0].textContent + " only." : this.value === "both" ? "Recording plus the melody on " + $("sp-inst").selectedOptions[0].textContent + "." : "As recorded."); });
   $("sp-inst").addEventListener("change", function () { prefs.spInst = this.value; savePrefs(); $("nm-snd").value = this.value; if (song.playing && NM.play !== "orig") { songPause(); songPlay(); } });
@@ -8460,7 +8681,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -8797,12 +9018,12 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function scoHist() { try { return JSON.parse(localStorage.getItem("pm-score2") || "{}") || {}; } catch (e) { return {}; } }
   /* the summary after a take: the score, what stood out, and how it compares with last time */
   function scoShow(R) {
-    var el = $("rv-score"); el.hidden = true; if (!R || R.score == null || mode === "tune" || mode === "guitar") return; var T = [], P = R.parts, k = R.kind === "song" ? "song:" + ssKey() : R.kind === "ref" ? null : R.kind, x = R.score;
+    var el = $("rv-score"); el.hidden = true; if (!R || R.score == null || mode === "tune" || mode === "guitar") return; var T = [], P = R.parts, k = R.kind === "song" ? "song:" + ssKey() : R.kind === "ref" ? null : R.kind, x = R.score; if (k && player !== "voice") k = player + ":" + k;
     var ph = x >= 90 ? "Excellent!" : x >= 80 ? "Great take!" : x >= 65 ? "Good, and getting there." : x >= 50 ? "A fair start." : "Keep at it.", lo = null; Object.keys(P).forEach(function (q) { if (lo == null || P[q] < P[lo]) lo = q; }); if (P[lo] < 85) ph += " Biggest thing to work on: " + SCO_L[lo].toLowerCase() + ".";
     if (k && R.sung >= 10) {
       var H = scoHist(), L = H[k] || (H[k] = []), pv = L[L.length - 1], dd = function (d) { return new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
       if (pv) { var df = x - pv.s, bs = Math.max.apply(null, L.map(function (q) { return q.s; })); T.push((df > 0 ? "▲ " + df + (df === 1 ? " point" : " points") + " up from" : df < 0 ? "▼ " + -df + (df === -1 ? " point" : " points") + " down from" : "Same as") + " last time (" + pv.s + ", " + dd(pv.d) + ")." + (x > bs ? " That's your best yet! 🎉" : " Your best is " + bs + ".")); }
-      var E1 = { d: Date.now(), s: x, p: P, v: DEV.id }; if (R.strip && /[0-9a-z-]/.test(R.strip)) E1.w = R.strip; if (R.hit && R.hit.n >= 3) E1.h = { b: R.hit.b, t: R.hit.t }; L.push(E1); if (R.kind === "song" && rv && rv.pts) try { lnSave(k, rv.pts, x, E1.d); } catch (e) {} if (L.length > 200) L.splice(0, L.length - 200); try { localStorage.setItem("pm-score2", JSON.stringify(H)); } catch (e) {}
+      var E1 = { d: Date.now(), s: x, p: P, v: DEV.id }; if (R.strip && /[0-9a-z-]/.test(R.strip)) E1.w = R.strip; if (R.hit && R.hit.n >= 3) E1.h = { b: R.hit.b, t: R.hit.t }; L.push(E1); if (R.kind === "song" && player === "voice" && rv && rv.pts) try { lnSave(k, rv.pts, x, E1.d); } catch (e) {} if (L.length > 200) L.splice(0, L.length - 200); try { localStorage.setItem("pm-score2", JSON.stringify(H)); } catch (e) {}
     }
     if (R.sang != null && R.sang < 0.93) T.push("You sang " + Math.round(R.sang * 100) + "% of the melody; the parts left out count against right notes.");
     if (P.timing != null && R.early != null) T.push(Math.abs(R.early) < 0.04 ? "You come in right on time." : "You usually come in " + Math.abs(R.early).toFixed(2) + " s " + (R.early > 0 ? "late." : "early."));
@@ -13549,7 +13770,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     });
   }
   function egNew() {
-    var C = egChoices(), ans = C[Math.floor(Math.random() * C.length)], root = 53 + Math.floor(Math.random() * 12);
+    var C = egChoices(), ans = earPick(EG.game, C), root = 53 + Math.floor(Math.random() * 12);
     EG.q = { ans: ans, root: root, up: Math.random() < 0.6, semi: EG.game === "int" ? EG_INT.filter(function (x) { return x[0] === ans; })[0][1] : 0, tried: false };
     var host = $("eg-btns"); host.innerHTML = "";
     C.forEach(function (c) { var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.textContent = c; b.onclick = function () { egAnswer(c, b); }; host.appendChild(b); });
@@ -13557,6 +13778,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
   function egAnswer(c, btn) {
     if (!EG.q || EG.q.done) return;
+    if (!EG.q.tried) { earAdd(EG.game, EG.q.ans, c === EG.q.ans); coSave(); }
     if (c === EG.q.ans) {
       btn.style.outline = "3px solid " + GOOD; EG.q.done = true; if (!EG.q.tried) { EG.ok++; EG.streak++; } EG.n++;
       $("eg-fb").textContent = (EG.q.tried ? "Got it on another try. " : "Yes! ") + EG.q.ans + ".";
@@ -14709,7 +14931,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if (VC.on) return vcRef(now);
     if (mode === "target") return targetMidi;
     if (mode === "guitar" && GT.pr) return GT.pr.seq[GT.pr.i] ? GT.pr.seq[GT.pr.i].m : null;
-    if (mode === "song" && song.track && song.playing) { var sv = trackAt(songTime() - songLag()); return sv != null && prefs.harmGrade && harmSemi() ? sv + harmSemi() : sv; }
+    if (mode === "song" && song.track && song.playing) { var sv = trackAt(songTime() - songLag(), false, true); return sv != null && prefs.harmGrade && harmSemi() ? sv + harmSemi() : sv; }
     if (mode === "exercise" && ex.state === "running") {
       if (ex.kind === "glide") return ex.root + glideAt(((now || performance.now()) - ex.gStart) / 1000);
       return ex.steps[ex.idx];
@@ -16249,6 +16471,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     SGM.key = sgmKey(); SGM.sel = -1; SGM.coach = null; SGM.recAt = 0; var o = sgmAll()[SGM.key];
     if (o && o.secs && o.secs.length && Math.abs(o.secs[o.secs.length - 1].b - song.dur) < 1) { SGM.secs = o.secs; SGM.edited = !!o.edited; SGM.hist = o.hist || []; }
     else { SGM.secs = [{ a: 0, b: song.dur, name: "Whole song" }]; SGM.edited = false; SGM.hist = []; }
+    setTimeout(sgKeep, 400);
     LR.sec = SGM.secs.length > 1 ? SGM.secs : null; $("sgm-box").hidden = false; $("sgm-out").innerHTML = ""; sgmSelUI(); sgmDraw(); thShow();
     sgmMsg(SGM.secs.length > 1 ? "Your map of this song is back. Sing along, then tap Coach me." : "Tap “Find the sections for me”, or play the song and tap “Add a marker here” where each part starts.");
   }
@@ -17830,18 +18053,20 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   }
 
   /* ---------- heat map: how well I hit each note over time (Keyboard tab) ---------- */
-  var HM = (function () { try { return JSON.parse(localStorage.getItem("pm.heat") || "{}"); } catch (e) { return {}; } })(), hmDirty = 0;
+  var HM = (function () { try { return JSON.parse(localStorage.getItem("pm.heat") || "{}"); } catch (e) { return {}; } })(), hmDirty = 0, HMI = {};
+  /* guitar and sax keep their own, so the voice map is only the voice */
+  function hmOf() { return player === "voice" ? HM : HMI[player] || (HMI[player] = store.get("pm.heat." + player, {}) || {}); }
   /* accuracy minute by minute in a session (only singing time counts; half an hour without singing starts a new one): { d, e, v, m: [% on pitch, ...] } */
   var WU = { l: store.get("pm.warm", []), s: 0, g: 0, cur: null, at: 0 }; if (!Array.isArray(WU.l)) WU.l = [];
   function wuTick(good, dt, now) {
-    if (mode === "tune" || mode === "guitar") return; now = now || Date.now(); if (!WU.at) { var q = WU.l[WU.l.length - 1]; if (q && q.v === DEV.id && now - q.e < 18e5) { WU.cur = q; WU.at = now; } }
+    if (mode === "tune" || mode === "guitar" || player !== "voice") return; now = now || Date.now(); if (!WU.at) { var q = WU.l[WU.l.length - 1]; if (q && q.v === DEV.id && now - q.e < 18e5) { WU.cur = q; WU.at = now; } }
     if (!WU.cur || now - WU.at > 18e5) { WU.cur = { d: now, e: now, v: DEV.id, m: [] }; WU.s = WU.g = 0; } WU.at = now; WU.s += dt; if (good) WU.g += dt;
     if (WU.s >= 60000 && WU.cur.m.length < 60) { WU.cur.m.push(Math.round(WU.g / WU.s * 100)); WU.cur.e = now; WU.s = WU.g = 0; if (WU.l.indexOf(WU.cur) < 0) WU.l.push(WU.cur); if (WU.l.length > 200) WU.l.splice(0, WU.l.length - 200); store.set("pm.warm", WU.l); }
   }
-  function hmAdd(m, good, dt) { var k = Math.round(m); if (!HM[k]) HM[k] = [0, 0]; HM[k][0] += dt / 1000; if (good) HM[k][1] += dt / 1000; hmDirty += dt; if (hmDirty > 10000) { hmDirty = 0; try { localStorage.setItem("pm.heat", JSON.stringify(HM)); } catch (e) {} if (prefs.heat) hmPaint(); } }
+  function hmAdd(m, good, dt) { var k = Math.round(m), HM = hmOf(); if (!HM[k]) HM[k] = [0, 0]; HM[k][0] += dt / 1000; if (good) HM[k][1] += dt / 1000; hmDirty += dt; if (hmDirty > 10000) { hmDirty = 0; try { localStorage.setItem("pm.heat" + (player === "voice" ? "" : "." + player), JSON.stringify(HM)); } catch (e) {} if (prefs.heat) hmPaint(); } }
   function hmPaint() {
     Object.keys(kbEls).forEach(function (k) {
-      var el = kbEls[k], d = HM[k], black = el.className.indexOf("kbk") >= 0;
+      var el = kbEls[k], d = hmOf()[k], black = el.className.indexOf("kbk") >= 0;
       if (!prefs.heat || !d || d[0] < 2) { el.style.boxShadow = ""; el.removeAttribute("data-heat"); return; }
       var r = d[1] / d[0]; el.style.boxShadow = "inset 0 -" + (black ? 12 : 18) + "px 0 " + mix(WARN, GOOD, r);
       el.title = Math.round(r * 100) + "% on pitch over " + Math.round(d[0]) + " s";
@@ -17873,7 +18098,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   $("ghost-on").addEventListener("change", function () { prefs.ghost = this.checked; savePrefs(); });
   $("ghost-clear").addEventListener("click", function () { try { localStorage.removeItem(GH.key || ghostKey()); } catch (e) {} GH.best = null; ghostMsg(); });
   $("heat-on").addEventListener("change", function () { prefs.heat = this.checked; savePrefs(); hmPaint(); });
-  $("heat-reset").addEventListener("click", function () { HM = {}; try { localStorage.removeItem("pm.heat"); } catch (e) {} hmPaint(); });
+  $("heat-reset").addEventListener("click", function () { if (player === "voice") HM = {}; else HMI[player] = {}; try { localStorage.removeItem("pm.heat" + (player === "voice" ? "" : "." + player)); } catch (e) {} hmPaint(); });
   $("lane-sel").value = String(prefs.harm || 0); $("harm-grade").checked = !!prefs.harmGrade; $("ghost-on").checked = prefs.ghost !== false; $("heat-on").checked = !!prefs.heat;
   if (prefs.ghost == null) prefs.ghost = true; if (prefs.vVib == null) prefs.vVib = true;
   visUI(); hmPaint();
@@ -19328,12 +19553,12 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     else if (k === "pm-lines") both(function (n) { A[n] = lnMix(A[n], B[n]); }); else if (k === "pm.warm") A = join(A, B).slice(-200); else if (k === "pm.melodies" || k === "pm.basslines" || k === "pm.setlist") A = join(A, B); else if (k === "pm.yt") A = join(A, B, function (x) { return x && x.id; });
     else if (k === "pm-scores") both(function (n) { A[n] = join(A[n], (B[n] || []).filter(function (x) { var i = -1; (A[n] || []).forEach(function (y, j) { if (y.id && y.id === x.id) i = j; }); if (i >= 0 && x.d > A[n][i].d) A[n][i] = x; return i < 0; }), function (x) { return x.id || x.d; }).slice(-100); }); else if (k === "pm-score2") both(function (n) { A[n] = join(A[n], B[n]).slice(-200); }); else if (k === "pm.plog") both(function (n) { A[n] = join(A[n], B[n]); });
     else if (k === "pm-songmap") both(function (n) { if (obj(A[n]) && obj(B[n])) A[n].hist = join(A[n].hist || [], B[n].hist || []).slice(-40); });
-    else if (k === "pm.earBest") both(function (n) { A[n] = Math.max(+A[n] || 0, +B[n] || 0); }); else if (k === "pm.heat") both(function (n) { if (B[n] && A[n] && B[n][0] > A[n][0]) A[n] = B[n]; }); else if (k === "pm.daily") both(function (n) { if (B[n] && A[n] && (B[n].min || 0) > (A[n].min || 0)) A[n] = B[n]; });
+    else if (k === "pm.earBest") both(function (n) { A[n] = Math.max(+A[n] || 0, +B[n] || 0); }); else if (/^pm\.heat/.test(k)) both(function (n) { if (B[n] && A[n] && B[n][0] > A[n][0]) A[n] = B[n]; }); else if (k === "pm.daily") both(function (n) { if (B[n] && A[n] && (B[n].min || 0) > (A[n].min || 0)) A[n] = B[n]; });
     else if (k === "pm-lyrics" || k === "pm.maps") both();
     else if (k === "pm.coach" && obj(A) && obj(B)) {
       if (!(A.eh || []).length && !(A.db || []).length && !Object.keys(A.n || {}).length) return b;
       plMix(A, plClean(plOf(B, who || "old-backup")), DEV.id);
-      [["db", 20], ["rt", 20], ["tn", 1e3], ["notes", 60]].forEach(function (q) { A[q[0]] = join(A[q[0]] || [], B[q[0]] || []).slice(-q[1]); });
+      [["db", 20], ["rt", 20], ["tn", 1e3], ["notes", 60], ["wr", 300], ["pf", 60]].forEach(function (q) { A[q[0]] = join(A[q[0]] || [], B[q[0]] || []).slice(-q[1]); });
       A.letters = join(A.letters || [], B.letters || [], function (x) { return x.wk; }).slice(-12); A.goals = join(A.goals || [], B.goals || [], function (x) { return x.key; }); 
       A.feel = Object.assign({}, B.feel || {}, A.feel || {}); A.cnt = Math.max(A.cnt || 0, B.cnt || 0); if (!A.lk || !A.lk.url) A.lk = Object.assign({}, B.lk || {}, A.lk || {}); if (B.p && A.p && B.p.since < A.p.since) A.p.since = B.p.since;
     }

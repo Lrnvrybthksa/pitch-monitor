@@ -122,6 +122,7 @@ test("compare line by line: weakest first, instant switches, taking turns, and o
     await p.selectOption("#vfc-mode", "all"); await tog("Original"); await tog("My take"); assert.ok((await gains()).filter(Boolean).length >= 2);
     /* a short line, so the turns come round quickly */
     await p.selectOption("#vfc-mode", "turn"); await p.evaluate(() => { const C = PMTEST.vf().VF.cmp; C.on = { orig: true, raw: true, fit: false }; }); await p.selectOption("#vfc-mode", "one"); await p.selectOption("#vfc-mode", "turn");
+    await p.waitForTimeout(150); /* the fade out of "together" */
     const on = await p.evaluate(() => { const C = PMTEST.vf().VF.cmp; return ["orig", "raw", "fit"].filter((k) => C.on[k]); }); assert.strictEqual(on.length, 2);
     const seen = await p.evaluate(async () => { const C = PMTEST.vf().VF.cmp, s = []; for (let i = 0; i < 140; i++) { const g = C.P.g, n = ["orig", "raw", "fit"].filter((k) => g[k].gain.value > 0.5).join("+"); if (n && s[s.length - 1] !== n) s.push(n); await new Promise((q) => setTimeout(q, 60)); } return s; });
     assert.ok(seen.length >= 2 && seen.every((x) => !x.includes("+")), "turns " + seen); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.cmp.P.t0), t0, "it never restarted");

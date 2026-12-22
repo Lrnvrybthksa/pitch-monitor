@@ -97,3 +97,8 @@ test("the skill web lays the last 30 days over the 30 before", async () => {
   assert.match(await at(7), /Last7days7beforePitch8060/); assert.match(await at(14), /Last14days14beforePitch7045/); assert.match(await at(30), /30beforePitch58--/); await at(7); assert.match(await B.T("vz-key"), /last 7 daysthe 7 days before/); assert.ok(await fits(B.p)); await B.shot("viz-week"); await B.go("cal"); assert.ok(await B.p.isHidden("#vz-span"));
   await B.p.reload(); await B.p.waitForFunction(() => window.PMTEST && PMTEST.viz); await B.p.click("#menu-btn"); await B.p.evaluate(() => { document.getElementById("prog").open = true; }); await B.go("web"); assert.strictEqual(await B.p.getAttribute('#vz-span [data-d="7"]', "aria-pressed"), "true"); await B.end();
 });
+
+test("sax and guitar playing stays out of the singing charts", async () => {
+  const A = await open({ "pm.prefs": { player: "tsax" }, "pm-score2": { "tsax:free": [{ d: Date.now(), s: 50, p: { pitch: 50, steady: 50 } }] } }); const pl = await A.p.evaluate(() => { const V = PMTEST.viz(); for (let i = 0; i < 70; i++) V.tick(true, 1000, Date.now() + i * 1000); return [V.WU.l.length, JSON.parse(localStorage.getItem("pm.prefs")).player]; }); assert.deepStrictEqual(pl, [0, "tsax"]);
+  await A.go("score"); assert.match(await A.T("vz-read"), /No scores yet/); await A.go("web"); assert.match(await A.T("vz-read"), /No scores yet/); await A.end();
+});
