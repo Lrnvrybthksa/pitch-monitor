@@ -17,7 +17,7 @@ async function open(data, w = 390) {
 const fits = (p) => p.evaluate(() => { const s = document.getElementById("vz-scroll"), r = s.getBoundingClientRect(); return r.right <= innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; });
 
 test("with nothing saved, each chart says how to start it", async () => {
-  const A = await open(); assert.match(await A.T("vz-read"), /Every day you sing/); await A.go("score"); assert.match(await A.T("vz-read"), /No scores yet/); await A.go("voice"); assert.match(await A.T("vz-read"), /every note you use/); assert.ok(await A.p.isHidden("#vz-tab")); await A.end();
+  const A = await open(); assert.match(await A.T("vz-read"), /Every day you sing/); await A.go("score"); assert.match(await A.T("vz-read"), /No scores yet/); await A.go("voice"); assert.match(await A.T("vz-read"), /every note you use/); for (const z of ["spots", "hits", "warm"]) { await A.go(z); assert.match(await A.T("vz-read"), /Nothing yet/); assert.ok(await A.p.isHidden("#vz-songl")); } assert.ok(await A.p.isHidden("#vz-tab")); await A.end();
 });
 
 test("the calendar shows the right days, and tapping one reads it out", async () => {
@@ -40,4 +40,29 @@ test("the voice map shows time, accuracy and lean for each note, and leaves out 
   const H = {}, n = {}; for (let m = 50; m <= 74; m++) { H[m] = [20 + 200 * Math.exp(-(((m - 61) / 6) ** 2)), 0]; H[m][1] = H[m][0] * (0.95 - Math.abs(m - 60) * 0.03); n[m] = { t: 20000, ok: 15000, b: (m - 60) * 2 * 20000, a: 1e5, j: 100, jt: 100 }; } H[96] = [0.5, 0];
   const A = await open({ "pm.heat": H, "pm.coach": { n, f: {}, day: Math.floor(Date.now() / 864e5) } }); await A.go("voice"); assert.match(await A.T("vz-sum"), /Most sung: C♯4\. Strongest: C4 \(95%\)\. Work on: D5 \(53%, 28¢ sharp\)/); assert.strictEqual((await A.p.$$("#vz-table tr")).length, 26); assert.ok(await fits(A.p)); await A.shot("viz-voice");
   await A.p.focus("#vz-cv"); await A.p.keyboard.press("ArrowRight"); assert.match(await A.T("vz-read"), /^D3: 65% on pitch.*lately 20¢ flat/); await A.end(); const W = await open({ "pm.heat": H }, 1100); await W.go("voice"); assert.ok(await fits(W.p)); await W.shot("viz-wide"); await W.end();
+});
+
+const enc = (v) => v == null ? "." : v < 0 ? "-" : Math.round(v * 35).toString(36);
+test("weak spots: a row for each take, the hardest part named, and what cleared up", async () => {
+  const now = Date.now(), mk = (i, n) => { let w = ""; for (let q = 0; q < 42; q++) w += enc(q % 9 === 8 ? null : q >= 14 && q < 17 ? 0.35 : q === 5 ? (i < 3 ? 0.2 : 0.95) : q === 30 && i === n - 1 ? -1 : 0.9); return { d: now - (n - i) * 864e5, s: 70, p: { pitch: 70 }, w }; }, T = [...Array(14)].map((_, i) => mk(i, 14)), A = await open({ "pm-score2": { "song:Ven o voy": T.slice(4).map((x, i) => mk(i, 10)), "song:Otra": [{ d: now - 9e9, s: 50, p: {}, w: "zzz" }], free: [{ d: now, s: 90, p: { pitch: 90 } }] } });
+  await A.go("spots"); assert.strictEqual(await A.p.$eval("#vz-song", (e) => e.value + e.options.length), "song:Ven o voy2"); assert.match(await A.T("vz-sum"), /Hardest spot lately: 1:10 to 1:25\. Cleared up: 0:25\./); assert.ok(await A.p.isHidden("#vz-loop"), "no loop without the song open"); assert.ok(await fits(A.p)); await A.shot("viz-spots");
+  await A.p.focus("#vz-cv"); await A.p.keyboard.press("ArrowLeft"); assert.match(await A.T("vz-read"), /^3:25 to 3:30: 91 out of 100/); await A.p.selectOption("#vz-song", "song:Otra"); assert.match(await A.T("vz-sum"), /No weak spots/); await A.end();
+});
+
+test("a weak spot can be practiced on repeat when its song is open", async () => {
+  const A = await open({ "pm-score2": { "song:Mine": [{ d: Date.now(), s: 50, p: {}, w: "zz55zz" }] } }); await A.go("spots"); await A.p.evaluate(() => PMTEST.viz().draw()); assert.ok(await A.p.isHidden("#vz-loop")); assert.match(await A.T("vz-sum"), /Hardest spot lately: 0:10 to 0:20\. Open this song/); await A.end();
+});
+
+test("note starts add up the last takes, and compare them", async () => {
+  const now = Date.now(), T = [...Array(9)].map((_, i) => ({ d: now - (9 - i) * 864e5, s: 70, p: { pitch: 70 }, h: { b: [1, 3, 8 - (i >> 1), 4 + i, 5 + i, 3, 1, 0, 0], t: 240 - i * 12 } })), A = await open({ "pm-score2": { "song:Ven o voy": T, free: [{ d: now, s: 90, p: {}, h: { b: [0, 0, 0, 1, 2, 1, 0, 0, 0], t: 60 } }] } });
+  await A.go("hits"); assert.match(await A.T("vz-read"), /^65% of your notes start right on32% slide up from below, 3% come in too high/); assert.match(await A.T("vz-sum"), /settle on a note in about 0\.\d\d s.*up \d+ points since/); assert.ok(await fits(A.p)); await A.shot("viz-hits"); assert.strictEqual((await A.p.$$("#vz-table tr")).length, 11);
+  await A.p.focus("#vz-cv"); await A.p.keyboard.press("ArrowLeft"); assert.match(await A.T("vz-read"), /% start 140¢ or more high/); await A.p.selectOption("#vz-song", "free"); assert.match(await A.T("vz-read"), /^100% of your notes/); await A.end();
+});
+
+test("warm-up: minutes are kept as you sing, breaks don't restart it, and it finds when you're warm", async () => {
+  const now = Date.now(), W = [...Array(5)].map((_, i) => ({ d: now - (6 - i) * 864e5, e: now - (6 - i) * 864e5 + 1e6, v: "x", m: [55, 62, 70, 78, 84, 85, 84, 86, 85, 84, 74, 72, 71].slice(0, i === 0 ? 4 : 13).map((v) => v + (i % 3) - 1) })), A = await open({ "pm.warm": W });
+  await A.go("warm"); assert.match(await A.T("vz-sum"), /warmed up after about [34] minutes of singing: 55% at first, 85% at your best\. It drops after about minute 1\d.*From 4 sessions/); assert.ok(await fits(A.p)); await A.shot("viz-warm"); await A.p.focus("#vz-cv"); await A.p.keyboard.press("ArrowLeft"); assert.match(await A.T("vz-read"), /^Minute 13: 71% on pitch/);
+  const R = await A.p.evaluate(() => { const { WU, tick } = PMTEST.viz(), n = WU.l.length, t0 = Date.now(), run = (min, at, ok) => { for (let i = 0; i < min * 60; i++) tick(i % 10 < ok, 1000, at + i * 1000); }; run(3, t0, 8); run(2, t0 + 20 * 60000, 9); run(1, t0 + 90 * 60000, 5); return { new: WU.l.slice(n).map((x) => x.m), saved: JSON.parse(localStorage.getItem("pm.warm")).length }; });
+  assert.deepStrictEqual(R, { new: [[80, 80, 80, 90, 90], [50]], saved: 7 }); await A.end();
+  const F = await open({ "pm.warm": [1, 2, 3].map((i) => ({ d: now - i * 1e8, e: now - i * 1e8, v: "x", m: [80, 82, 79, 81, 80, 81] })) }); await F.go("warm"); assert.match(await F.T("vz-sum"), /as well at the start/); await F.end();
 });

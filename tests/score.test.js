@@ -45,6 +45,20 @@ test("without a song it scores only what it can, and noise gets no score", () =>
   assert.strictEqual(scoreTake([], { kind: "free" }), null);
 });
 
+test("the strip shows where in the song it went wrong or was left out", () => {
+  const lv = (r) => [...r.strip].map((c) => c === "." ? null : c === "-" ? -1 : parseInt(c, 36) / 35), ok = lv(take(same)); assert.strictEqual(ok.length, Math.ceil(NS[19].b / 5)); assert.ok(ok.slice(0, -1).every((v) => v > 0.95), ok.join()); /* the last bit of the song may be too short to judge */
+  const bad = lv(take((m, t) => t >= 5 && t < 10 ? m + 2 : m)); assert.ok(bad[1] < 0.15 && bad[0] > 0.8 && bad[2] > 0.8, bad.join());
+  const gone = lv(take((m, t) => t >= 5 && t < 10 ? null : m)); assert.ok(gone[1] === -1 && gone[0] > 0.8 && gone[2] > 0.8, gone.join()); assert.strictEqual(take(same, { kind: "free" }).strip, undefined);
+});
+
+test("note starts: right on, from below or too high, and vibrato isn't taken for either", () => {
+  const first = NS.filter((q) => q.i % 5 === 0).length, on = (h) => h.b[3] + h.b[4] + h.b[5], glide = (c, len) => (m, t, n) => n.i % 5 ? m : m + c / 100 * Math.max(0, 1 - (t - n.a) / len);
+  const a = take(same).hit; assert.strictEqual(a.n, first); assert.strictEqual(on(a), first); assert.ok(a.t < 60, "t " + a.t);
+  const lo = take(glide(-170, 0.25)).hit; assert.ok(lo.b[0] + lo.b[1] + lo.b[2] === lo.n && lo.n >= first - 1, JSON.stringify(lo)); /* a short note that never settles isn't counted */ assert.ok(lo.t > 130 && lo.t < 260, "t " + lo.t);
+  const hi = take(glide(170, 0.25)).hit; assert.ok(hi.b[6] + hi.b[7] + hi.b[8] === hi.n && hi.n >= first - 1, JSON.stringify(hi)); const slow = take(glide(-170, 0.4)).hit; assert.ok(slow.t > lo.t + 50, slow.t + " " + lo.t);
+  for (const ph of [0, 1.5, 3, 4.5]) { const v = take((m, t) => m + 0.5 * Math.sin(2 * Math.PI * 5.5 * t + ph)).hit; assert.ok(on(v) >= first - 1, ph + " " + JSON.stringify(v)); }
+});
+
 test("singing into the app: live score, steady vibrato, and a summary that remembers last time", async () => {
   /* long notes with vibrato, 5.5 a second and 50 cents each way */
   const sr = 48000, y = Buffer.alloc(44 + sr * 14 * 2); y.write("RIFF", 0); y.writeUInt32LE(36 + sr * 28, 4); y.write("WAVEfmt ", 8); y.writeUInt32LE(16, 16); y.writeUInt16LE(1, 20); y.writeUInt16LE(1, 22); y.writeUInt32LE(sr, 24); y.writeUInt32LE(sr * 2, 28); y.writeUInt16LE(2, 32); y.writeUInt16LE(16, 34); y.write("data", 36); y.writeUInt32LE(sr * 28, 40);
@@ -61,11 +75,14 @@ test("singing into the app: live score, steady vibrato, and a summary that remem
       }
       await p.click("#toggle"); await p.waitForSelector("#rv-score:not([hidden])"); const txt = await p.textContent("#rv-score"); assert.match(txt, /Vibrato on \d+ of \d+ held notes: 5\.[3-7] a second/); assert.match(txt, round ? /last time/ : /only pitch and steadiness/); if (round && process.env.SHOT) await p.screenshot({ path: process.env.SHOT + "/sco-rv.png", fullPage: true });
     }
-    assert.strictEqual(await p.evaluate(() => PMTEST.score().hist().free.length), 2);
+    assert.strictEqual(await p.evaluate(() => PMTEST.score().hist().free.length), 2); const h = await p.evaluate(() => PMTEST.score().hist().free[1].h), hn = h.b.reduce((a, c) => a + c, 0); assert.ok(hn >= 4 && hn <= 7 && h.b[3] + h.b[4] + h.b[5] >= hn - 1 && h.t < 200, "clean starts from the mic " + JSON.stringify(h));
     /* with a song playing, the notes are judged against its melody and kept under the song's name */
     await p.$eval('[data-mode="song"]', (e) => e.click()); await p.setInputFiles("#song-file", wav); await p.waitForFunction(() => !document.getElementById("song-player").hidden, null, { timeout: 60000 }); await p.waitForTimeout(300);
     await p.click("#toggle"); await p.click("#song-play"); await p.waitForTimeout(13500); await p.click("#toggle");
-    const sg = await p.evaluate(() => { const L = PMTEST.score(); return { keys: Object.keys(L.hist()), txt: document.getElementById("rv-score").hidden ? "" : document.getElementById("rv-score").textContent }; });
-    assert.ok(sg.keys.some((k) => k.startsWith("song:")), JSON.stringify(sg)); assert.match(sg.txt, /Right notes\d+/); assert.match(sg.txt, /Pitch\d+/); if (process.env.SHOT) { console.log("    " + sg.txt); await (await p.$("#rv-score")).screenshot({ path: process.env.SHOT + "/sco-song.png" }); } assert.deepStrictEqual(errs, []);
+    const sg = await p.evaluate(() => { const L = PMTEST.score(); return { keys: Object.keys(L.hist()), w: Object.entries(L.hist()).filter((q) => q[0].startsWith("song:")).map((q) => q[1][0].w)[0], txt: document.getElementById("rv-score").hidden ? "" : document.getElementById("rv-score").textContent }; });
+    assert.ok(sg.keys.some((k) => k.startsWith("song:")), JSON.stringify(sg)); assert.match(sg.txt, /Right notes\d+/); assert.match(sg.w || "", /^[0-9a-z.-]{2,3}$/);
+    /* the weak spots chart knows this song is open, and its button plays the spot on repeat */
+    await p.evaluate(() => { const k = "pm-score2", H = JSON.parse(localStorage.getItem(k)), s = Object.keys(H).find((q) => q.startsWith("song:")); H[s][0].w = "z5z"; localStorage.setItem(k, JSON.stringify(H)); });
+    await p.click("#menu-btn"); await p.evaluate(() => { document.getElementById("prog").open = true; }); await p.click('[data-z="spots"]'); assert.strictEqual(await p.textContent("#vz-loop"), "Practice 0:05 to 0:10 on repeat"); await p.click("#vz-loop"); await p.waitForTimeout(300); assert.ok(await p.evaluate(() => document.getElementById("lp-on").checked)); assert.match(await p.textContent("#lp-a"), /0:04/); await p.click("#song-play"); assert.match(sg.txt, /Pitch\d+/); if (process.env.SHOT) { console.log("    " + sg.txt); await (await p.$("#rv-score")).screenshot({ path: process.env.SHOT + "/sco-song.png" }); } assert.deepStrictEqual(errs, []);
   } finally { await b.close(); srv.close && srv.close(); fs.unlinkSync(wav); }
 });

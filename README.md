@@ -50,11 +50,19 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 ## See your singing (Progress)
 
-Three charts under Menu › Progress, each in one color with a tap (or arrow keys) to read a mark and **Show the numbers** for the table.
+Six charts under Menu › Progress, each in one color with a tap (or arrow keys) to read a mark and **Show the numbers** for the table.
 **Calendar**: the last year, one square a day, darker for longer, all devices together. **Score**: one song at a time, the last 60 takes
 with the parts of the score below; the trend compares the first and last third once there are 6 takes. **Voice map**: for each note, how
 long it was sung and how often it was on pitch (`pm.heat`, all time, this device) and which way it leans lately (`pm.coach`). Notes under
 3 seconds or 0.2% of the time are left out.
+
+**Weak spots**: a row for each of the last 12 takes of a song, a square for every 5 seconds, stronger color where more went wrong (judged
+like the score; saved with the take as one character per square). It names the hardest spot of the last 3 takes, what cleared up, and with
+the song open plays a spot on repeat. **Note starts**: for notes after a breath or pause, how far from the note's own settled pitch they
+begin (within 60 cents is right on; vibrato's swing isn't counted) and how long they take to settle, over the last 10 takes. **Warm-up**:
+accuracy per minute of singing in a session (`pm.warm`, this device; 30 minutes without singing starts a new session). Only sessions that
+lasted the whole stretch are averaged, and it says how long you need once 3 sessions reach 5 minutes. All three start filling in with new
+singing: older takes didn't save this.
 
 ## Practice history on several devices
 
