@@ -28,6 +28,13 @@ test("coach link", { skip: chromium ? false : "Playwright not installed" }, asyn
       assert.strictEqual(await page.getAttribute("#cl-go", "href"), "https://claude.ai/project/abc-123");
     });
 
+    await t.test("a setup link connects it in one tap; other sites are refused", async () => {
+      const at = async (h) => { await page.goto("about:blank"); await page.goto(srv.url + "?test&nosw#coach=" + encodeURIComponent(h)); await page.waitForTimeout(900); return [await page.getAttribute("#cl-go", "href"), await page.evaluate(() => location.hash)]; };
+      await page.fill("#cl-url", ""); assert.deepStrictEqual(await at("https://evil.com/x"), ["https://claude.ai/new", ""]);
+      assert.deepStrictEqual(await at("https://claude.ai/code/project/chan_Test1"), ["https://claude.ai/code/project/chan_Test1", ""]); assert.ok(await page.isVisible("#cl-go"));
+      await page.fill("#cl-url", "https://claude.ai/project/abc-123");
+    });
+
     await t.test("the button copies the report and opens the link, also after a reload", async () => {
       await open();
       assert.strictEqual(await go(), "https://claude.ai/project/abc-123");

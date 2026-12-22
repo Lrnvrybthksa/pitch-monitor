@@ -48,6 +48,19 @@ on its own instead of counting as wobble. Parts that can't be judged (no song, n
 extra. While singing it covers the last 45 seconds; after a take it's compared with the last one of the same song (kept on this device
 only). The old "On pitch" percentage still follows the tolerance setting. Tests: `tests/score.test.js`.
 
+## Practice history on several devices
+
+Each device has a name (Progress › My devices) and keeps its own daily record. **Send my practice to another device** makes a small
+file with every record it knows; **Add practice from another device** takes for each device and day the fuller copy, and the totals add
+the devices up. So a file can be added twice, late or in any order. Days that are exactly the same on two devices came from a loaded
+backup and count once. Loading a backup adds its practice days instead of replacing yours. The singing report and coach check-in say
+which device they're from and when its history starts. Practice days are all kept (older than the newest 120 in `pm.days.old`).
+The same file carries the practice plan, homework, coach questions, coach exercises, exercise results and song scores (`plMix`). Ticks
+are kept per device, the newer plan for a day wins and keeps matching ticks, removed things leave the time they were removed, and
+every result stays its own entry with the device it was sung on. It isn't live: a file has to be sent and added.
+**Load a backup** adds what's missing by default (`bkMix`), or makes the device match the backup.
+Tests: `tests/devices.test.js`.
+
 ## Lite mode, screen and backup
 Menu › **Speed and screen**: Lite mode draws the chart 30 times a second, a little less sharp, with no blurred glows, and plays
 one instrument per melody part. On Auto it turns itself on when the device can't keep up (over 30% of pictures late, for 16 s in
