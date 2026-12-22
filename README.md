@@ -50,7 +50,7 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 ## See your singing (Progress)
 
-Six charts under Menu › Progress, each in one color with a tap (or arrow keys) to read a mark and **Show the numbers** for the table.
+Eight charts under Menu › Progress, each in one color with a tap (or arrow keys) to read a mark and **Show the numbers** for the table.
 **Calendar**: the last year, one square a day, darker for longer, all devices together. **Score**: one song at a time, the last 60 takes
 with the parts of the score below; the trend compares the first and last third once there are 6 takes. **Voice map**: for each note, how
 long it was sung and how often it was on pitch (`pm.heat`, all time, this device) and which way it leans lately (`pm.coach`). Notes under
@@ -63,6 +63,12 @@ begin (within 60 cents is right on; vibrato's swing isn't counted) and how long 
 accuracy per minute of singing in a session (`pm.warm`, this device; 30 minutes without singing starts a new session). Only sessions that
 lasted the whole stretch are averaged, and it says how long you need once 3 sessions reach 5 minutes. All three start filling in with new
 singing: older takes didn't save this.
+
+**Then & now**: a song's latest take over its first or best one and the melody, 10 seconds at a time, starting where it improved most. On
+pitch means within half a half step, over the places both takes reached. `pm-lines` keeps the pitch lines (one reading every 0.1 s, up to
+10 minutes, the 20 songs sung last), all in the melody's own key and octave; no sound is kept. **3D view** turns the two into ribbons that
+touch where the pitch is the same and split where it isn't, on a plain canvas (no 3D engine, works offline). **Skills**: the parts of the
+score as one shape, the last 30 days over the 30 before.
 
 ## Practice history on several devices
 
