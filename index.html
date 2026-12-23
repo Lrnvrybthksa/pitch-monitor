@@ -11817,7 +11817,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var done = function (txt) {
       var el = msgId && $(msgId); if (!el) return;
       el.hidden = false; el.textContent = txt + " ";
-      var l = document.createElement("a"); l.href = u; l.download = name; l.textContent = "Didn't get it? Tap here to download " + name; l.style.cssText = "font-weight:700;text-decoration:underline;color:inherit;word-break:break-all";
+      var l = document.createElement("a"); l.href = u; l.download = name; l.textContent = "Didn't get it? Tap here to download " + name; /* one block, so a tap anywhere on it counts even when it takes two lines */ l.style.cssText = "font-weight:700;text-decoration:underline;color:inherit;overflow-wrap:anywhere;display:inline-block;padding:6px 0";
       el.appendChild(l);
     };
     function dl() { var a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 4000); }
@@ -11833,7 +11833,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     /* audio on a phone: offer the share sheet as an extra, e.g. to send it straight to BandLab or a chat */
     var el = msgId && $(msgId);
     if (share && /^audio\//.test(blob.type) && el) {
-      var b = document.createElement("a"); b.href = "#"; b.textContent = "Share " + name; b.style.cssText = "font-weight:700;text-decoration:underline;color:inherit;margin-left:8px;word-break:break-all";
+      var b = document.createElement("a"); b.href = "#"; b.textContent = "Share " + name; b.style.cssText = "font-weight:700;text-decoration:underline;color:inherit;margin-left:8px;overflow-wrap:anywhere;display:inline-block;padding:6px 0";
       b.addEventListener("click", function (ev) { ev.preventDefault(); try { navigator.share({ files: [f], title: name }).catch(function () {}); } catch (e) {} });
       el.appendChild(document.createTextNode(" · ")); el.appendChild(b);
     }
