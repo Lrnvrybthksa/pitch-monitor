@@ -48,6 +48,14 @@ robot, in the key it hears or one you pick) and clean-up. **Record a harmony** s
 hold no sound of their own (`src` points to the lead), so they follow it when it changes. **Fix one line** finds the sung lines, lets
 you sing one again and blends it in (the first version stays under `o:`). **Trim and fade** only changes what plays and is saved.
 
+**More effects.** *Effects on parts* (`T.parts`) puts an effect on some lines, a last word, or an intro: `vfChain` adds one strip per
+effect used and opens and closes their inputs, so echoes ring out; a swell or stutter is a short sound that ends where the line starts.
+*Your own effects* are kept under `pm.fx` (in backups), and a mix keeps a copy of the ones it uses. *Echo in time* moves each echo to a
+length that fits the tempo (`vfBeat`). *Movement* (shimmer, swirl, drift) is off by itself on tablets, in what plays and what is saved
+(`vfTab`; one switch turns it on for that device). *Voice size* is done in `ptCore` (`form`). *Robot choir* is a vocoder (`vocCore`) on
+the chords of a music track (`chdCore`), or chords that fit the melody. *Music makes room* (`vfDuck`) lowers music tracks while you sing.
+Playing and saving both go through `vfChain`.
+
 **Match the original** (on a voice's card, or from Compare) moves a voice toward the original singer's timing and notes, by the amounts
 set on two sliders. `ptMatch` lines the two up by words, loudness and melody (dynamic time warping), works out the difference in key, and
 leaves alone any line it can't find in the original; if most lines don't fit, nothing changes. The original sits in the mix as a muted
