@@ -24,7 +24,8 @@ The coach looks at notes, moves between notes, song scores (pitch, timing, stead
 spot** with a loop button. **Is it working?** compares a weak spot before and after you practice its exercise (`pm.coach`, `tk`). Weekly
 recaps are written each week and can be read aloud. In exercises that wait for your first note, it says so if it hears nothing for 8 seconds.
 
-**Coach's voice**: pick an accent, then a voice. "On this device" uses the device's own voices. "Extra voices" are optional downloads
+**Coach's voice**: pick an accent, then a voice. "On this device" uses the device's own voices
+(Spanish, Portuguese, Greek, Czech, Polish, Swedish and Russian only come from there; dimmed when the device has none). "Extra voices" are optional downloads
 (63-77 MB each, kept in the `pm-models` cache, removable) that run on the device in a worker with onnxruntime-web and phonemizer.
 Sentences already made are kept (`pm-voice`, up to 300). If one isn't ready in about 2.5 seconds, the device's own voice says it.
 
