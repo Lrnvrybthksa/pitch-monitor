@@ -29,6 +29,18 @@ recaps are written each week and can be read aloud. In exercises that wait for y
 (63-77 MB each, kept in the `pm-models` cache, removable) that run on the device in a worker with onnxruntime-web and phonemizer.
 Sentences already made are kept (`pm-voice`, up to 300). If one isn't ready in about 2.5 seconds, the device's own voice says it.
 
+## Words, and voice commands
+**Coach › Skills › Vowels** checks the vowel itself, not the pitch. Sing five vowels once so it knows the size of your voice, then type a
+word or a line: it says which vowel to hold (Spanish by its spelling rules, English from a list of common song words; it asks about words
+it doesn't know), listens, and says what to change. **Live vowel and tone view** shows your vowel on a map of the mouth, and whether you
+sound brighter or darker than your own normal for that vowel. It reads the strength of the overtones (`vowelRead`), so it stops at about
+E4: above that there are too few overtones to tell vowels apart. It judges vowels only, not consonants.
+
+**Coach › Coach's voice › Voice commands**: record four short phrases three times each, then say them between takes on the Exercise or Song
+page (again, next, slower, faster). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
+doesn't listen while music, an exercise or the coach's voice is going. The sums are in `pm-words.js`, loaded only when needed; when it
+changes, raise the `?v=` number in `index.html` and `sw.js`.
+
 ## Then and now, runs, and a show
 
 - **Then and now** (Coach › My voice): after a song take is scored, the voice alone is kept on this device (first, best and newest take of the 12 latest songs, database `pitchy-takes`, not in backups). Pick a part and hear the same seconds of the song from both takes, equally loud, with what got better. `twnMap` / `twnSpan` tie take time to song time.
@@ -141,6 +153,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
+- `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
 
