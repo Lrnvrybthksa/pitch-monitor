@@ -73,6 +73,7 @@ h1 small { font-family: var(--mono); font-weight: 400; font-size: 12px; color: v
 .flat-lbl, .sharp-lbl { position: absolute; top: -18px; font-size: 12px; color: var(--muted); font-weight: 500; }
 .flat-lbl { left: 0; } .sharp-lbl { right: 0; }
 .exhide { display: none !important; }
+#vz-table th, #vz-table td { padding: 4px 8px 4px 0; font-variant-numeric: tabular-nums; }
 #ask-box input, #goal-date, #sm-q, .me-in { width: 100%; box-sizing: border-box; border-radius: 10px; padding: 10px; font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
 .holdbar { margin: 26px 6px 0; height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; }
 .holdbar i { display: block; height: 100%; width: 0; background: var(--good); border-radius: 4px; }
@@ -2318,20 +2319,23 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     try { kbScroll.scrollTo({ left: left, behavior: smooth ? "smooth" : "auto" }); } catch (e) { kbScroll.scrollLeft = left; }
   }
   function kbUpdate() {
+    if ($("kb-card").hidden) return;   /* not on this page; it catches up when it shows */
     var sung = hasPitch ? Math.round(curSm) : null, good = curGood, ref = earActive() || !sw("kbdot") ? null : modeRef();
     var tgt = ref == null ? null : Math.round(ref), hit = performance.now() < kbHitUntil ? kbHit : null, p = kbPrev;
     if (sung === p.sung && good === p.good && tgt === p.tgt && hit === p.hit) return;
+    /* measure first, change after: the other way round makes the browser lay the page out for each note */
+    var focus = tgt != null ? tgt : sung, left = null;
+    if (focus != null && focus !== p.focus && kbEls[focus]) {
+      var x = kbEls[focus].offsetLeft, l = kbScroll.scrollLeft, wv = kbScroll.clientWidth;
+      if (x < l + 30 || x > l + wv - 60) left = x - wv / 2 + 28;
+    }
     if (kbEls[p.sung]) kbEls[p.sung].classList.remove("sung", "good", "warn", "neut");
     if (kbEls[p.tgt]) kbEls[p.tgt].classList.remove("tgt");
     if (kbEls[p.hit]) kbEls[p.hit].classList.remove("hit");
     if (kbEls[sung]) kbEls[sung].classList.add("sung", ungraded() ? "neut" : good ? "good" : "warn");
     if (kbEls[tgt]) kbEls[tgt].classList.add("tgt");
     if (kbEls[hit]) kbEls[hit].classList.add("hit");
-    var focus = tgt != null ? tgt : sung;
-    if (focus != null && focus !== p.focus && kbEls[focus]) {
-      var x = kbEls[focus].offsetLeft, l = kbScroll.scrollLeft, wv = kbScroll.clientWidth;
-      if (x < l + 30 || x > l + wv - 60) kbCenter(focus, true);
-    }
+    if (left != null) try { kbScroll.scrollTo({ left: left, behavior: "smooth" }); } catch (e) { kbScroll.scrollLeft = left; }
     kbPrev = { sung: sung, good: good, tgt: tgt, hit: hit, focus: focus != null ? focus : p.focus };
   }
 
@@ -3214,7 +3218,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       recent = []; stab = []; raw = [];
     });
   }
-  function renderChips() {
+  function renderChips(noMap) {
     var host = $("chips"); host.innerHTML = "";
     var steps = ex.state === "idle" ? previewSteps() : (ex.kind === "glide" ? [] : ex.steps);
     steps.forEach(function (m, i) {
@@ -3226,7 +3230,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       }
       host.appendChild(c);
     });
-    mapRender(); $("map-out").hidden = true;
+    if (noMap !== true) mapRender(); $("map-out").hidden = true;
   }
   /* Learning aids: note names and scale-degree numbers on the note map, each can be switched off. */
   var aids = { names: prefs.aidNames !== false, deg: !!prefs.aidDeg };
@@ -4142,7 +4146,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     coVoiceFindings().forEach(function (v) { if (v.bad) { var bx = document.createElement("div"); bx.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:7px 10px"; line(bx, v.ic + " " + v.text); (v.ex || []).forEach(function (n) { if (coEx(n) < 0) return; var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b.textContent = "▶ " + n; b.addEventListener("click", function () { coGo(n, null, true); }); bx.appendChild(b); }); if (v.br) { var b3 = document.createElement("button"); b3.type = "button"; b3.className = "ghost"; b3.style.cssText = "width:auto;min-height:0;padding:4px 10px;font-size:12px;margin:5px 6px 0 0"; b3.textContent = "▶ Breathing: " + BR_NAMES[v.br]; b3.addEventListener("click", function () { brOpen(v.br); }); bx.appendChild(b3); } W.appendChild(bx); } else if (v.k === "nostrain" || v.k === "onset" || v.k === "brbest") line(S, v.ic + " " + v.text); });
     if (!F.weak.length && !F.pats.length && F.str.length) line(W, "Nothing big right now. Keep stretching your range a half step at a time.");
     /* chart */
-    coChart(wk); if (COS.cot && COS.cot !== "over") coTab(COS.cot);
+    afterPaint(function () { if (mode === "coach") coChart(wk); }); if (COS.cot && COS.cot !== "over") coTab(COS.cot);
     var trs = coSongTrends(), SG = $("co-songs"); SG.innerHTML = "";
     trs.forEach(function (x) { line(SG, "🎵 " + x.k + ": " + (x.n > 1 ? x.first + "% → " + x.last + "% over " + x.n + " plays" + (x.last > x.first + 4 ? " 📈" : "") : x.last + "% (1 play)") + " · best " + x.best + "%"); });
     /* debriefs */
@@ -5856,7 +5860,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return Object.keys(st).map(function (k) { var o = st[k]; o.avg = Math.round(o.sum / o.c); return o; });
   }
   var PGR = { d: 30 };
-  function pgDraw() { var days = dAll();
+  /* closed: nothing to draw (its width can't tell: a closed section still has one in Chrome). Opening it draws it */
+  function pgDraw() { if (!$("prog").open) { VZ.up = false; return; } var days = dAll();
     var cv = $("pg-chart"); if (!cv || !cv.clientWidth) { VZ.up = false; return; } vzDraw(!VZ.up); VZ.up = true;
     var dpr = pxr(), W = cv.clientWidth, H = 170, g = cv.getContext("2d"); cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     var ks = [], d = new Date(); for (var i = PGR.d - 1; i >= 0; i--) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i); ks.push(x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2) + "-" + ("0" + x.getDate()).slice(-2)); }
@@ -5888,9 +5893,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function vzMin(ms) { var m = ms / 60000; return m >= 60 ? Math.floor(m / 60) + " h " + Math.round(m % 60) + " min" : m >= 1 ? Math.round(m) + " min" : Math.round(ms / 1000) + " s"; }
   function vzRead(b, t) { var el = $("vz-read"); el.textContent = ""; if (b) { var x = document.createElement("b"); x.textContent = b; el.appendChild(x); } if (t) { var y = document.createElement("div"); y.className = "small"; y.textContent = t; el.appendChild(y); } }
   function vzTable(head, rows) {
-    var t = $("vz-table"); t.innerHTML = ""; [head].concat(rows).forEach(function (r, i) { var tr = document.createElement("tr"); r.forEach(function (c) { var d = document.createElement(i ? "td" : "th"); d.style.cssText = "padding:4px 8px 4px 0;font-variant-numeric:tabular-nums"; d.textContent = c; tr.appendChild(d); }); t.appendChild(tr); }); $("vz-tab").hidden = !rows.length;
+    var t = $("vz-table"); t.innerHTML = ""; [head].concat(rows).forEach(function (r, i) { var tr = document.createElement("tr"); r.forEach(function (c) { var d = document.createElement(i ? "td" : "th"); d.textContent = c; tr.appendChild(d); }); t.appendChild(tr); }); $("vz-tab").hidden = !rows.length;
   }
-  function vzDay(k, o) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, o || { weekday: "short", month: "short", day: "numeric", year: "numeric" }); }
+  function vzDay(k, o) { var p = k.split("-"); o = o || vzDay.o; var q = JSON.stringify(o), f = vzDay.f[q] || (vzDay.f[q] = new Intl.DateTimeFormat(undefined, o)); return f.format(new Date(+p[0], +p[1] - 1, +p[2])); }
+  vzDay.o = { weekday: "short", month: "short", day: "numeric", year: "numeric" }; vzDay.f = {};   /* one formatter for a whole year of days: making one takes far longer than using it */
   function vzRR(g, x, y, w, h, q) { q = Math.min(q, w / 2, h / 2); g.beginPath(); g.moveTo(x + q, y); g.arcTo(x + w, y, x + w, y + h, q); g.arcTo(x + w, y + h, x, y + h, q); g.arcTo(x, y + h, x, y, q); g.arcTo(x, y, x + w, y, q); g.closePath(); }
   /* the year: a column for each week, a square for each day; darker = longer */
   var VZ_L = [[1, "under 5 min", 0.28], [5, "5 to 15", 0.5], [15, "15 to 30", 0.74], [30, "30 or more", 1]];
@@ -7722,7 +7728,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (lo > hi) { lo = 55; hi = 72; }
     return { lo: lo - 2, hi: hi + 2 };
   }
-  function nmCanvas() { var cv = $("nm-cv"), dpr = pxr(), W = cv.clientWidth || 360, H = cv.clientHeight || 280; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; } var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g: g, W: W, H: H }; }
+  function nmCanvas() { var cv = $("nm-cv"), dpr = pxr(), z = song.playing ? cvSize(cv) : null, W = z && z.w || cv.clientWidth || 360, H = z && z.h || cv.clientHeight || 280; if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; } var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g: g, W: W, H: H }; }
   var NM_L = 34;
   function nmGeo() { var c = nmCanvas(), r = nmRows(), rows = r.hi - r.lo + 1, rh = (c.H - 18) / rows, pps = (c.W - NM_L) / NM.spp; return { c: c, r: r, rh: rh, pps: pps, x: function (t) { return NM_L + (t - NM.view0) * pps; }, t: function (x) { return NM.view0 + (x - NM_L) / pps; }, y: function (m) { return 4 + (r.hi - m) * rh; }, m: function (y) { return Math.round(r.hi - (y - 4) / rh + 0.5 - 0.5); } }; }
   function nmPaint(g, X, Y, W, H, t0, t1, lo, hi, k) {
@@ -7776,8 +7782,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   $("nm-shot").addEventListener("click", function () { nmShot(false); });
   $("nm-shotall").addEventListener("click", function () { nmShot(true); });
   $("nm-share").addEventListener("click", function () { if (NM.blob) try { navigator.share({ files: [new File([NM.blob], fname("note-map.png"), { type: "image/png" })], title: "Note map" }).catch(function () {}); } catch (e) {} });
+  /* a closed <details> still reports a width in Chrome, so ask it whether it is open; opening it draws it */
   function nmDraw() {
-    if ($("nm-box").hidden) return;
+    if ($("nm-box").hidden || !$("nm-box").open) return;
     var G = nmGeo(), g = G.c.g, W = G.c.W, H = G.c.H, r = G.r, now = songTime();
     g.clearRect(0, 0, W, H); g.fillStyle = TH.chart; g.fillRect(0, 0, W, H);
     for (var m = r.lo; m <= r.hi; m++) {
@@ -15666,6 +15673,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     return null;
   }
+  /* run after the screen has been painted: the tab shows at once, its drawings follow */
+  function afterPaint(fn) { requestAnimationFrame(function () { setTimeout(fn, 0); }); }
   function setMode(m) {
     if (TG_OF) { tgShow(TG_OF[m] || "sing"); prefs.tgLast = prefs.tgLast || {}; prefs.tgLast[TG_OF[m] || "sing"] = m; }
     if (m !== "exercise") { exStop(); if (pv.on) pvStop(); }
@@ -15677,21 +15686,21 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     document.querySelectorAll("#mode-seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     ["target", "key", "range"].forEach(function (p) { $("panel-" + p).hidden = m !== p; });
     $("panel-ex").hidden = m !== "exercise";
-    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-guitar").hidden = m !== "guitar"; if (m !== "guitar") gtLeave(); else setTimeout(gtDraw, 0); $("panel-songw").hidden = m !== "songw"; $("panel-studio").hidden = m !== "studio"; $("panel-vfx").hidden = m !== "vfx"; if (m === "vfx") setTimeout(vfEnter, 0); else vfLeave(); if (m !== "songw" && m !== "studio") swLeave(); if (m === "songw") setTimeout(swEnter, 0); if (m === "studio") setTimeout(stEnter, 0); $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
-    if (m === "jam") setTimeout(function () { gvGridIdle(); jmDraw(); }, 0);
+    $("panel-jam").hidden = m !== "jam"; $("panel-rhythm").hidden = m !== "rhythm"; $("panel-tune").hidden = m !== "tune"; $("panel-guitar").hidden = m !== "guitar"; if (m !== "guitar") gtLeave(); else afterPaint(gtDraw); $("panel-songw").hidden = m !== "songw"; $("panel-studio").hidden = m !== "studio"; $("panel-vfx").hidden = m !== "vfx"; if (m === "vfx") setTimeout(vfEnter, 0); else vfLeave(); if (m !== "songw" && m !== "studio") swLeave(); if (m === "songw") setTimeout(swEnter, 0); if (m === "studio") setTimeout(stEnter, 0); $("panel-compare").hidden = m !== "compare"; if (m !== "compare") cpStop(); if (m !== "tune") tuRefStop(); $("panel-build").hidden = m !== "build"; $("panel-learn").hidden = m !== "learn"; $("panel-play").hidden = m !== "play"; $("panel-dg").hidden = m !== "charts" && m !== "chords"; if (m === "chords" && DG.view === "scale") { DG.view = prefs.dgChView || "song"; DG.grp = 0; DG.item = 0; } if (m === "charts" && mode === "chords") {} $("panel-ear").hidden = m !== "ear"; if (m === "charts" || m === "chords") setTimeout(dgFill, 0); if (typeof PA !== "undefined") { PA.on = m === "play"; setTimeout(function () { paPlace(m); }, 0); if (PA.on) { if (GV.on && !GV.song) gvStop(); if (!SF.on) { SF.on = true; $("sf-on").checked = true; prefs.sf = { on: true }; savePrefs(); } setTimeout(plShow, 0); } }
+    if (m === "jam") afterPaint(function () { gvGridIdle(); jmDraw(); });
     if (m === "jam" || m === "build") gvWarm();
     if (m === "build") {
       if (GV.on && !GV.song) gvStop();
       if (!SF.on) { SF.on = true; $("sf-on").checked = true; $("gv-play").textContent = "Play the song"; }
       $("sf-body").hidden = false; $("sb-host").appendChild($("sf-body"));
       $("sb-info").textContent = GV.style.name + " \u00B7 " + GV.prog.name + " \u00B7 " + Math.round(GV.bpm) + " bpm";
-      setTimeout(sbDraw, 0);
+      afterPaint(sbDraw);
     } else if ($("sf-body").parentNode !== $("sf-box")) $("sf-box").appendChild($("sf-body"));
     /* in the Jam tab the song form stays off unless you turned it on there yourself */
     if (m === "jam" && SF.on !== !!prefs.sfJam) { if (GV.on || GV.ending) gvStop(); SF.on = !!prefs.sfJam; $("sf-on").checked = SF.on; $("sf-body").hidden = !SF.on; $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; setTimeout(gvWho, 0); }
     document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx"; card.hidden = m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx"; toggle.hidden = (m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx") && !running;
     sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || m === "songw" || m === "studio" || m === "vfx" || !sw("kb");
-    if (m === "exercise") { setFlats(); renderChips(); mapRender(); }
+    if (m === "exercise") { setFlats(); renderChips(true); afterPaint(mapRender); }
     if (m === "learn") learnNeed();
     kbHint();
     $("panel-song").hidden = m !== "song";
@@ -15709,7 +15718,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function ungraded() { return mode === "exercise" && !sw("grade"); }
   function doneCol(i) { return !sw("grade") ? TH.muted : ex.results[i] >= 0.7 ? GOOD : WARN; }
   function setState(kind) {
-    root.style.setProperty("--state", kind === "idle" ? "var(--idle)" : ungraded() ? "var(--accent)" : kind === "good" ? "var(--good)" : "var(--warn)");
+    var sc = kind === "idle" ? "var(--idle)" : ungraded() ? "var(--accent)" : kind === "good" ? "var(--good)" : "var(--warn)";
+    if (setState.c !== sc) root.style.setProperty("--state", setState.c = sc);
     card.classList.toggle("live", kind !== "idle");
   }
   function showIdle() {
@@ -15723,6 +15733,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
      lay the page out again every time. Reading textContent is cheap (no layout), so this stays right even when
      other code writes the label directly. */
   function setTxt(el, t) { if (el.textContent !== t) el.textContent = t; }
+  /* the small numbers (Hz, % on pitch): 8 a second is as fast as anyone reads, and they change together, so the page is laid out once */
+  function numsNow() { var n = performance.now(); numsNow.ok = n - numsNow.at >= 120 || !readout.textContent.trim(); if (numsNow.ok) numsNow.at = n; return numsNow.ok; }
+  numsNow.at = 0;
   /* Progress you can see: the label, a bar that fills up, and the percent. Writing any plain message into the same
      place afterwards (el.textContent = ...) simply replaces the bar. */
   function progSay(el, label, f) {
@@ -15757,7 +15770,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     else if (keyOut && Math.abs(cents) <= curTol()) setTxt(statusEl, nm(pcOf(n)) + " is not in " + keyName());
     else if (ref != null && Math.abs(cents) > R) setTxt(statusEl, (cents > 0 ? "Too high" : "Too low") + (earActive() ? "" : ", aim for " + noteLabel(ref)));
     else setTxt(statusEl, cents > 0 ? "Sharp ↓ ease down" : "Flat ↑ bring it up");
-    setTxt(readout, (a4 * Math.pow(2, (sm - 69) / 12)).toFixed(1) + " Hz   " + (cents >= 0 ? "+" : "") + cents.toFixed(0) + "¢" + (xp && sw("concert") ? "   concert " + rawLabel(sm) : ""));
+    if (numsNow()) setTxt(readout, (a4 * Math.pow(2, (sm - 69) / 12)).toFixed(1) + " Hz   " + (cents >= 0 ? "+" : "") + cents.toFixed(0) + "¢" + (xp && sw("concert") ? "   concert " + rawLabel(sm) : ""));
     if (!sw("coach")) setTxt(statusEl, "\u00a0");
   }
   function vibratoNow() {
@@ -15769,7 +15782,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return V.rate.toFixed(1) + "/s \u00B1" + Math.round(V.amp) + "\u00A2";
   }
   function renderStats() {
-    setTxt($("st-pct"), voicedMs > 0 ? Math.round(goodMs / voicedMs * 100) + "%" : "--");
+    if (!running || !hasPitch || numsNow.ok) setTxt($("st-pct"), voicedMs > 0 ? Math.round(goodMs / voicedMs * 100) + "%" : "--");
     setTxt($("st-hold"), (longest / 1000).toFixed(1) + "s");
     setTxt($("st-lo"), lo == null ? "--" : noteLabel(lo));
     setTxt($("st-hi"), hi == null ? "--" : noteLabel(hi));
@@ -15804,9 +15817,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (arX !== frameDraw.arX) { frameDraw.arX = arX; arrow.style.transform = "translateX(" + arX + "px)"; }
     if (song.buf) {
       var stt = songTime();
-      if (document.activeElement !== $("song-seek")) $("song-seek").value = stt;
-      $("song-time").textContent = fmt(stt) + " / " + fmt(song.dur);
-      if (song.playing && CV.V && !$("cv-view").hidden) {
+      /* only when they show something new: the same text written again makes the browser lay the page out again */
+      if (document.activeElement !== $("song-seek") && Math.abs(+$("song-seek").value - stt) >= 0.1) $("song-seek").value = stt;
+      setTxt($("song-time"), fmt(stt) + " / " + fmt(song.dur));
+      if (song.playing && CV.V && !$("cv-view").hidden && $("cv-box").open) {
         var nowC = performance.now();
         if (!CV.last || nowC - CV.last > 110) {
           CV.last = nowC;
@@ -15814,7 +15828,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
           try { cvDraw(); if (!CV.cur || stt < CV.cur.t0 || stt >= CV.cur.t1) cvNow(stt); } catch (e) {}
         }
       }
-      if (song.playing && !$("nm-box").hidden && NM.notes.length) {
+      if (song.playing && !$("nm-box").hidden && $("nm-box").open && NM.notes.length) {
         var nowMs = performance.now();
         if (!NM.lastDraw || nowMs - NM.lastDraw > 120) {
           NM.lastDraw = nowMs;
@@ -15827,9 +15841,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         if (fmN != null) {
           curSm = fmN; curGood = true; hasPitch = true; setState("good");
           var fnn = Math.round(fmN);
-          noteName.innerHTML = nm(pcOf(fnn + xp)) + '<span class="oct">' + (Math.floor((fnn + xp) / 12) - 1) + "</span>";
-          statusEl.textContent = "In the recording"; targetCents = clamp((fmN - fnn) * 100, -R, R);
-          readout.textContent = (a4 * Math.pow(2, (fmN - 69) / 12)).toFixed(1) + " Hz";
+          var fnh = nm(pcOf(fnn + xp)) + '<span class="oct">' + (Math.floor((fnn + xp) / 12) - 1) + "</span>"; if (noteName.innerHTML !== fnh) noteName.innerHTML = fnh;
+          setTxt(statusEl, "In the recording"); targetCents = clamp((fmN - fnn) * 100, -R, R);
+          if (numsNow()) setTxt(readout, (a4 * Math.pow(2, (fmN - 69) / 12)).toFixed(1) + " Hz");
         } else if (hasPitch) showIdle();
       }
     }
@@ -16704,6 +16718,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function themeUI() {
     if ($("drawer").hidden) return;   /* the skins are drawn when the menu opens */
     var t = curTheme(), host = $("theme-grid"), q = ($("skin-q").value || "").toLowerCase();
+    if (!$("ds-skins").open) return;
+    /* the same skins as last time: only move the mark */
+    var sig = q + "|" + Object.keys(THEMES).length; if (themeUI.sig === sig) { host.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b._th === t.id)); }); colors(); return; } themeUI.sig = sig;
     host.innerHTML = "";
     var placed = {};
     SKIN_GROUPS.concat([["More", Object.keys(THEMES)]]).forEach(function (sg) {
@@ -16714,7 +16731,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       var grid = document.createElement("div"); grid.className = "themes"; host.appendChild(grid);
       ids.forEach(function (id) {
       var th = THEMES[id], b = document.createElement("button"), dot = document.createElement("i"), lab = document.createElement("span");
-      b.type = "button"; b.setAttribute("aria-pressed", String(t.id === id));
+      b.type = "button"; b._th = id; b.setAttribute("aria-pressed", String(t.id === id));
       b.style.background = (th.img ? th.img.replace(/900px 420px at 50% -120px|700px 360px at 50% -80px/, "140% 120% at 50% -20%") + ", " : "") + th.bg; b.style.color = th.text;
       lab.textContent = th.name; dot.style.background = th.note;
       b.appendChild(lab); b.appendChild(dot);
@@ -16722,8 +16739,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       grid.appendChild(b);
       });
     });
-    $("c-bg").value = t.bg; $("c-text").value = t.text; $("c-note").value = t.note; $("c-accent").value = t.accent;
+    colors();
+    function colors() { $("c-bg").value = t.bg; $("c-text").value = t.text; $("c-note").value = t.note; $("c-accent").value = t.accent; }
   }
+  $("ds-skins").addEventListener("toggle", function () { if (this.open) themeUI(); });
   ["c-bg", "c-text", "c-note", "c-accent"].forEach(function (id) {
     $(id).addEventListener("input", function () {
       prefs.theme = { id: "custom", bg: $("c-bg").value, text: $("c-text").value, note: $("c-note").value, accent: $("c-accent").value };

@@ -117,6 +117,8 @@ then 1.2 dots per pixel) and the sharp one back after 20 smooth seconds. The cha
 about 5 when it isn't on the screen; movement follows time, not pictures (`ease`). The same place has **Keep the screen on while I sing or play**. Menu › **Backup** saves a `.zip` with your progress and,
 as normal audio files, your notebook recordings and looper layers; without recordings it is a small `.json`.
 
+Nothing in a closed section is drawn: ask `details.open`, not the width (Chrome gives a closed section a width too). Tabs show first and draw after (`afterPaint`), the skins are built once, and the small numbers change at most 8 times a second (`numsNow`), because every text change makes the browser lay out the page.
+
 **Check this device's speed** (same menu) runs a 6-second test, picks the chart sharpness that suits the device, and gives a result to copy. **Text and buttons** makes everything bigger on phones and tablets (it lays the page out for a narrower screen; computers use Ctrl and +), and **Stronger contrast** brightens small text and lines. All three belong to the device (`pmx-` keys).
 
 ## Tests
@@ -138,6 +140,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/match.test.js`: loose takes land on the original's timing and notes in the singer's own key, ad-libs and different songs are left alone, before / after, the Compare button, the report on each line, and the line-by-line compare.
 - `tests/pace.test.js`: chart sharpness on slow devices, how often the chart is drawn, and leaving Lite mode again.
 - `tests/newfive.test.js`: then and now, the riff trainer, show rehearsal, the speed check, bigger text and contrast.
+- `tests/tabs.test.js`: closed sections aren't drawn, opening them draws them, every tab's drawings show up, the keyboard catches up, small numbers stay calm.
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
