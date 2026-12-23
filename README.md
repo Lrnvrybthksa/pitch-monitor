@@ -33,6 +33,7 @@ Sentences already made are kept (`pm-voice`, up to 300). If one isn't ready in a
 
 - **Then and now** (Coach › My voice): after a song take is scored, the voice alone is kept on this device (first, best and newest take of the 12 latest songs, database `pitchy-takes`, not in backups). Pick a part and hear the same seconds of the song from both takes, equally loud, with what got better. `twnMap` / `twnSpan` tie take time to song time.
 - **Riff and run trainer** (Exercises): plays a run slowed down, records your answer, and checks every note (`rnrPitch` reads pitch every 8 ms, `rnrCheck` lines it up with the notes). 80% right speeds it up by 10; two misses in a row slow it down. Runs come from a ready-made list or from the loaded song.
+- **Sing view** (Sing › Song, **🎤 Sing it**, or **Sing view** on the chart): only the chart, words, score and one button that turns on the mic and starts the song. `sgvOpen` really takes the rest off the page (`body.sgv`), which is also why the chart runs smoother there. Done brings back the page and the scored take. Seeking goes through `songJump`: while a slider is dragged the song waits and restarts once.
 - **Show rehearsal** (Sing › Song): your songs back to back. The report compares each song with your usual score for it, and only says your voice got tired when it knows those usual scores. `shwOrder` suggests an order.
 
 ## Vocal studio
@@ -116,6 +117,8 @@ a row), and tries full graphics again after 1, 2, 4, then 8 days. Before Lite, a
 then 1.2 dots per pixel) and the sharp one back after 20 smooth seconds. The chart is drawn at most about 60 times a second, 20 at rest and
 about 5 when it isn't on the screen; movement follows time, not pictures (`ease`). The same place has **Keep the screen on while I sing or play**. Menu › **Backup** saves a `.zip` with your progress and,
 as normal audio files, your notebook recordings and looper layers; without recordings it is a small `.json`.
+
+The studio's worker keeps the last voice cleaned and listened to (`vcVoice`, asked through `vcSame`), so harmonies and new settings only redo the last step; `vcDrop` frees it. While a mix plays, `vfSwap` replaces only the tracks that changed, and a muted track is unplugged from its effects.
 
 Nothing in a closed section is drawn: ask `details.open`, not the width (Chrome gives a closed section a width too). Tabs show first and draw after (`afterPaint`), the skins are built once, and the small numbers change at most 8 times a second (`numsNow`), because every text change makes the browser lay out the page.
 

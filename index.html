@@ -279,6 +279,20 @@ body.lay-focus #card { display: none !important; }
 body.lay-focus #trace-card { position: relative; }
 #mini-read { position: absolute; top: 46px; left: 44px; z-index: 3; padding: 4px 10px; border-radius: 10px; background: rgba(0,0,0,.55); color: #fff; font-weight: 700; font-size: 22px; pointer-events: none; }
 #mini-read small { font-size: 13px; font-weight: 500; opacity: .85; margin-left: 6px; }
+/* Sing view: only the chart, the words, the score and one button. Everything else is really gone from the page while it's on, so it also runs faster */
+#sgv-top, #sgv-bar { display: none; }
+body.sgv { overflow: hidden; }
+body.sgv #co-bub { display: none !important; }
+body.sgv main { position: fixed; inset: 0; z-index: 40; max-width: none !important; margin: 0; display: flex; flex-direction: column; gap: 8px; background: var(--bg); padding: calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); }
+body.sgv main > *:not(#trace-card):not(#sgv-top):not(#sgv-bar):not(#ly-view):not(#msg) { display: none !important; }
+body.sgv #trace-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
+body.sgv #trace { flex: 1 1 0; min-height: 0; height: 0 !important; }
+body.sgv #trace-card > *:not(#trace):not(#song-mini-w), body.sgv #song-mini-w > *:not(#song-mini) { display: none !important; }
+body.sgv #ly-view { margin: 0; max-height: 24vh; flex: 0 0 auto; }
+body.sgv #sgv-top { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+body.sgv #sgv-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; flex: 0 0 auto; }
+#sgv-res[hidden] { display: none; }
+@media (max-width: 480px) { #sgv-sing { flex-basis: calc(100% - 84px) !important; } }
 /* Lite mode: no moving backgrounds, fades or see-through blur */
 html.lite *, html.lite *::before, html.lite *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
 html.hc .small, html.hc [style*="opacity:.8"], html.hc [style*="opacity:.7"] { opacity: 1 !important; }
@@ -596,6 +610,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     <details class="builder" id="shw-box" style="margin:4px 0"><summary><b>Show rehearsal</b></summary><div id="shw-body" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div></details>
     <p id="song-status">A voice-only recording works best. The app maps its notes onto the chart, plays it back, and you can sing along.</p>
     <div class="row" id="song-player" hidden>
+      <button type="button" class="big" id="sgv-go" style="flex:1 1 100%;position:static">🎤 Sing it (big chart, one button)</button>
       <button type="button" class="ghost" id="song-play" style="flex:0 1 96px">Play</button>
       <label class="fld" style="flex:3 1 180px"><span id="song-time">0:00 / 0:00</span><input type="range" id="song-seek" min="0" max="1" step="0.1" value="0" aria-label="Position in the recording"></label>
     </div>
@@ -1725,15 +1740,23 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     <p>Clap, tap, say "ta" or play one note on each dot. One bar of clicks counts you in, then four bars are scored. Use headphones so the mic doesn't hear the click, and run Calibrate timing once on each device.</p>
   </section>
 
+  <div id="sgv-top"><div style="flex:1;min-width:0"><b id="sgv-name" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b><span class="small" id="sgv-time"></span></div><b id="sgv-sco" style="font-size:26px;font-weight:700" aria-label="Match so far"></b><button type="button" class="ghost" id="sgv-x" style="flex:0 0 auto;width:auto;min-height:44px;padding:6px 16px">Done</button></div>
   <section class="card trace-wrap" id="trace-card">
     <canvas id="trace" aria-label="Pitch over the last six seconds"></canvas>
-    <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><button type="button" class="ghost" id="tc-play" hidden style="padding:4px 12px;min-height:32px;font-size:13px">▶ Play</button><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><button type="button" class="ghost" id="lay-btn" title="Screen layout" style="padding:4px 10px;min-height:32px;font-size:13px">⊞ Auto</button><span id="trace-note">Follows your voice</span></div><div id="mini-read" hidden></div>
+    <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><button type="button" class="ghost" id="tc-play" hidden style="padding:4px 12px;min-height:32px;font-size:13px">▶ Play</button><button type="button" class="ghost" id="tc-sing" hidden style="padding:4px 12px;min-height:32px;font-size:13px">🎤 Sing view</button><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><button type="button" class="ghost" id="lay-btn" title="Screen layout" style="padding:4px 10px;min-height:32px;font-size:13px">⊞ Auto</button><span id="trace-note">Follows your voice</span></div><div id="mini-read" hidden></div>
     <div id="nc-sum" style="font-size:12px;opacity:.8;margin:2px 0 0;min-height:16px"></div>
     <div id="song-mini-w" hidden style="margin-top:6px"><canvas id="song-mini" style="height:64px;cursor:pointer;touch-action:none" aria-label="Whole song: tap to jump"></canvas>
       <div class="row" style="align-items:center;justify-content:space-between;margin-top:4px"><span class="small" id="ss-line" style="opacity:.85"></span><button type="button" class="ghost" id="ss-reset" style="padding:5px 10px;font-size:12px">Reset score</button></div><p class="small" id="ss-hist" style="margin:2px 0 0;opacity:.8"></p><div class="small" id="lr-trouble" style="margin:2px 0 0"></div><p class="small" id="lr-after" style="margin:2px 0 0"></p></div>
     <div id="vis-row" hidden style="display:flex;gap:8px;margin-top:6px"><canvas id="pclock" width="150" height="150" hidden style="width:150px;height:150px;flex:0 0 150px"></canvas><canvas id="spec" width="300" height="150" hidden style="height:150px;border-radius:8px"></canvas></div>
   </section>
 
+  <div id="sgv-bar">
+    <div id="sgv-res" role="status" hidden style="flex:1 1 100%;border:2px solid var(--accent);border-radius:14px;padding:10px 12px"></div>
+    <button type="button" class="ghost" id="sgv-back" style="flex:0 0 68px;min-height:56px" aria-label="Back 5 seconds">↺ 5 s</button>
+    <button type="button" class="big" id="sgv-sing" style="flex:1 1 150px;min-height:56px;margin:0;position:static;width:auto">🎤 Sing</button>
+    <label class="fld" style="flex:1 1 92px;min-width:0">Speed<select id="sgv-speed"></select></label>
+    <label class="fld" style="flex:1 1 92px;min-width:0">Loop<select id="sgv-loop"></select></label>
+  </div>
   <button type="button" class="big" id="toggle">Start listening</button>
 
   <section class="panel" id="review" hidden>
@@ -6372,9 +6395,15 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       $("song-play").textContent = "Pause";
     });
   }
-  $("song-play").addEventListener("click", function () { if (song.playing) songPause(); else { SWCIN = true; songPlay(); } });
+  $("song-play").addEventListener("click", function () { clearTimeout(SJ.t); SJ.t = 0; if (song.playing) songPause(); else { SWCIN = true; songPlay(); } });
+  /* go to a spot. While a slider is dragged the song waits, and starts again once, where the finger rests */
+  var SJ = { t: 0 };
+  function songJump(t) {
+    var was = song.playing || !!SJ.t; if (song.playing) songPause(); song.offset = clamp(t, 0, song.dur || 0); clearTimeout(SJ.t); SJ.t = 0;
+    if (was) { var b = song.buf; SJ.t = setTimeout(function () { SJ.t = 0; if (!song.playing && song.buf === b && mode === "song") songPlay(); }, 120); }
+  }
   $("song-seek").addEventListener("input", function (e) {
-    var was = song.playing; songPause(); song.offset = +e.target.value; if (was) songPlay();
+    songJump(+e.target.value);
   });
   /* Pitch-track a whole file: mix to mono, thin to about 16 kHz, then YIN every 32 ms. */
   /* ---------- file pitch tracking (upgraded): clean downsample, rumble filter, several pitch guesses per frame,
@@ -6899,7 +6928,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
           $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("lr-box").hidden = false; try { sgmLoad(); } catch (e) {} $("ap-box").hidden = false; $("song-oct").hidden = false; SOCT.n = 0; SOCT.cnt = []; SOCT.asked = false; $("soct-lbl").textContent = "As found"; $("ly-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
           if (!voicedN) { st.textContent = "I couldn't find a clear single voice in that file. If it's an instrument or chords, use Notes and chords below."; song.track = null; }
           else {
-            st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap Play to follow along, and Start listening to sing with headphones." + (AIS.fell ? " (The AI vocal splitter couldn't load, maybe no internet, so the quick vocal focus was used.)" : ""); AIS.fell = false;
+            st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap 🎤 Sing it to sing along with headphones, or Play just to listen." + (AIS.fell ? " (The AI vocal splitter couldn't load, maybe no internet, so the quick vocal focus was used.)" : ""); AIS.fell = false;
             nmShow(label || file.name);
             if (!running) showReview(pts, (label || file.name || "Recording").replace(/\.[^.]+$/, ""), false);
           }
@@ -8931,23 +8960,25 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var N = 2048, H = 512, B = N / 2 + 1, sr = job.sr, full = job.mode === "full", V = job.V, M = job.M, X = job.X, n = V.length, i, k, f;
     var TW = {};
     function fft(re, im, inv) {
-      var m = re.length, j = 0, a, b, t;
-      for (a = 1; a < m; a++) { b = m >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (a < j) { t = re[a]; re[a] = re[j]; re[j] = t; t = im[a]; im[a] = im[j]; im[j] = t; } }
-      var tw = TW[m]; if (!tw) { tw = TW[m] = { c: new Float64Array(m / 2), s: new Float64Array(m / 2) }; for (a = 0; a < m / 2; a++) { tw.c[a] = Math.cos(2 * Math.PI * a / m); tw.s[a] = Math.sin(2 * Math.PI * a / m); } }
-      for (var L = 2; L <= m; L <<= 1) { var h = L >> 1, st = m / L; for (a = 0; a < m; a += L) for (b = 0; b < h; b++) { var wr = tw.c[b * st], wi = inv ? tw.s[b * st] : -tw.s[b * st], p = a + b, q = p + h, xr = re[q] * wr - im[q] * wi, xi = re[q] * wi + im[q] * wr; re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi; } }
-      if (inv) for (a = 0; a < m; a++) { re[a] /= m; im[a] /= m; }
+      if (inv) { fft(im, re); var sc = 1 / re.length; for (var u = 0; u < re.length; u++) { re[u] *= sc; im[u] *= sc; } return; }   /* backwards is forwards with the two parts swapped */
+      var m = re.length, j = 0, a, b, t, tw = TW[m];
+      if (!tw) { tw = TW[m] = { c: new Float64Array(m), s: new Float64Array(m), r: new Uint32Array(m) }; for (a = 0; a < m / 2; a++) { tw.c[m / 2 + a] = Math.cos(2 * Math.PI * a / m); tw.s[m / 2 + a] = Math.sin(2 * Math.PI * a / m); } for (a = m / 2 - 1; a > 0; a--) { tw.c[a] = tw.c[2 * a]; tw.s[a] = tw.s[2 * a]; } for (a = 1; a < m; a++) { b = m >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; tw.r[a] = j; } }
+      var C = tw.c, S = tw.s, rv = tw.r; for (a = 1; a < m; a++) { j = rv[a]; if (a < j) { t = re[a]; re[a] = re[j]; re[j] = t; t = im[a]; im[a] = im[j]; im[j] = t; } }
+      /* the first two rounds need no multiplying, so they are done together */
+      for (a = 0; a < m; a += 4) { var r0 = re[a] + re[a + 1], i0 = im[a] + im[a + 1], r1 = re[a] - re[a + 1], i1 = im[a] - im[a + 1], r2 = re[a + 2] + re[a + 3], i2 = im[a + 2] + im[a + 3], r3 = re[a + 2] - re[a + 3], i3 = im[a + 2] - im[a + 3]; re[a] = r0 + r2; im[a] = i0 + i2; re[a + 2] = r0 - r2; im[a + 2] = i0 - i2; re[a + 1] = r1 + i3; im[a + 1] = i1 - r3; re[a + 3] = r1 - i3; im[a + 3] = i1 + r3; }
+      for (var L = 8; L <= m; L <<= 1) { var h = L >> 1; for (a = 0; a < m; a += L) for (b = 0; b < h; b++) { var wr = C[h + b], wi = S[h + b], p = a + b, q = p + h, xr = re[q] * wr + im[q] * wi, xi = im[q] * wr - re[q] * wi; re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi; } }
     }
     /* how many samples later x is heard in y, and how alike they are (0 to 1) */
     function lagOf(x, y, maxS) {
       var D = Math.max(1, Math.round(sr / 8000)), len = Math.min(x.length, y.length, sr * 40), a0 = Math.max(0, Math.floor((Math.min(x.length, y.length) - len) / 2)), m = Math.floor(len / D), z = 1, ex = 0, ey = 0, a, b;
-      while (z < m * 2) z <<= 1; var ar = new Float64Array(z), ai = new Float64Array(z), br = new Float64Array(z), bi = new Float64Array(z);
+      while (z < m * 2) z <<= 1; var ar = new Float64Array(z), br = new Float64Array(z);
       for (a = 0; a < m; a++) { var u = 0, w = 0; for (b = 0; b < D; b++) { u += x[a0 + a * D + b]; w += y[a0 + a * D + b]; } ar[a] = u; br[a] = w; }
       for (a = m - 1; a > 0; a--) { ar[a] -= ar[a - 1]; br[a] -= br[a - 1]; }
       for (a = 0; a < m; a++) { ex += ar[a] * ar[a]; ey += br[a] * br[a]; }
       if (ex < 1e-6 || ey < 1e-6) return { lag: 0, c: 0 };
-      fft(ar, ai); fft(br, bi);
-      for (a = 0; a < z; a++) { var cr = br[a] * ar[a] + bi[a] * ai[a], ci = bi[a] * ar[a] - br[a] * ai[a]; ar[a] = cr; ai[a] = ci; }
-      fft(ar, ai, true); var best = 0, at = 0, R = Math.round(maxS * sr / D);
+      fft(ar, br);   /* both sounds in one go, taken apart and compared right after */
+      for (a = 0; a <= z / 2; a++) { b = (z - a) % z; var xr = (ar[a] + ar[b]) / 2, xi = (br[a] - br[b]) / 2, yr = (br[a] + br[b]) / 2, yi = (ar[b] - ar[a]) / 2, cr = yr * xr + yi * xi, ci = yi * xr - yr * xi; ar[a] = ar[b] = cr; br[a] = ci; br[b] = -ci; }
+      fft(ar, br, true); var best = 0, at = 0, R = Math.round(maxS * sr / D);
       for (a = -R; a <= R; a++) { var v = Math.abs(ar[(a + z) % z]); if (v > best) { best = v; at = a; } }
       return { lag: at * D, c: best / Math.sqrt(ex * ey) };
     }
@@ -8959,22 +8990,32 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var x = V, hpg = new Float32Array(B); for (k = 0; k < B; k++) { var fk = k * sr / N / 70; hpg[k] = Math.min(1, fk * fk * fk); }
     var F = Math.ceil((n + N) / H), re = new Float64Array(N), im = new Float64Array(N), PV = new Float32Array(B), PM = new Float32Array(B);
     /* voice in the real part, music in the imaginary part: one FFT for both */
-    function frame(fr) {
-      var o = fr * H - N + H, any = 0; for (var q = 0; q < N; q++) { var t = o + q, a = t >= 0 && t < n ? x[t] : 0, tm = t - lk.lag, b = useM && tm >= 0 && tm < M.length ? M[tm] : 0; any += Math.abs(a); re[q] = a * win[q]; im[q] = b * win[q]; }
+    function frame(fr, nx) {
+      var o = fr * H - N + H, any = 0, q, r, t;
+      /* no music to listen to: the imaginary part takes the next moment instead, so every other one is already done */
+      if (!useM) {
+        if (have === fr) { have = -1; t = PV; PV = P2; P2 = t; t = VR; VR = R2; R2 = t; t = VI; VI = I2; I2 = t; return any2 > 1e-6; }
+        var o3 = nx * H - N + H; any2 = 0; have = nx; for (q = 0; q < N; q++) { t = o + q; var s1 = t >= 0 && t < n ? x[t] : 0; t = o3 + q; var s2 = t >= 0 && t < n ? x[t] : 0; any += Math.abs(s1); any2 += Math.abs(s2); re[q] = s1 * win[q]; im[q] = s2 * win[q]; }
+        fft(re, im);
+        for (q = 0; q < B; q++) { r = (N - q) % N; var ar = (re[q] + re[r]) / 2, ai = (im[q] - im[r]) / 2, br = (im[q] + im[r]) / 2, bi = (re[r] - re[q]) / 2; VR[q] = ar; VI[q] = ai; PV[q] = ar * ar + ai * ai; R2[q] = br; I2[q] = bi; P2[q] = br * br + bi * bi; }
+        return any > 1e-6;
+      }
+      for (q = 0; q < N; q++) { t = o + q; var a = t >= 0 && t < n ? x[t] : 0, tm = t - lk.lag, b = useM && tm >= 0 && tm < M.length ? M[tm] : 0; any += Math.abs(a); re[q] = a * win[q]; im[q] = b * win[q]; }
       fft(re, im);
-      for (q = 0; q < B; q++) { var r = (N - q) % N, vr = (re[q] + re[r]) / 2, vi = (im[q] - im[r]) / 2, mr = (im[q] + im[r]) / 2, mi = (re[r] - re[q]) / 2; PV[q] = vr * vr + vi * vi; PM[q] = mr * mr + mi * mi; VR[q] = vr; VI[q] = vi; }
+      for (q = 0; q < B; q++) { r = (N - q) % N; var vr = (re[q] + re[r]) / 2, vi = (im[q] - im[r]) / 2, mr = (im[q] + im[r]) / 2, mi = (re[r] - re[q]) / 2; PV[q] = vr * vr + vi * vi; PM[q] = mr * mr + mi * mi; VR[q] = vr; VI[q] = vi; }
       return any > 1e-6;
     }
-    var VR = new Float64Array(B), VI = new Float64Array(B);
+    var VR = new Float64Array(B), VI = new Float64Array(B), R2 = new Float64Array(B), I2 = new Float64Array(B), P2 = new Float32Array(B), have = -1, any2 = 0;
     /* look at up to 1000 moments spread over the take */
     var step = Math.max(1, Math.ceil(F / 1000)), SV = [], SM = [], E = [];
-    for (f = 2; f < F - 4; f += step) { if (!frame(f)) continue; var e = 0; for (k = 4; k < B; k++) e += PV[k]; SV.push(PV.slice()); if (useM) SM.push(PM.slice()); E.push(e); if (prog && SV.length % 50 === 0) prog(f / F * 0.25); }
+    for (f = 2; f < F - 4; f += step) { if (!frame(f, f + step)) continue; var e = 0; for (k = 4; k < B; k++) e += PV[k]; SV.push(PV.slice()); if (useM) SM.push(PM.slice()); E.push(e); if (prog && SV.length % 50 === 0) prog(f / F * 0.25); }
     var S = SV.length, noise = new Float32Array(B), hl = new Float32Array(B); if (S < 8) { res.v = V.slice(); return res; }
     if (useM) {
+      var ms = new Float32Array(S), rs = new Float64Array(S);
       for (k = 0; k < B; k++) {
-        var ms = SM.map(function (a) { return a[k]; }).sort(function (a, b) { return a - b; }), thr = ms[Math.floor(S * 0.5)], rs = [];
-        for (i = 0; i < S; i++) if (SM[i][k] >= thr && SM[i][k] > 1e-9) rs.push(SV[i][k] / SM[i][k]);
-        rs.sort(function (a, b) { return a - b; }); hl[k] = rs.length > 10 ? rs[Math.floor(rs.length * 0.2)] * 3 : 0;
+        for (i = 0; i < S; i++) ms[i] = SM[i][k]; ms.sort(); var thr = ms[Math.floor(S * 0.5)], nr = 0;
+        for (i = 0; i < S; i++) if (SM[i][k] >= thr && SM[i][k] > 1e-9) rs[nr++] = SV[i][k] / SM[i][k];
+        rs.subarray(0, nr).sort(); hl[k] = nr > 10 ? rs[Math.floor(nr * 0.2)] * 3 : 0;
       }
       var hs = hl.slice(); for (k = 2; k < B - 2; k++) hl[k] = (hs[k - 2] + hs[k - 1] + hs[k] + hs[k + 1] + hs[k + 2]) / 5;
       res.leak = lk.c;
@@ -8985,10 +9026,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       for (i = 0; i < S; i++) col[i] = SV[i][k]; var so = col.slice().sort(); noise[k] = Math.min(mean, so[Math.floor(S * 0.1)] * 9.5);
     }
     var ns = noise.slice(); for (k = 1; k < B - 1; k++) noise[k] = Math.max(ns[k], (ns[k - 1] + ns[k + 1]) / 2);
-    SV = SM = null;
+    SV = SM = null; have = -1;
+    /* and back again two at a time too: one moment in the real part, the next in the imaginary part */
+    var sR = new Float64Array(N), sI = new Float64Array(N), w1 = -1, w2 = -1, flush = function () {
+      if (w1 < 0) return; fft(sR, sI, true); for (var c = 0; c < 2; c++) { var w = c ? w2 : w1, y = c ? sI : sR, oo = w * H - N + H; if (w < 0) continue; for (var z = Math.max(0, -oo), ze = Math.min(N, n - oo); z < ze; z++) out[oo + z] += y[z] * win[z] * 0.5; } w1 = w2 = -1;
+    };
     var out = new Float32Array(n), prev = new Float32Array(B), leak = new Float32Array(B), g = new Float32Array(B), gs = new Float32Array(B), over = full ? 1.8 : 1.4, flo = full ? 0.09 : 0.2, es0 = Math.round(5000 * N / sr), es1 = Math.min(B - 1, Math.round(11000 * N / sr)), vo0 = Math.round(200 * N / sr), esAvg = 0, esG = 1;
     for (f = 0; f < F; f++) {
-      if (!frame(f)) { prev.fill(0); continue; }
+      if (!frame(f, f + 1)) { prev.fill(0); continue; }
       for (k = 0; k < B; k++) {
         var L = hl[k] * PM[k]; leak[k] = L > leak[k] * 0.7 ? L : leak[k] * 0.7;
         var nz = noise[k] * over + leak[k] + 1e-12, post = PV[k] / nz, pr = 0.96 * prev[k] / nz + 0.04 * Math.max(0, post - 1), wg = pr / (1 + pr);
@@ -9000,11 +9045,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         var want = hi > mid * 0.5 ? Math.max(0.5, Math.sqrt(mid * 0.5 / (hi + 1e-12))) : 1; esG += (want - esG) * 0.6;
         if (esG < 0.98) for (k = es0 - 20; k <= es1; k++) gs[k] *= k < es0 ? 1 + (esG - 1) * (k - es0 + 20) / 20 : esG;
       }
-      for (k = 0; k < B; k++) { re[k] = VR[k] * gs[k]; im[k] = VI[k] * gs[k]; if (k && k < B - 1) { re[N - k] = re[k]; im[N - k] = -im[k]; } }
-      im[0] = im[B - 1] = 0; fft(re, im, true); var o2 = f * H - N + H;
-      for (i = 0; i < N; i++) { var t2 = o2 + i; if (t2 >= 0 && t2 < n) out[t2] += re[i] * win[i] * 0.5; }
+      if (w1 < 0) { w1 = f; for (k = 0; k < B; k++) { var gr = VR[k] * gs[k], gi = k && k < B - 1 ? VI[k] * gs[k] : 0; sR[k] = gr; sI[k] = gi; if (k && k < B - 1) { sR[N - k] = gr; sI[N - k] = -gi; } } }
+      else { w2 = f; for (k = 0; k < B; k++) { var hr = VR[k] * gs[k], hj = k && k < B - 1 ? VI[k] * gs[k] : 0; sR[k] -= hj; sI[k] += hr; if (k && k < B - 1) { sR[N - k] += hj; sI[N - k] += hr; } } flush(); }
       if (prog && f % 200 === 0) prog(0.25 + 0.7 * f / F);
     }
+    flush();
     /* loudness: measure the sung parts in 50 ms steps */
     var q5 = Math.round(sr * 0.05), Q = Math.ceil(n / q5), lv5 = new Float32Array(Q), mx = 0;
     for (i = 0; i < Q; i++) { var e5 = 0, z5 = Math.min(n, (i + 1) * q5); for (k = i * q5; k < z5; k++) e5 += out[k] * out[k]; lv5[i] = Math.sqrt(e5 / q5); }
@@ -9019,7 +9064,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     for (i = 0; i < n; i++) { var qi = Math.max(0, i / q5 - 0.5), a5 = Math.floor(qi), r5 = rg[a5] + (rg[a5 + 1] - rg[a5]) * (qi - a5), v5 = out[i] * r5 * G, av = Math.abs(v5); out[i] = av > 0.8 && full ? (v5 < 0 ? -1 : 1) * (0.8 + 0.17 * Math.tanh((av - 0.8) / 0.17)) : v5; }
     if (prog) prog(1); res.v = out; res.gain = G; return res;
   }
-  var VCW = { w: null, bad: false, id: 0, jobs: {} };
+  var VCW = { w: null, bad: false, id: 0, jobs: {}, hold: "" };
   /* ---------- pitch touch-up: a gentle autotune ----------
      Finds the pitch of a voice every 10 ms, works out which note was meant, and moves the voice there by re-spacing its own
      sound pulses (so it still sounds like the same singer, and the timing doesn't change). Parts that need no change come
@@ -9027,14 +9072,16 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
      job: { sr, V (mono), a4, amt: "light" | "medium" | "strong" | "robot", keys: null (find the key) or 12 allowed notes from C,
             harm: scale steps to move every note by, for a harmony (2 = a third above, -7 = an octave below), root: its major key or null,
             fn "ref": only listen, and return what matching needs to know about the original singer,
-            ref: that result, match: { time, notes } from 0 to 1, off: how much later (s) this voice starts than the original } */
+            ref: that result (rk: its name), match: { time, notes } from 0 to 1, off: how much later (s) this voice starts than the original,
+            an: an empty object to keep what was heard in: the next job on the same voice brings it back and skips the listening } */
   function ptCore(job, prog) {
     var V = job.V, n = V.length, sr = job.sr, D = Math.max(1, Math.round(sr / 15000)), fs = sr / D, i, j, k, f;
     var P = { light: { g: 0.55, slow: 14, dead: 0.15, vib: 1 }, medium: { g: 0.85, slow: 8, dead: 0.06, vib: 0.85 }, strong: { g: 1, slow: 3, dead: 0, vib: 0.45 }, robot: { g: 1, slow: 0, dead: 0, vib: 0 }, off: { g: 0, slow: 4, dead: 0, vib: 1 } }[job.amt] || { g: 0.85, slow: 8, dead: 0.06, vib: 0.85 };
     /* thin out to about 15 kHz (two-pole low-pass first) */
-    var m = Math.floor(n / D), x = new Float32Array(m), z1 = 0, z2 = 0, al = 1 - Math.exp(-2 * Math.PI * 2200 / sr);
-    for (i = 0, j = 0; i < n && j < m; i++) { z1 += al * (V[i] - z1); z2 += al * (z1 - z2); if (i % D === D - 1) x[j++] = z2; }
+    var A0 = job.an || {}, had = A0.mid && A0.a4 === job.a4, m = Math.floor(n / D), x = new Float32Array(had && (A0.ft || !job.ref) ? 0 : m), z1 = 0, z2 = 0, al = 1 - Math.exp(-2 * Math.PI * 2200 / sr);
+    if (x.length) for (i = 0, j = 0; i < n && j < m; i++) { z1 += al * (V[i] - z1); z2 += al * (z1 - z2); if (i % D === D - 1) x[j++] = z2; }
     var hop = Math.round(fs * 0.01), W = Math.round(fs * 0.024), tMin = Math.floor(fs / 1250), tMax = Math.ceil(fs / 65), F = Math.max(0, Math.floor((m - W - tMax - 2) / hop)), hs = hop * D / sr;
+    var mid, segs, cen; if (had) { mid = A0.mid; segs = A0.segs; cen = A0.cen; } else {
     var cs = new Array(F), en = new Float32Array(F), d = new Float32Array(tMax + 2), top = 0;
     for (f = 0; f < F; f++) { var e = 0, o = f * hop; for (i = 0; i < W; i += 2) e += x[o + i] * x[o + i]; en[f] = Math.sqrt(e / (W / 2)); }
     var es = Float32Array.from(en).sort(); top = es[Math.floor(F * 0.95)] || 0;
@@ -9042,7 +9089,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* up to 4 possible pitches per moment (dips of the difference function), then the smoothest path through them */
     for (f = 0; f < F; f++) {
       cs[f] = []; if (en[f] < gate) continue; var o2 = f * hop, run = 0;
-      for (k = 1; k <= tMax + 1; k++) { var s = 0, q = o2 + k; for (i = 0; i < W; i++) { var df = x[o2 + i] - x[q + i]; s += df * df; } run += s; d[k] = run > 0 ? s * k / run : 1; }
+      for (k = 1; k <= tMax + 1; k++) { var s = 0, sb = 0, sc = 0, se = 0, q = o2 + k; for (i = 0; i + 3 < W; i += 4) { var d0 = x[o2 + i] - x[q + i], d1 = x[o2 + i + 1] - x[q + i + 1], d2 = x[o2 + i + 2] - x[q + i + 2], d3 = x[o2 + i + 3] - x[q + i + 3]; s += d0 * d0; sb += d1 * d1; sc += d2 * d2; se += d3 * d3; } for (; i < W; i++) { d0 = x[o2 + i] - x[q + i]; s += d0 * d0; } s += sb + sc + se; run += s; d[k] = run > 0 ? s * k / run : 1; }
       for (k = tMin; k <= tMax; k++) if (d[k] < 0.45 && d[k] <= d[k - 1] && d[k] < d[k + 1]) { var a = d[k - 1], b = d[k], c = d[k + 1], den = a - 2 * b + c, t = k + (den > 0 ? 0.5 * (a - c) / den : 0);
         /* high notes last only a few samples: measure them over several cycles */
         if (k < 45) for (var r1 = 2; r1 * t < tMax - 1 && r1 <= 8; r1 *= 2) { var kt = Math.round(t * r1), kb = d[kt - 1] < d[kt] ? kt - 1 : d[kt + 1] < d[kt] ? kt + 1 : kt; if (kb < 2 || kb >= tMax || d[kb] > 0.45 || d[kb - 1] < d[kb] || d[kb + 1] < d[kb]) break; var ra = d[kb - 1], rb = d[kb], rc = d[kb + 1], rd = ra - 2 * rb + rc; t = (kb + (rd > 0 ? 0.5 * (ra - rc) / rd : 0)) / r1; }
@@ -9050,17 +9097,18 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       cs[f].sort(function (u, v) { return u.c - v.c; }); cs[f].length = Math.min(4, cs[f].length);
       if (prog && f % 400 === 0) prog(0.75 * f / F);
     }
-    var mid = new Float32Array(F).fill(-1);
+    mid = new Float32Array(F).fill(-1);
     for (f = 0; f < F; f++) {
       var pv = f ? cs[f - 1] : []; cs[f].forEach(function (u) { u.s = u.c; if (!pv.length) return; var bs = 1e9; pv.forEach(function (v, vi) { var cst = v.s + Math.min(1.2, Math.abs(u.m - v.m) * 0.25); if (cst < bs) { bs = cst; u.p = vi; } }); u.s += bs; });
       if (cs[f].length && (f === F - 1 || !cs[f + 1].length)) { var bi = 0; cs[f].forEach(function (u, ui) { if (u.s < cs[f][bi].s) bi = ui; }); for (j = f; j >= 0 && cs[j].length && bi >= 0; j--) { var U = cs[j][bi]; if (U.c < 0.32) mid[j] = U.m - 12 * Math.log2((job.a4 || 440) / 440); bi = U.p; } }
     }
     /* sung stretches of 60 ms or more, split where the pitch jumps */
-    var segs = [], a0 = -1; for (f = 0; f <= F; f++) { var on = f < F && mid[f] > 0; if (a0 >= 0 && (!on || Math.abs(mid[f] - mid[f - 1]) > 3)) { if (f - a0 >= 6) segs.push([a0, f]); else for (j = a0; j < f; j++) mid[j] = -1; a0 = -1; } if (on && a0 < 0) a0 = f; }
+    segs = []; var a0 = -1; for (f = 0; f <= F; f++) { var on = f < F && mid[f] > 0; if (a0 >= 0 && (!on || Math.abs(mid[f] - mid[f - 1]) > 3)) { if (f - a0 >= 6) segs.push([a0, f]); else for (j = a0; j < f; j++) mid[j] = -1; a0 = -1; } if (on && a0 < 0) a0 = f; }
     /* the middle of the wobble: average over about one vibrato cycle (a whole one at the ends of a note too) */
-    var cen = new Float32Array(F); segs.forEach(function (g) { for (var u = g[0]; u < g[1]; u++) { var lo = Math.max(g[0], Math.min(u - 9, g[1] - 19)), hi = Math.min(g[1] - 1, lo + 18), sm = 0; for (var v = lo; v <= hi; v++) sm += mid[v]; cen[u] = sm / (hi - lo + 1); } });
+    cen = new Float32Array(F); segs.forEach(function (g) { for (var u = g[0]; u < g[1]; u++) { var lo = Math.max(g[0], Math.min(u - 9, g[1] - 19)), hi = Math.min(g[1] - 1, lo + 18), sm = 0; for (var v = lo; v <= hi; v++) sm += mid[v]; cen[u] = sm / (hi - lo + 1); } });
+    A0.a4 = job.a4; A0.mid = mid; A0.segs = segs; A0.cen = cen; A0.ft = A0.marks = A0.map = null; }
     var RF = job.ref, MT = job.match, map = null; if (job.fn === "ref" || RF) {
-      var ft = ptFeat(x, hop * 2, Math.ceil(F / 2));
+      var ft = A0.ft || (A0.ft = ptFeat(x, hop * 2, Math.ceil(F / 2)));
       if (!RF) {
         /* the original's notes: its tuning first (recordings aren't all at 440), then the nearest half step, held until clearly left */
         var sx = 0, sy = 0, note = new Float32Array(F).fill(-1); segs.forEach(function (g) { for (var u = g[0]; u < g[1]; u++) { sx += Math.cos(2 * Math.PI * cen[u]); sy += Math.sin(2 * Math.PI * cen[u]); } });
@@ -9068,7 +9116,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         segs.forEach(function (g) { var c = Math.round(cen[g[0]] - tun); for (var u = g[0]; u < g[1]; u++) { var q = cen[u] - tun; if (Math.abs(q - c) > 0.62) c = Math.round(q); note[u] = c; } });
         return { v: ft.v, on: ft.on, env: ft.env, n: ft.n, note: note, tun: tun, cen: cen, hs: hs };
       }
-      map = ptMatch(ft, RF, cen, mid, hs, job.off || 0); var na = MT.notes, inf0 = map.info; inf0.no = !inf0.lines || inf0.miss > inf0.lines * 0.6; if (inf0.no) map = null;   /* not the same song: change nothing */
+      map = job.rk && A0.map && A0.rk === job.rk ? A0.map : ptMatch(ft, RF, cen, mid, hs, job.off || 0); A0.map = map; A0.rk = job.rk; var na = MT.notes, inf0 = map.info; inf0.no = !inf0.lines || inf0.miss > inf0.lines * 0.6; if (inf0.no) map = null;   /* not the same song: change nothing */
       if (map) P = { g: na, slow: Math.round(14 - 9 * na), dead: 0.15 * (1 - na), vib: 1 - 0.3 * na };
     }
     /* which notes count: given, or the major/minor key that fits the held notes best (plus any other note used a lot) */
@@ -9103,6 +9151,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* pulse marks: one per cycle at the voice's own peaks; every 8 ms where nothing is sung */
     var at = function (smp) { return Math.min(F - 1, Math.max(0, Math.round((smp / D - W / 2) / hop))); }, marks = [0], mvAt = [0], fr = [0], pos = 0, gap = Math.round(sr * 0.008), prevV = false;
     if (F < 1) { res.v = V.slice(); return res; }
+    if (A0.marks) { marks = A0.marks; fr = A0.fr; for (i = 1; i < marks.length; i++) mvAt.push(A0.sung[i] ? mv[at(marks[i])] : 0); pos = n; } else { A0.marks = marks; A0.fr = fr; A0.sung = [0]; }
     while (pos < n - 1) {
       var fi = at(pos + gap), sung = mid[fi] > 0, nxt, frac = 0;
       if (!sung) { nxt = pos + gap; prevV = false; }
@@ -9115,7 +9164,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         else for (j = lo; j <= hi && j < n; j++) if (V[j] > bv2) { bv2 = V[j]; nxt = j; }
         prevV = true;
       }
-      var cr = Math.round(frac); nxt += cr; frac -= cr; pos = Math.min(n, Math.max(pos + 8, nxt)); fr.push(pos === nxt ? frac : 0); marks.push(pos); mvAt.push(sung ? mv[at(pos)] : 0);
+      var cr = Math.round(frac); nxt += cr; frac -= cr; pos = Math.min(n, Math.max(pos + 8, nxt)); fr.push(pos === nxt ? frac : 0); marks.push(pos); A0.sung.push(sung ? 1 : 0); mvAt.push(sung ? mv[at(pos)] : 0);
     }
     var M = marks.length, nO = n + pad, out = new Float32Array(nO), ws = new Float32Array(nO), ts = S2 ? Math.max(0, sAt(0)) : 0, ai = 0, was = -1, sd = 7;
     /* lay the cycles down again at the new spacing: each one is the nearest original cycle */
@@ -9354,14 +9403,41 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return R;
   }
 
-  /* runs vcCore, or ptCore when job.fn is "tune" */
+  /* one studio voice, in one go: cleaned (job.clean), then touched up (job.fn "tune"). The last voice is kept, cleaned and
+     listened to, so the next harmony or setting for it only has to do the last step. job.vk names the voice (and its cleaning);
+     without job.V it must be the one kept. Returns the sound as a WAV too (job.wav), so the screen never waits for that */
+  function vcVoice(j, prog, K) {
+    var two = j.clean !== "off" && j.fn, r;
+    if (K.k !== j.vk) {
+      if (!j.V) throw new Error("again"); K.k = ""; K.v = null; K.an = {}; K.sr = j.sr;
+      K.v = j.clean === "off" ? j.V : vcCore({ sr: j.sr, mode: j.clean, V: j.V }, function (p) { prog(two ? p * 0.6 : p); }).v; K.k = j.vk; if (!j.fn) prog(1);
+    } else two = false;
+    j.V = K.v; j.sr = K.sr; j.an = K.an; r = j.fn ? ptCore(j, function (p) { prog(two ? 0.6 + 0.4 * p : p); }) : { v: K.v.slice() }; r.sr = K.sr; r.wav = vcWav(r.v, K.sr); return r;
+  }
+  function vcWav(x, sr) {
+    var n = x.length, b = new ArrayBuffer(44 + n * 2), d = new DataView(b), o = new Int16Array(b, 44), le = new Uint8Array(new Uint16Array([1]).buffer)[0]; [[0, 0x52494646], [8, 0x57415645], [12, 0x666d7420], [36, 0x64617461]].forEach(function (q) { d.setUint32(q[0], q[1]); });
+    d.setUint32(4, 36 + n * 2, true); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); d.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { var v = x[i]; v = v > 1 ? 1 : v < -1 ? -1 : v; v = v < 0 ? v * 0x8000 : v * 0x7fff; if (le) o[i] = v; else d.setInt16(44 + i * 2, v, true); }
+    return b;
+  }
+  /* which part a job is for: a kept voice, forgetting it, touch-up, or cleaning */
+  function vcAny(j, prog, K) { if (j.drop) { K.k = ""; K.v = K.an = null; return { v: new Float32Array(0) }; } return j.vk ? vcVoice(j, prog, K) : (j.fn ? ptCore : vcCore)(j, prog); }
+  var VCK = { k: "" };
+  /* the same voice again? Then only its name is sent; its sound (getV, a promise of { sr, V }) is fetched only when it's needed */
+  function vcSame(job, getV, prog) {
+    var full = function () { return getV().then(function (g) { job.sr = g.sr; job.V = g.V; VCW.hold = job.vk; return vcRun(job, prog); }).then(null, function (e) { if (VCW.hold === job.vk) VCW.hold = ""; throw e; }); };
+    if (VCW.hold !== job.vk) return full(); return vcRun(job, prog).then(null, function () { VCW.hold = ""; return full(); });
+  }
+  function vcDrop() { if (!VCW.hold) return; VCW.hold = ""; vcRun({ drop: 1 }).then(null, function () {}); }
+
+  /* runs vcCore, or ptCore when job.fn is "tune", or vcVoice when job.vk is set */
   function vcRun(job, prog) {
     if (!VCW.w && !VCW.bad) try {
-      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ",ptCore=" + ptCore.toString() + ";" + [ptFeat, ptMatch, ptShift, ptAim, scoK, scoCurve, vibOf, scoNotes, scoStrip, scoHits, scoreTake].map(String).join(";") + ";onmessage=function(e){var j=e.data;try{var r=(j.fn?ptCore:vcCore)(j,function(p){postMessage({id:j.id,p:p});});r.id=j.id;postMessage(r,[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
+      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ",ptCore=" + ptCore.toString() + ";" + [ptFeat, ptMatch, ptShift, ptAim, scoK, scoCurve, vibOf, scoNotes, scoStrip, scoHits, scoreTake, vcVoice, vcWav, vcAny].map(String).join(";") + ";var K={k:''};onmessage=function(e){var j=e.data;try{var r=vcAny(j,function(p){postMessage({id:j.id,p:p});},K);r.id=j.id;postMessage(r,r.wav?[r.v.buffer,r.wav]:[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
       VCW.w.onmessage = function (e) { var m = e.data, j = VCW.jobs[m.id]; if (!j) return; if (m.p != null) { if (j.prog) j.prog(m.p); return; } delete VCW.jobs[m.id]; if (m.err) j.rej(new Error(m.err)); else j.res(m); };
-      VCW.w.onerror = function () { VCW.bad = true; VCW.w = null; Object.keys(VCW.jobs).forEach(function (k) { VCW.jobs[k].rej(new Error("worker")); }); VCW.jobs = {}; };
+      VCW.w.onerror = function () { VCW.bad = true; VCW.w = null; VCW.hold = ""; Object.keys(VCW.jobs).forEach(function (k) { VCW.jobs[k].rej(new Error("worker")); }); VCW.jobs = {}; };
     } catch (e) { VCW.bad = true; }
-    if (!VCW.w) return new Promise(function (res) { setTimeout(function () { res((job.fn ? ptCore : vcCore)(job, prog)); }, 30); });
+    if (!VCW.w) return new Promise(function (res, rej) { setTimeout(function () { try { res(vcAny(job, prog || function () {}, VCK)); } catch (e) { rej(e); } }, 30); });
     return new Promise(function (res, rej) { job.id = ++VCW.id; VCW.jobs[job.id] = { res: res, rej: rej, prog: prog }; VCW.w.postMessage(job); });
   }
   function vcMono(b) { var a = b.getChannelData(0); if (b.numberOfChannels < 2) return a.slice(); var c = b.getChannelData(1), o = new Float32Array(a.length); for (var i = 0; i < o.length; i++) o[i] = (a[i] + c[i]) / 2; return o; }
@@ -11954,10 +12030,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   $("sw-list").addEventListener("change", function () { setTimeout(function () { chartPlace(); layApply(); }, 0); });
   chartPlace();
+  var SGV = { on: false };
   /* ---------- screen layouts: Auto / Side by side / Fit screen / Chart focus / Phone ---------- */
   var LAYS = ["auto", "wide", "fit", "focus", "phone"], LAYN = { auto: "Auto", wide: "Side by side", fit: "Fit screen", focus: "Chart focus", phone: "Phone" }, LAY = { cur: null };
   function layPick() {
-    var L = prefs.lay || "auto"; if (L !== "auto") return L;
+    if (SGV.on) return "sing"; var L = prefs.lay || "auto"; if (L !== "auto") return L;
     var W = window.innerWidth, H = window.innerHeight;
     if (W >= 760 && W > H * 0.85) return "wide";
     if (W >= 560) return "fit";
@@ -11985,7 +12062,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   /* in the bigger layouts the chart grows or shrinks to fill the screen under it */
   function layHeight() {
-    var L = LAY.cur; if (!L || L === "phone" || !fullMode(mode)) return;
+    var L = LAY.cur; if (!L || L === "phone" || L === "sing" || !fullMode(mode)) return;
     var cv = canvas, r = cv.getBoundingClientRect(), top = r.top + window.scrollY, H = window.innerHeight;
     var want = L === "wide" ? H - 150 : L === "focus" ? H - 170 : H - (top > H * 0.7 ? 280 : top - window.scrollY) - 90;
     if (L === "fit") { var cardH = $("card").offsetHeight || 200; want = H - cardH - 230; }
@@ -15945,7 +16022,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var ns = vrSongNotes(), t0 = sNow - WIN * nowFrac / 1000, t1 = sNow + WIN * (1 - nowFrac) / 1000, lastX = -99, lastM = null, fs = clamp(Math.round(rowH * 0.42), 10, 15);
     if (prefs.apOn) apDraw(c, w, h, now, sNow, t0, t1, xOf, yOf, sh);
     if (prefs.lrBreath !== false) { var brs = songBreaths(); c.font = "700 13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom"; c.fillStyle = rgba("#64b5f6", 0.9); for (var bi = 0; bi < brs.length; bi++) { if (brs[bi].t < t0 || brs[bi].t > t1) continue; c.fillText("ˇ", xOf(now + (brs[bi].t - sNow) * 1000), yOf((brs[bi].m || 60) + sh) - 12); } }
-    var lyl = lyChartLine(); if (lyl) { c.save(); c.font = "700 16px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom"; var lw2 = Math.min(w - 50, c.measureText(lyl).width + 20); c.fillStyle = rgba(TH.chart, 0.75); c.fillRect((w + 34) / 2 - lw2 / 2, h - 44, lw2, 24); c.fillStyle = TH.text; c.fillText(lyl, (w + 34) / 2, h - 23, w - 60); c.restore(); }
+    var lyl = SGV.on ? null : lyChartLine(); if (lyl) { c.save(); c.font = "700 16px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom"; var lw2 = Math.min(w - 50, c.measureText(lyl).width + 20); c.fillStyle = rgba(TH.chart, 0.75); c.fillRect((w + 34) / 2 - lw2 / 2, h - 44, lw2, 24); c.fillStyle = TH.text; c.fillText(lyl, (w + 34) / 2, h - 23, w - 60); c.restore(); }
     if (song.alt && song.alt !== song.track) {
       c.strokeStyle = rgba(TH.text, 0.3); c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); var pen = false, j0 = Math.max(0, Math.floor(t0 / song.hop)), j1 = Math.min(song.alt.length - 1, Math.ceil(t1 / song.hop));
       for (var j = j0; j <= j1; j++) { var av = song.alt[j]; if (av == null) { pen = false; continue; } var ax = xOf(now + (j * song.hop - sNow) * 1000), ay = yOf(av + sh); if (!pen) { c.moveTo(ax, ay); pen = true; } else c.lineTo(ax, ay); }
@@ -15971,7 +16048,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (song.dur) { c.fillStyle = rgba(TH.text, 0.12); c.fillRect(34, 0, w - 34, 3); c.fillStyle = GOOD; c.fillRect(34, 0, (w - 34) * clamp(sNow / song.dur, 0, 1), 3); }
     /* live score */
     var st = ssText();
-    if (st && song.playing && !lvOn("chill")) { c.font = "600 12px system-ui, sans-serif"; c.textAlign = "left"; c.textBaseline = "top"; var sw2 = c.measureText(st).width; c.fillStyle = rgba(TH.chart, 0.8); c.fillRect(40, 8, sw2 + 12, 20); c.fillStyle = TH.text; c.fillText(st, 46, 12); }
+    if (st && song.playing && !SGV.on && !lvOn("chill")) { c.font = "600 12px system-ui, sans-serif"; c.textAlign = "left"; c.textBaseline = "top"; var sw2 = c.measureText(st).width; c.fillStyle = rgba(TH.chart, 0.8); c.fillRect(40, 8, sw2 + 12, 20); c.fillStyle = TH.text; c.fillText(st, 46, 12); }
     c.restore();
   }
   /* whole-song mini map: the song's shape, my on/off per moment, playhead; tap to jump */
@@ -15996,9 +16073,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function songMiniDraw() {
     var wrap = $("song-mini-w"), on = songPath();
-    if (wrap.hidden === on) { wrap.hidden = !on; $("tz-ctl").hidden = !on; $("tc-play").hidden = !on; $("trace-note").style.display = on ? "none" : ""; }
+    if (wrap.hidden === on) { wrap.hidden = !on; $("tz-ctl").hidden = !on; $("tc-play").hidden = !on; $("tc-sing").hidden = !on; $("trace-note").style.display = on ? "none" : ""; }
     if (on) { var pl = song.playing ? "❚❚ Pause" : "▶ Play"; if ($("tc-play").textContent !== pl) $("tc-play").textContent = pl; }
-    if (!on || (SMINI.frame++ % 4)) return;
+    if (!on || (SMINI.frame++ % (SGV.on ? 10 : 4))) return;
     var cv = $("song-mini"), dpr = pxr(), cz = cvSize(cv), W = cz.w, H = cz.h; if (!W) return;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); SMINI.for = null; }
     var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -16019,7 +16096,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   (function () {
     var cv = $("song-mini"), dn = false;
-    function seek(e) { if (!song.buf || !song.dur) return; var r = cv.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1), was = song.playing; songPause(); song.offset = f * song.dur; if ($("song-seek")) $("song-seek").value = song.offset; if (was) songPlay(); SMINI.frame = 0; songMiniDraw(); }
+    function seek(e) { if (!song.buf || !song.dur) return; var r = cv.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1); songJump(f * song.dur); if ($("song-seek")) $("song-seek").value = song.offset; SMINI.frame = 0; songMiniDraw(); }
     var hold = null, hx = 0;
     function loopAt(e) {
       if (!song.buf || !song.dur) return; var r = cv.getBoundingClientRect(), f = clamp((e.clientX - r.left) / r.width, 0, 1), lv = +$("sp-loop").value, len = Math.min(song.dur, lv > 0 ? lv : 10);
@@ -20627,6 +20704,37 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     D.say = "That's the session. " + D.good.replace(/^[^:]*: /, "") + " " + (D.fix ? D.fix.replace(/^[^:]*: /, "") : "") + " Good work today."; return D;
   }
 
+  /* ======================= Sing view: the chart, the words, the score and one button =======================
+     The same song player, mic and scoring as the Song tab; the rest of the page is taken away while it's on. */
+  function sgvOpen() {
+    if (SGV.on || !song.buf || mode !== "song" || SHW.on) return; Object.assign(SGV, { on: true, mic: false, busy: false, was: song.playing, sco: null, top: window.scrollY }); var ly = $("ly-view"); SGV.home = ly.parentNode; SGV.next = ly.nextSibling;
+    [["sgv-speed", "sp-speed"], ["sgv-loop", "sp-loop"]].forEach(function (q) { var a = $(q[0]), b = $(q[1]); a.innerHTML = ""; [].forEach.call(b.options, function (o) { a.appendChild(o.cloneNode(true)); }); a.value = b.value; });
+    $("sgv-name").textContent = song.gname || "My song"; $("sgv-res").hidden = true; document.body.classList.add("sgv"); layApply(); $("trace-card").parentNode.insertBefore(ly, $("trace-card")); $("trace-card").parentNode.insertBefore($("sgv-bar"), $("trace-card").nextSibling); $("trace-card").parentNode.insertBefore($("sgv-top"), ly);
+    clearInterval(SGV.iv); SGV.iv = setInterval(sgvTick, 200); sgvTick(); $("sgv-sing").focus({ preventScroll: true });
+  }
+  /* back to the full page; a take sung here opens in the review below the chart, with its score */
+  function sgvClose() {
+    if (!SGV.on) return; var mic = SGV.mic && running; if (song.playing) songPause(); clearTimeout(SJ.t); SJ.t = 0; clearInterval(SGV.iv); SGV.on = false; document.body.classList.remove("sgv"); SGV.home.insertBefore($("ly-view"), SGV.next); layApply(); if (mic) stopAll();
+    setTimeout(function () { var rv = $("review"); if (mic && !rv.hidden) rv.scrollIntoView({ block: "start" }); else window.scrollTo(0, SGV.top); }, 60);
+  }
+  function sgvSing() {
+    if (song.playing) { songPause(); sgvTick(); return; } if (SGV.busy) return; $("sgv-res").hidden = true; clearTimeout(SJ.t); SJ.t = 0; var go = function () { SWCIN = true; songPlay(); };
+    if (running) { go(); return; } SGV.busy = true; sgvTick(); startMic().then(function (ok) { SGV.busy = false; if (!SGV.on) { if (ok) stopAll(); return; } if (ok) { SGV.mic = true; setTimeout(function () { if (SGV.on && !song.playing) go(); }, 150); } else sgvTick(); });
+  }
+  function sgvTick() {
+    if (!SGV.on) return; if (mode !== "song" || !song.buf) { sgvClose(); return; }
+    setTxt($("sgv-time"), fmt(songTime()) + " / " + fmt(song.dur)); setTxt($("sgv-sing"), song.playing ? "❚❚ Pause" : SGV.busy ? "Turning on the mic…" : "🎤 Sing"); setTxt($("sgv-sco"), SS.n < 300 ? "" : Math.round(SS.ok / SS.n * 100) + "%");
+    /* the song reached its end by itself */
+    if (SGV.was && !song.playing && !SJ.t && !song.offset && running) sgvResult(); SGV.was = song.playing;
+  }
+  function sgvResult() {
+    var h = $("sgv-res"), t = ssText(); h.innerHTML = ""; h.hidden = false; var b = document.createElement("b"); b.textContent = t ? "Nice, you finished it!" : "That's the end of the song."; h.appendChild(b); smallP(h, t ? t + "." : "I didn't hear enough singing to score it."); var r = document.createElement("div"); r.className = "row"; r.appendChild(mkBtn("🎤 Again", function () { ssReset(); sgvSing(); }, true)); r.appendChild(mkBtn("See my take", sgvClose)); h.appendChild(r);
+  }
+  $("sgv-go").addEventListener("click", sgvOpen); $("tc-sing").addEventListener("click", sgvOpen); $("sgv-x").addEventListener("click", sgvClose); $("sgv-sing").addEventListener("click", sgvSing);
+  $("sgv-back").addEventListener("click", function () { songJump(songTime() - 5); });
+  [["sgv-speed", "sp-speed"], ["sgv-loop", "sp-loop"]].forEach(function (q) { $(q[0]).addEventListener("change", function () { $(q[1]).value = this.value; $(q[1]).dispatchEvent(new Event("change", { bubbles: true })); }); });
+  document.addEventListener("keydown", function (e) { if (SGV.on && e.key === "Escape") sgvClose(); });
+
   /* ======================= Vocal studio: effect presets, pitch touch-up, stacked harmonies =======================
      Every track (a recorded voice, an uploaded voice, or music) keeps its original sound; cleaning and pitch touch-up make a
      second copy, and effects are added while it plays or when it is saved. The mix stays on this device (IndexedDB). */
@@ -20666,9 +20774,13 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* ---------- the sound: the same code runs live and when saving ---------- */
   /* a room's echo pattern: fading noise that gets darker, the same every time */
   function vfRoom(ctx, kind, lite) {
+    var id = kind + (lite ? "-" : "+") + ctx.sampleRate, b = VF.rooms[id]; if (!b) b = VF.rooms[id] = vfTail(ctx, kind, lite);
+    var cv = ctx.createConvolver(); cv.buffer = b; return cv;
+  }
+  function vfTail(ctx, kind, lite) {
     var R2 = { small: [0.5, 0.004, 6500], plate: [1.5, 0.012, 7500], hall: [2.8, 0.028, 5200], dream: [4.2, 0.035, 4200] }[kind], T60 = R2[0] * (lite ? 0.6 : 1), sr = ctx.sampleRate, n = Math.ceil((T60 + R2[1]) * sr), b = ctx.createBuffer(2, n, sr), sd = 12345;
     for (var c = 0; c < 2; c++) { var d = b.getChannelData(c), z = 0, p = Math.round(R2[1] * sr); for (var i = p; i < n; i++) { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; var t = (i - p) / sr, al = 1 - Math.exp(-2 * Math.PI * R2[2] * Math.exp(-1.1 * t / T60) / sr); z += al * ((sd / 2147483648 - 1) - z); d[i] = z * Math.exp(-6.9 * t / T60) * Math.min(1, (i - p) / (0.004 * sr)); } }
-    var cv = ctx.createConvolver(); cv.buffer = b; return cv;
+    return b;
   }
   function vfDesk(ctx, dest) {
     var lim = ctx.createDynamicsCompressor(), out = ctx.createGain(), rooms = {}, lite = liteSnd(ctx);
@@ -20683,7 +20795,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   /* one track: effects → left/right → volume. Returns its input and the two knobs that move while it plays */
   function vfStrip(ctx, desk, T, t0) {
-    var lv = T.fx === "none" ? 1 : vfLevel(T.buf), P = VF_FX[T.fx] || VF_FX.none, a = T.fx === "none" ? 0 : (T.amt == null ? 100 : T.amt) / 100, inp = ctx.createGain(), at = inp, vol = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(), sum = ctx.createGain();
+    var lv = T.fx === "none" ? 1 : vfLevel(T.buf), P = VF_FX[T.fx] || VF_FX.none, a = T.fx === "none" ? 0 : (T.amt == null ? 100 : T.amt) / 100, inp = ctx.createGain(), at = inp, vol = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(), sum = ctx.createGain(), lf0 = desk.lfos.length;
     function bq(type, f, g, q) { var b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (g != null) b.gain.value = g; if (q) b.Q.value = q; at.connect(b); at = b; }
     if (a > 0) {
       inp.gain.value = lv;
@@ -20701,7 +20813,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     at.connect(sum); sum.connect(pan); pan.connect(vol); vol.connect(desk.out);
     vol.gain.value = T.mute ? 0 : (T.vol == null ? 100 : T.vol) / 100; if (pan.pan) pan.pan.value = (T.pan || 0) / 100;
-    return { inp: inp, vol: vol, pan: pan };
+    return { inp: inp, vol: vol, pan: pan, lfos: desk.lfos.slice(lf0) };
   }
 
   /* ---------- keeping the mix on this device ---------- */
@@ -20722,25 +20834,29 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return (M ? "4|" : "2|") + c + "|" + t + (t === "off" && !T.harm ? "" : "|" + VF.key + "|" + a4) + (T.harm ? "|h" + T.harm : "") + (rev ? "|r" + rev : "") + (M ? "|m" + [M.R.id, M.R.rev || 0, M.time, M.notes, Math.round(M.off * 1000), a4].join(",") : "");
   }
   /* the sound to play for a track, made (or fetched) when needed */
-  function vfBuf(T, prog) {
+  function vfBuf(T, prog) { return vfHave(T).then(function (b) { return b || vfMake(T, prog); }); }
+  /* the sound, if it's already here or saved on the device; null when it still has to be made */
+  function vfHave(T) {
     var k = vfKey(T); if (T.buf && T.bufKey === k) return Promise.resolve(T.buf);
     /* the version from before the last change is kept, so before / after switches at once */
     var A = T.alt; if (T.buf) T.alt = { buf: T.buf, key: T.bufKey }; if (A && A.key === k) { T.buf = A.buf; T.bufKey = k; return Promise.resolve(T.buf); }
     var keep = function (b) { if (vfKey(T) === k) { T.buf = b; T.bufKey = k; } return b; };
     if (!k) return vfRaw(T).then(audioToBuffer).then(keep);
     return vfGet("p:" + T.id).then(null, function () { return null; }).then(function (c) {
-      if (c && c.key === k) return audioToBuffer(c.blob).then(keep);
-      return vfRaw(T).then(audioToBuffer).then(function (b) {
-        var sr = b.sampleRate, x = vcMono(b), tn = (T.tune || "off") !== "off" || T.harm || vfMatch(T), M = vfMatch(T), two = (T.clean || "off") !== "off" && tn;
-        return ((T.clean || "off") === "off" ? Promise.resolve({ v: x }) : vcRun({ sr: sr, mode: T.clean, V: x }, function (f) { prog(two ? f * 0.6 : f); })).then(function (r) {
-          if (!tn) return r;
-          var keys = VF.key === "auto" ? null : VF.key === "any" ? new Array(12).fill(1) : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (pc) { return [0, 2, 4, 5, 7, 9, 11].indexOf((pc - VF.key + 12) % 12) >= 0 ? 1 : 0; });
-          return (M ? vfRef(M.R, prog) : Promise.resolve(null)).then(function (rf) { return vcRun({ fn: "tune", ref: rf, match: M ? { time: M.time, notes: M.notes } : null, off: M ? M.off : 0, sr: sr, V: r.v, a4: a4, amt: T.tune || "off", keys: keys, harm: T.harm || 0, root: typeof VF.key === "number" ? VF.key : null }, function (f) { prog(two ? 0.6 + 0.4 * f : f); }).then(function (q) { T.info = Math.round(q.off); T.infoKey = q.key; if (M && !T.src) { T.minfo = q.info; T.mlag = q.lag; } return q; }); });
-        }).then(function (r) {
-          var o = ac.createBuffer(1, r.v.length, sr); o.copyToChannel(r.v, 0); keep(o); vfSave();
-          if (T.tmp) return o; var v = {}; v["p:" + T.id] = { key: k, blob: bufToWav(o) }; vfPut(v).then(null, function () {}); return o;
-        });
-      });
+      return c && c.key === k ? audioToBuffer(c.blob).then(keep) : null;
+    });
+  }
+  function vfMake(T, prog) {
+    var k = vfKey(T), keep = function (b) { if (vfKey(T) === k) { T.buf = b; T.bufKey = k; } return b; };
+    var S = vfSrc(T) || T, M = vfMatch(T), tn = (T.tune || "off") !== "off" || T.harm || M, keys = VF.key === "auto" ? null : VF.key === "any" ? new Array(12).fill(1) : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (pc) { return [0, 2, 4, 5, 7, 9, 11].indexOf((pc - VF.key + 12) % 12) >= 0 ? 1 : 0; });
+    return (M ? vfRef(M.R, prog) : Promise.resolve(null)).then(function (rf) {
+      /* a harmony, or the same voice with another setting, starts from what the worker already has */
+      var job = { vk: S.id + "|" + (S.rev || 0) + "|" + (T.clean || "off"), clean: T.clean || "off", a4: a4 }; if (tn) Object.assign(job, { fn: "tune", ref: rf, rk: M ? [M.R.id, M.R.rev || 0, M.off].join("|") : "", match: M ? { time: M.time, notes: M.notes } : null, off: M ? M.off : 0, amt: T.tune || "off", keys: keys, harm: T.harm || 0, root: typeof VF.key === "number" ? VF.key : null });
+      return vcSame(job, function () { return vfRaw(T).then(audioToBuffer).then(function (b) { return { sr: b.sampleRate, V: vcMono(b) }; }); }, prog);
+    }).then(function (r) {
+      if (tn) { T.info = Math.round(r.off); T.infoKey = r.key; if (M && !T.src) { T.minfo = r.info; T.mlag = r.lag; } }
+      var o = ac.createBuffer(1, r.v.length, r.sr); o.copyToChannel(r.v, 0); keep(o); vfSave();
+      if (T.tmp) return o; var v = {}; v["p:" + T.id] = { key: k, blob: new Blob([r.wav], { type: "audio/wav" }) }; vfPut(v).then(null, function () {}); return o;
     });
   }
   /* what matching needs to know about the original singer, worked out once */
@@ -20748,11 +20864,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var k = R.id + "|" + (R.rev || 0) + "|" + a4; if (VF.ref && VF.ref.key === k) return Promise.resolve(VF.ref.d);
     return vfRaw(R).then(audioToBuffer).then(function (b) { return vcRun({ fn: "ref", sr: b.sampleRate, V: vcMono(b), a4: a4 }, function (f) { prog(f * 0.5); }); }).then(function (d) { d = { v: d.v, on: d.on, env: d.env, n: d.n, note: d.note, tun: d.tun, cen: d.cen, hs: d.hs }; VF.ref = { key: k, d: d }; return d; });
   }
-  /* every track ready to play, one after the other */
+  /* every track ready to play: what's saved opens all at once; what must be made goes one after the other, harmonies right
+     after the voice they come from (the worker still has it) */
   function vfReady(list) {
-    var bad = []; return list.reduce(function (p, T, i) {
-      return p.then(function () { return vfBuf(T, function (f) { progSay($("vf-msg"), "Getting " + T.name + " ready…", f); }).then(null, function () { bad.push(T.name); }); });
-    }, ensureContext()).then(function () { if (bad.length) vfMsg("Couldn't open " + bad.join(", ") + "."); else if (/ready…/.test($("vf-msg").textContent)) vfMsg("Ready."); return list.filter(function (T) { return T.buf; }); });
+    var bad = [], src = function (T) { return (vfSrc(T) || T).id; };
+    return ensureContext().then(function () { return Promise.all(list.map(function (T) { return vfHave(T).then(null, function () { bad.push(T.name); return 1; }); })); }).then(function (H) {
+      var todo = list.filter(function (T, i) { return !H[i]; }), ord = todo.map(src); todo = todo.map(function (T, i) { return [T, ord.indexOf(ord[i]), i]; }).sort(function (a, b) { return a[1] - b[1] || a[2] - b[2]; });
+      return todo.reduce(function (p, q) { return p.then(function () { return vfBuf(q[0], function (f) { progSay($("vf-msg"), "Getting " + q[0].name + " ready…", f); }).then(null, function () { bad.push(q[0].name); }); }); }, Promise.resolve());
+    }).then(function () { if (bad.length) vfMsg("Couldn't open " + bad.join(", ") + "."); else if (/ready…/.test($("vf-msg").textContent)) vfMsg("Ready."); return list.filter(function (T) { return T.buf; }); });
   }
 
   /* ---------- play ---------- */
@@ -20763,23 +20882,36 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (!fi && !fo) return; p.setValueAtTime(g(from), t0);
     [M.a + fi, e - fo, e].forEach(function (t) { if (t > from) p.linearRampToValueAtTime(g(t), t0 + t - from); });
   }
+  /* one track into the desk at time t0, when the mix is at "from". A muted one isn't connected, so its effects cost nothing */
+  function vfPlug(desk, T, t0, from) {
+    var a = vfAt(T), off = Math.max(0, from - a); if (!T.buf || off >= T.buf.duration) return null;
+    var st = vfStrip(ac, desk, T, t0), n = ac.createBufferSource(); n.buffer = T.buf; if (!T.mute) n.connect(st.inp); n.start(t0 + Math.max(0, a - from), off); return { T: T, n: n, st: st, on: !T.mute, sig: vfSig(T) };
+  }
+  function vfSig(T) { return [T.fx, T.fx === "none" ? 0 : T.amt, T.bufKey, T.rev, vfAt(T)].join("|"); }
+  function vfTrimSig() { return JSON.stringify(VF.trim); }
+  /* the mix changed while it plays: only the tracks that are different are swapped, with a quick blend, and the rest plays on */
+  function vfSwap(L) {
+    var N = VF.ctxNodes; if (!N || !N.sig || N.sig !== vfTrimSig()) return false; var t = ac.currentTime + 0.06, pos = VF.from + t - VF.t0; if (t < VF.t0) return false;
+    N.S = N.S.filter(function (x) { if (L.indexOf(x.T) >= 0 && x.sig === vfSig(x.T) && x.n.buffer === x.T.buf) return true;
+      var g = x.st.vol.gain; g.cancelScheduledValues(t); g.setValueAtTime(x.T.mute ? 0 : x.T.vol / 100, t); g.linearRampToValueAtTime(0, t + 0.04); try { x.n.stop(t + 0.05); } catch (e) {}
+      setTimeout(function () { try { x.n.disconnect(); x.st.vol.disconnect(); } catch (e) {} x.st.lfos.forEach(function (o) { try { o.stop(); } catch (e) {} }); }, 250); return false; });
+    L.forEach(function (T) { if (N.S.some(function (x) { return x.T === T; })) return; var x = vfPlug(N.desk, T, t, pos); if (!x) return; var g = x.st.vol.gain, v = g.value; g.setValueAtTime(0, t); g.linearRampToValueAtTime(v, t + 0.04); N.S.push(x); });
+    VF.to = vfEnd(); return true;
+  }
   /* o.to: stop there; o.raw: ignore trim and fades; o.hush: [tracks, from, to] silent there */
   function vfStart(from, list, lead, o) {
     o = o || {}; vfStop(); VF.to = o.to == null ? (o.raw ? vfDur() : vfEnd()) : o.to; var desk = vfDesk(ac, master()), t0 = ac.currentTime + (lead || 0.08), S = [];
-    list.forEach(function (T) {
-      var a = vfAt(T), off = Math.max(0, from - a); if (off >= T.buf.duration) return;
-      var st = vfStrip(ac, desk, T, t0), n = ac.createBufferSource(); n.buffer = T.buf; n.connect(st.inp); n.start(t0 + Math.max(0, a - from), off); S.push({ T: T, n: n, st: st });
-    });
+    list.forEach(function (T) { var x = vfPlug(desk, T, t0, from); if (x) S.push(x); });
     if (!o.raw) vfFade(desk.out.gain, t0, from);
     if (o.hush) S.forEach(function (x) { if (o.hush[0].indexOf(x.T) < 0) return; var g = x.st.vol.gain, v = g.value, a = Math.max(t0, t0 + o.hush[1] - from); g.setValueAtTime(v, a); g.linearRampToValueAtTime(0, a + 0.02); g.setValueAtTime(0, t0 + o.hush[2] - from); g.linearRampToValueAtTime(v, t0 + o.hush[2] - from + 0.03); });
-    VF.ctxNodes = { desk: desk, S: S }; VF.t0 = t0; VF.from = from; VF.playing = true; $("vf-play").textContent = "Stop";
+    VF.ctxNodes = { desk: desk, S: S, sig: o.raw || o.to != null ? null : vfTrimSig() }; VF.t0 = t0; VF.from = from; VF.playing = true; $("vf-play").textContent = "Stop";
     clearInterval(VF.iv); VF.iv = setInterval(vfTick, 100); return t0;
   }
   function vfStop() {
     vfcStop(); if (!VF.playing) return; VF.pos = vfNow(); VF.playing = false; clearInterval(VF.iv); $("vf-play").textContent = "Play";
     var N = VF.ctxNodes; VF.ctxNodes = null; N.S.forEach(function (s) { try { s.n.stop(); } catch (e) {} }); N.desk.stop(); vfTime();
   }
-  function vfTime() { var d = vfDur(), p = vfNow(); $("vf-time").textContent = fmt(p) + " / " + fmt(d); $("vf-pos").max = Math.max(0.1, d); if (document.activeElement !== $("vf-pos") || VF.playing) $("vf-pos").value = p; }
+  function vfTime() { var d = vfDur(), p = vfNow(); var tx = fmt(p) + " / " + fmt(d); if (VF.tx !== tx) { VF.tx = tx; $("vf-time").textContent = tx; } if (VF.mx !== d) { VF.mx = d; $("vf-pos").max = Math.max(0.1, d); } if (document.activeElement !== $("vf-pos") || VF.playing) $("vf-pos").value = p; }
   function vfTick() { vfTime(); if (VF.fix) vfxDraw(); if (!VF.rec && vfNow() >= VF.to - 0.02) { vfStop(); VF.pos = VF.trim.a; vfTime(); } }
   function vfPlay() {
     if (VF.playing) { vfStop(); return; } if (VF.busy) return; stopPlaying(); if (running) stopAll();
@@ -20789,9 +20921,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function vfAgain() {
     if (VF.cmp) { vfcStop(); VF.cmp = null; vfcUI(); }
     vfSave(); if (!VF.playing || VF.rec) return; var me = ++VF.run;
-    vfReady(VF.tracks).then(function (L) { if (me !== VF.run || !VF.playing || mode !== "vfx") return; if (vfNow() < vfEnd()) vfStart(vfNow(), L); else vfStop(); vfCards(); });
+    vfReady(VF.tracks).then(function (L) { if (me !== VF.run || !VF.playing || mode !== "vfx") return; if (vfNow() >= vfEnd()) vfStop(); else if (!vfSwap(L)) vfStart(vfNow(), L); vfCards(); });
   }
-  function vfLive(T) { var s = VF.ctxNodes && VF.ctxNodes.S.filter(function (x) { return x.T === T; })[0]; if (s) { s.st.vol.gain.setTargetAtTime(T.mute ? 0 : T.vol / 100, ac.currentTime, 0.02); if (s.st.pan.pan) s.st.pan.pan.setTargetAtTime(T.pan / 100, ac.currentTime, 0.02); } vfSave(); }
+  function vfLive(T) { var s = VF.ctxNodes && VF.ctxNodes.S.filter(function (x) { return x.T === T; })[0]; if (s) { if (!T.mute && !s.on) { s.n.connect(s.st.inp); s.on = true; } else if (T.mute && s.on) setTimeout(function () { if (T.mute && s.on) { s.on = false; try { s.n.disconnect(); } catch (e) {} } }, 200);
+    if (!VF.rec) s.st.vol.gain.cancelScheduledValues(ac.currentTime); s.st.vol.gain.setTargetAtTime(T.mute ? 0 : T.vol / 100, ac.currentTime, 0.02); if (s.st.pan.pan) s.st.pan.pan.setTargetAtTime(T.pan / 100, ac.currentTime, 0.02); } vfSave(); }
 
   /* ---------- add tracks ---------- */
   function vfAdd(o, blob, buf) {
@@ -21103,14 +21236,15 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
 
   /* ---------- save ---------- */
-  function vfRender(what) {
+  function vfRender(what, prog) {
     var want = VF.tracks.filter(function (T) { return !T.mute && !T.guide && (what !== "voices" || vfSung(T)); }); if (!want.length) return Promise.reject(new Error("none"));
     return vfReady(want).then(function (L) {
       if (L.length < want.length) throw new Error("gone");
       var sr = ac.sampleRate, M = VF.trim, a0 = M.a || 0, all = L.reduce(function (a, T) { return Math.max(a, T.buf.duration + vfAt(T)); }, 0), cutE = vfEnd() < vfDur() || M.fo > 0, dur = Math.max(0.1, (cutE ? Math.min(vfEnd(), Math.max(all, M.fo ? vfEnd() : 0)) : all) - a0), tail = cutE ? 0.01 : L.some(function (T) { return T.fx !== "none"; }) ? 2.5 : 0.05, oc = new OfflineAudioContext(2, Math.ceil((dur + tail) * sr), sr), desk = vfDesk(oc, oc.destination);
       L.forEach(function (T) { var st = vfStrip(oc, desk, T, 0), n = oc.createBufferSource(), a = vfAt(T) - a0; if (-a >= T.buf.duration) return; n.buffer = T.buf; n.connect(st.inp); n.start(Math.max(0, a), Math.max(0, -a)); });
       vfFade(desk.out.gain, 0, a0);
-      return oc.startRendering();
+      var iv = prog && setInterval(function () { prog(Math.min(1, oc.currentTime / (dur + tail))); }, 250), end = function () { clearInterval(iv); };
+      var job = oc.startRendering(); job.then(end, end); return job;
     }).then(function (b) {
       var pk = 0, c, i, d; for (c = 0; c < 2; c++) { d = b.getChannelData(c); for (i = 0; i < d.length; i++) { var v = Math.abs(d[i]); if (v > pk) pk = v; } }
       if (pk > 0.0001) { var g = Math.min(4, 0.95 / pk); for (c = 0; c < 2; c++) { d = b.getChannelData(c); for (i = 0; i < d.length; i++) d[i] *= g; } } return b;
@@ -21120,7 +21254,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (VF.busy || VF.rec) return; vfStop(); VF.busy = true; var bs = [$("vf-mp3"), $("vf-wav")], end = function () { VF.busy = false; bs.forEach(function (b) { b.disabled = false; }); }; bs.forEach(function (b) { b.disabled = true; });
     var lead = VF.tracks.filter(vfSung)[0] || VF.tracks[0], what = $("vf-what").value, nm = stampName((lead ? lead.name : "mix").replace(/[^\w\- ]+/g, "").trim() + (what === "voices" ? " voices" : " mix"));
     vfMsg("Mixing…");
-    vfRender(what).then(function (b) { return wav ? { blob: bufToWav(b), ext: "wav" } : toMp3(b, function (f) { progSay($("vf-msg"), "Making the MP3…", f); }); }).then(function (o) { end(); vfCards(); fileOut(o.blob, nm + "." + o.ext, "vf-msg", !wav && o.ext === "wav" ? "the MP3 maker couldn't load, so this is a WAV" : ""); }, function (e) { end(); vfMsg(e && e.message === "none" ? "There's nothing to save with these settings. Check Mute and What to save." : e && e.message === "gone" ? $("vf-msg").textContent + " Remove or mute it, then save again." : "Couldn't make the file. If the mix is long, close other apps and try again."); });
+    vfRender(what, function (f) { progSay($("vf-msg"), "Mixing…", f); }).then(function (b) { return wav ? { blob: bufToWav(b), ext: "wav" } : toMp3(b, function (f) { progSay($("vf-msg"), "Making the MP3…", f); }); }).then(function (o) { end(); vfCards(); fileOut(o.blob, nm + "." + o.ext, "vf-msg", !wav && o.ext === "wav" ? "the MP3 maker couldn't load, so this is a WAV" : ""); }, function (e) { end(); vfMsg(e && e.message === "none" ? "There's nothing to save with these settings. Check Mute and What to save." : e && e.message === "gone" ? $("vf-msg").textContent + " Remove or mute it, then save again." : "Couldn't make the file. If the mix is long, close other apps and try again."); });
   }
 
   /* ---------- the screen ---------- */
@@ -21168,14 +21302,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function vfEnter() { vfLoad().then(vfUI); }
   function vfLeave() { if (!VF) return; VF.run++; if (VF.rec) { VF.rec.J = VF.rec.J && { b: 1e9 }; vfRecStop(); } vfStop(); VF.cmp = null; if (VF.fix) { if (VF.fix.old) { VF.fix.T.fixed = 1; vfSave(); } VF.fix = null; }
-    if (!VF.busy) { VF.ref = null; VF.tracks.forEach(function (T) { T.alt = null; if (!T.blob) T.buf = null; }); }   /* it's all kept on the device, so give the memory back */
+    if (!VF.busy) { vcDrop(); VF.ref = null; VF.tracks.forEach(function (T) { T.alt = null; if (!T.blob) T.buf = null; }); }   /* it's all kept on the device, so give the memory back */
   }
   (function () {
     var ks = $("vf-key"), add = function (v, t) { var o = document.createElement("option"); o.value = v; o.textContent = t; ks.appendChild(o); }; add("auto", "Find it for me"); add("any", "Any note (nearest one)"); for (var i = 0; i < 12; i++) add(i, vfKeyName(i));
     ks.addEventListener("change", function () { VF.key = this.value === "auto" || this.value === "any" ? this.value : +this.value; vfAgain(); vfCards(); });
     $("vf-rec").addEventListener("click", vfRecord); $("vf-play").addEventListener("click", vfPlay); $("vf-song").addEventListener("click", vfFromSong); $("vf-take").addEventListener("click", vfFromTake);
     $("vf-file").addEventListener("change", function (e) { var L = [].slice.call(e.target.files || []); e.target.value = ""; if (L.length) vfAddFiles(L); });
-    $("vf-pos").addEventListener("input", function () { var v = +this.value; if (VF.playing) { var L = VF.tracks.filter(function (T) { return T.buf; }); if (v < vfEnd() - 0.05) vfStart(Math.max(v, VF.trim.a), L); else { vfStop(); VF.pos = v; } } else VF.pos = v; vfTime(); });
+    $("vf-pos").addEventListener("input", function () { var v = +this.value; if (VF.playing) { var L = VF.tracks.filter(function (T) { return T.buf; }); if (v >= vfEnd() - 0.05) { vfStop(); VF.pos = v; } else { VF.jump = Math.max(v, VF.trim.a); if (!VF.jt) { vfStart(VF.jump, L); VF.jump = null; VF.jt = setTimeout(function again() { VF.jt = 0; if (VF.jump != null && VF.playing && !VF.rec) { vfStart(VF.jump, VF.tracks.filter(function (T) { return T.buf; })); VF.jt = setTimeout(again, 160); } VF.jump = null; }, 160); } } } else VF.pos = v; vfTime(); });
     $("vf-tauto").addEventListener("click", vfTrimAuto); $("vf-ta").addEventListener("click", function () { vfTrimSet(vfNow(), VF.trim.b); }); $("vf-tb").addEventListener("click", function () { vfTrimSet(VF.trim.a, vfNow()); }); $("vf-tx").addEventListener("click", function () { VF.trim.a = 0; VF.trim.b = null; vfTrimUI(); vfTime(); vfAgain(); vfMsg("The whole mix is back."); });
     [["vf-fi", "fi"], ["vf-fo", "fo"]].forEach(function (x) { $(x[0]).addEventListener("input", function () { VF.trim[x[1]] = +this.value; vfTrimUI(); }); $(x[0]).addEventListener("change", vfAgain); });
     $("vfx-line").addEventListener("change", function () { vfxPick(+this.value); }); $("vfx-prev").addEventListener("click", function () { vfxPick(VF.fix.k - 1); }); $("vfx-next").addEventListener("click", function () { vfxPick(VF.fix.k + 1); });
