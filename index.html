@@ -3218,7 +3218,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       recent = []; stab = []; raw = [];
     });
   }
-  function renderChips(noMap) {
+  function renderChips() {
     var host = $("chips"); host.innerHTML = "";
     var steps = ex.state === "idle" ? previewSteps() : (ex.kind === "glide" ? [] : ex.steps);
     steps.forEach(function (m, i) {
@@ -3230,7 +3230,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       }
       host.appendChild(c);
     });
-    if (noMap !== true) mapRender(); $("map-out").hidden = true;
+    mapRender(); $("map-out").hidden = true;
   }
   /* Learning aids: note names and scale-degree numbers on the note map, each can be switched off. */
   var aids = { names: prefs.aidNames !== false, deg: !!prefs.aidDeg };
@@ -15736,8 +15736,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* in the Jam tab the song form stays off unless you turned it on there yourself */
     if (m === "jam" && SF.on !== !!prefs.sfJam) { if (GV.on || GV.ending) gvStop(); SF.on = !!prefs.sfJam; $("sf-on").checked = SF.on; $("sf-body").hidden = !SF.on; $("gv-play").textContent = SF.on ? "Play the song" : "Play groove"; setTimeout(gvWho, 0); }
     document.querySelector(".trace-wrap").hidden = m === "rhythm" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx"; card.hidden = m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx"; toggle.hidden = (m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "studio" || m === "vfx") && !running;
-    sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || m === "songw" || m === "studio" || m === "vfx" || !sw("kb");
-    if (m === "exercise") { setFlats(); renderChips(true); afterPaint(mapRender); }
+    frameDraw.tr = 0; sizeChart(); $("kb-card").hidden = m === "song" || m === "rhythm" || m === "build" || m === "learn" || m === "play" || m === "charts" || m === "chords" || m === "ear" || m === "guitar" || m === "songw" || m === "studio" || m === "vfx" || !sw("kb");
+    if (m === "exercise") { setFlats(); renderChips(); }   /* draws the map too */
     if (m === "learn") learnNeed();
     kbHint();
     $("panel-song").hidden = m !== "song";
@@ -16034,6 +16034,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   var VIEWX = { m: null, t: 0, lo: 0, hi: 0 };
   function drawTrace() {
     var dpr = cxr(), csz = cvSize(canvas), w = csz.w, h = csz.h;
+    /* on another tab: keep the last picture and its size, so the chart is there at once when you come back */
+    if (!w || !h) { while (history.length && performance.now() - history[0].t > 30500) history.shift(); return; }
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }

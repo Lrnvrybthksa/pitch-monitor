@@ -15,7 +15,9 @@ const drawn = (p, id) => p.waitForFunction((id) => { const c = document.getEleme
 /* counts what is drawn on a canvas from now on */
 const watch = (p, id) => p.evaluate((id) => { const g = document.getElementById(id).getContext("2d"), f = g.clearRect; window.__n = 0; g.clearRect = function () { window.__n++; return f.apply(this, arguments); }; }, id);
 test("each tab's drawings show up after a switch, there and back", { skip }, async () => {
-  const A = await open(); for (let k = 0; k < 2; k++) for (const [m, c] of [["jam", "jm-grid"], ["exercise", "map"], ["guitar", "gt-fb"], ["build", "sb-map"], ["coach", "co-chart"]]) { await A.tab(m); if (!(await A.p.$("#" + c))) throw new Error("no canvas " + c); await drawn(A.p, c); await A.tab("free"); } await A.end();
+  const A = await open(); for (let k = 0; k < 2; k++) for (const [m, c] of [["jam", "jm-grid"], ["exercise", "map"], ["guitar", "gt-fb"], ["build", "sb-map"], ["coach", "co-chart"]]) { await A.tab(m); if (!(await A.p.$("#" + c))) throw new Error("no canvas " + c); await drawn(A.p, c); await A.tab("free"); }
+  /* after a while on a tab without the chart, it's back at once, not empty */
+  await A.tab("coach"); await A.p.waitForTimeout(700); assert.ok(await A.p.evaluate(() => { document.querySelector('[data-mode="free"]').click(); return document.getElementById("trace").width > 300; })); await A.end();
 });
 test("the menu draws only open sections; opening one draws it; the skin mark moves", { skip }, async () => {
   const k = (i) => { const q = new Date(Date.now() - i * 864e5); return q.getFullYear() + "-" + ("0" + (q.getMonth() + 1)).slice(-2) + "-" + ("0" + q.getDate()).slice(-2); }, days = {}; for (let i = 0; i < 9; i++) days[k(i)] = { sing: 9e5, good: 7e5, ex: [] };
