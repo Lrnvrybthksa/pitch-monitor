@@ -106,7 +106,9 @@ Tests: `tests/devices.test.js`.
 ## Lite mode, screen and backup
 Menu › **Speed and screen**: Lite mode draws the chart 30 times a second, a little less sharp, with no blurred glows, and plays
 one instrument per melody part. On Auto it turns itself on when the device can't keep up (over 30% of pictures late, for 16 s in
-a row). The same place has **Keep the screen on while I sing or play**. Menu › **Backup** saves a `.zip` with your progress and,
+a row), and tries full graphics again after 1, 2, 4, then 8 days. Before Lite, a device that falls behind gets a softer chart (`CXS`: 1.5,
+then 1.2 dots per pixel) and the sharp one back after 20 smooth seconds. The chart is drawn at most about 60 times a second, 20 at rest and
+about 5 when it isn't on the screen; movement follows time, not pictures (`ease`). The same place has **Keep the screen on while I sing or play**. Menu › **Backup** saves a `.zip` with your progress and,
 as normal audio files, your notebook recordings and looper layers; without recordings it is a small `.json`.
 
 ## Tests
@@ -126,6 +128,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/offline.test.js`: the app can be installed, opens with the internet cut or very slow, and offers a refresh when a new version is out.
 - `tests/vocal.test.js`: pitch touch-up fixes off notes at every voice height and leaves in-tune singing alone, effects match in loudness, harmonies land on time, automatic harmonies stay in the key, one line can be re-sung and undone, trim and fades, the mix is kept and backed up.
 - `tests/match.test.js`: loose takes land on the original's timing and notes in the singer's own key, ad-libs and different songs are left alone, before / after, the Compare button, the report on each line, and the line-by-line compare.
+- `tests/pace.test.js`: chart sharpness on slow devices, how often the chart is drawn, and leaving Lite mode again.
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.

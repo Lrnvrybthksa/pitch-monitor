@@ -1980,10 +1980,35 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
      it isn't carried over by a backup. */
   var LITE = { set: "auto", auto: false, on: false, w: null, bad: 0, test: /[?&]test\b/.test(location.search) };
   try { LITE.set = localStorage.getItem("pmx-lite") || "auto"; LITE.auto = localStorage.getItem("pmx-lite-auto") === "1"; } catch (e) {}
+  /* Lite mode that turned itself on: try full graphics again another day (after 1 day, then 2, 4 and 8), starting with the softer chart */
+  function liteRetry(t) {
+    var T = {}; try { T = JSON.parse(localStorage.getItem("pmx-lite-try") || "{}") || {}; } catch (e) {}
+    if (LITE.set !== "auto" || !LITE.auto || t - (T.at || 0) < 864e5 * Math.pow(2, Math.min(3, T.n || 0))) return false;
+    LITE.auto = false; try { localStorage.setItem("pmx-lite-try", JSON.stringify({ at: t, n: (T.n || 0) + 1 })); localStorage.setItem("pmx-lite-auto", ""); localStorage.setItem("pmx-sharp", "2"); } catch (e) {} return true;
+  }
+  if (!LITE.test) liteRetry(Date.now());
   LITE.on = LITE.set === "on" || (LITE.set === "auto" && LITE.auto);
   function pxr() { var d = window.devicePixelRatio || 1; return LITE.on ? Math.min(d, 1.25) : d; }
-  /* smoothing per picture, matched to Lite mode's half as many pictures */
-  function ease(k) { return LITE.on ? 1 - (1 - k) * (1 - k) : k; }
+  /* smoothing by time, not by picture: the chart follows you just as fast at 20, 60 or 120 pictures a second */
+  var PACE = { n: 1, see: true, act: 0 };
+  function ease(k) { return 1 - Math.pow(1 - k, PACE.n); }
+  /* Chart sharpness. The cost of a picture is mostly its number of dots, so a device that falls behind gets a slightly softer chart
+     first (listening and scores don't change), and the sharp one back once it has kept up for a while. Lite mode comes after that. */
+  var CXS = { caps: [9, 1.5, 1.2], lv: 0, w: null, good: 0, wait: 2e4, up: -1e9 };
+  try { CXS.lv = clamp(+localStorage.getItem("pmx-sharp") || 0, 0, 2); } catch (e) {}
+  function cxr() { var d = pxr(); return LITE.on || LITE.set !== "auto" ? d : Math.min(d, CXS.caps[CXS.lv]); }
+  /* called for every picture: mostly under 33 a second for 3 seconds = softer; smooth for 20 seconds = sharper. If sharper turns out
+     to be too much, it waits three times as long before the next try. Returns true when the sharpness changed. */
+  function sharpWatch(now, active) {
+    var w = CXS.w, d, bad, d0 = window.devicePixelRatio || 1; if (LITE.on || LITE.set !== "auto" || !active) { CXS.w = null; CXS.good = 0; return false; }
+    if (!w) { CXS.w = { last: now, all: 0, slow: 0 }; return false; }
+    d = now - w.last; w.last = now; if (d > 1000) { CXS.w = null; return false; }
+    w.all += d; if (d > 30) w.slow += d; if (w.all < 3000) return false;
+    bad = w.slow / w.all; CXS.w = null; CXS.good = bad < 0.1 ? CXS.good + w.all : 0;
+    if (bad > 0.5 && CXS.lv < 2 && d0 > CXS.caps[CXS.lv + 1]) { CXS.lv++; if (now - CXS.up < 15000) CXS.wait = Math.min(CXS.wait * 3, 6e5); CXS.good = 0; return true; }
+    if (CXS.lv && CXS.good >= CXS.wait) { CXS.lv--; CXS.up = now; CXS.good = 0; return true; }
+    return false;
+  }
   /* sounds made for a file (MP3, MIDI) are never the lite ones */
   function liteSnd(c) { return LITE.on && !(window.OfflineAudioContext && c instanceof OfflineAudioContext); }
   /* is anything going right now (listening, a song, a groove, an exercise...)? */
@@ -9195,7 +9220,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -11785,7 +11810,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     if ((L === "fit" || L === "focus") && sw("charttop")) { card.parentNode.insertBefore(tc, card.nextSibling); tc.parentNode.insertBefore(tg, tc.nextSibling); tg.parentNode.insertBefore(kb, tg.nextSibling); }
     $("mini-read").hidden = L !== "focus";
     $("lay-btn").textContent = "⊞ " + (prefs.lay && prefs.lay !== "auto" ? LAYN[L] : "Auto");
-    LAY.cur = L; layHeight();
+    LAY.cur = L; if (!LAY.boot) layHeight();
   }
   /* in the bigger layouts the chart grows or shrinks to fill the screen under it */
   function layHeight() {
@@ -11801,7 +11826,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   });
   window.addEventListener("resize", function () { clearTimeout(LAY.rt); LAY.rt = setTimeout(layApply, 150); });
   setInterval(function () { if (LAY.cur !== "focus") return; var n = $("note-name").textContent, r2 = $("readout").textContent.trim(); var el = $("mini-read"); el.innerHTML = ""; el.appendChild(document.createTextNode(n && n !== "--" ? n : "—")); if (r2) { var sm = document.createElement("small"); sm.textContent = r2; el.appendChild(sm); } }, 120);
-  layApply();
+  /* while the app opens, the height is measured once, at the end */ LAY.boot = true; layApply(); LAY.boot = false;
   /* folding boxes (Song and Compare): closed until you open them; each remembers open/closed */
   Array.prototype.forEach.call(document.querySelectorAll("details.fold"), function (d) {
     prefs.fold = prefs.fold || {};
@@ -13607,8 +13632,8 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var g = $("sm-genre").value, a = $("sm-art").value, q = $("sm-q").value.trim().toLowerCase(), sel = $("sm-song"), groups = {}, n = 0;
     var arts = $("sm-art"), keepA = a; arts.innerHTML = "";
     var oA = document.createElement("option"); oA.value = ""; oA.textContent = "All artists"; arts.appendChild(oA);
-    var seen = {};
-    SONGMAPS.forEach(function (M) { var gk = M.grp || M.artist; if (seen[gk] || (g && SM_GENRE[M.artist] !== g)) return; seen[gk] = 1; var o = document.createElement("option"); o.value = gk; o.textContent = gk + " (" + SONGMAPS.filter(function (x) { return (x.grp || x.artist) === gk; }).length + ")"; arts.appendChild(o); });
+    var seen = {}, cnt = {}; SONGMAPS.forEach(function (x) { var k = x.grp || x.artist; cnt[k] = (cnt[k] || 0) + 1; });
+    SONGMAPS.forEach(function (M) { var gk = M.grp || M.artist; if (seen[gk] || (g && SM_GENRE[M.artist] !== g)) return; seen[gk] = 1; var o = document.createElement("option"); o.value = gk; o.textContent = gk + " (" + cnt[gk] + ")"; arts.appendChild(o); });
     arts.value = seen[keepA] ? keepA : ""; a = arts.value;
     sel.innerHTML = "";
     SONGMAPS.forEach(function (M) {
@@ -15640,8 +15665,11 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   function frameDraw() {
     var fnow = performance.now(), act = soundOn();
     if (!LITE.test && liteWatch(fnow, act && !document.hidden)) liteTrip();
-    if (LITE.on && fnow - (frameDraw.at || 0) < (act ? 30 : 95)) { requestAnimationFrame(frameDraw); return; }
-    frameDraw.at = fnow;
+    if (!LITE.test && sharpWatch(fnow, act && !document.hidden)) try { localStorage.setItem("pmx-sharp", CXS.lv); } catch (e) {}
+    /* how often to draw: at most ~60 a second while you sing (120 Hz screens asked for twice that), 20 when nothing is going on */
+    var rest = !act && fnow - PACE.act > 2500 && !(history.length && fnow - history[history.length - 1].t < WINDOW) && !FX2.p.length;
+    if (fnow - (frameDraw.at || 0) < (LITE.on ? (act ? 30 : 95) : rest ? 45 : 10)) { requestAnimationFrame(frameDraw); return; }
+    PACE.n = clamp((fnow - (frameDraw.at || fnow - 16.7)) / 16.7, 0.5, 8); frameDraw.at = fnow;
     shownCents += (targetCents - shownCents) * ease(SMOOTH[smLevel()].arrow);
     /* move the arrow with a transform (no page layout); only when it moved at least a tenth of a pixel */
     var arW = cvSize(arrow.parentNode).w, arX = Math.round(shownCents / (2 * R) * arW * 10) / 10;
@@ -15681,9 +15709,12 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     var lf = Math.round((running ? clamp((curDb + 55) / 50, 0, 1) : 0) * 200) / 2;
     if (lf !== frameDraw.lf) { frameDraw.lf = lf; $("loud-fill").style.transform = "translateX(" + (lf - 100) + "%)"; }
     if (running && (frameDraw.n = (frameDraw.n || 0) + 1) % 12 === 0) setTxt($("st-db"), curDb < -70 ? "--" : Math.round(curDb) + " dB");
-    drawTrace();
+    /* the chart is scrolled away or on another page: only keep it up to date */
+    if (PACE.see || fnow - (frameDraw.tr || 0) > 180) { if (!PACE.see) PACE.n = clamp((fnow - (frameDraw.tr || 0)) / 16.7, 0.5, 12); frameDraw.tr = fnow; drawTrace(); }
     requestAnimationFrame(frameDraw);
   }
+  if (window.IntersectionObserver) new IntersectionObserver(function (e) { PACE.see = e[e.length - 1].isIntersecting; }, { rootMargin: "120px" }).observe(canvas);
+  ["pointerdown", "pointermove", "keydown", "wheel", "touchmove"].forEach(function (k) { window.addEventListener(k, function () { PACE.act = performance.now(); }, { passive: true, capture: true }); });
   /* ---------- Song chart extras: time zoom, note names on the song line, lit target lane, time marks, live score, whole-song mini map ---------- */
   var SWINS = [3000, 4000, 6000, 8000, 12000, 20000, 30000];
   function songWin() { return prefs.swin || 8000; }
@@ -15823,7 +15854,7 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
   })();
   var VIEWX = { m: null, t: 0, lo: 0, hi: 0 };
   function drawTrace() {
-    var dpr = pxr(), csz = cvSize(canvas), w = csz.w, h = csz.h;
+    var dpr = cxr(), csz = cvSize(canvas), w = csz.w, h = csz.h;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     }
@@ -20002,13 +20033,14 @@ html.lite *, html.lite *::before, html.lite *::after { animation: none !importan
     /* blurred glows are the slowest thing on the chart: in Lite mode setting one does nothing */
     if (LITE.on) Object.defineProperty(ctx2d, "shadowBlur", { configurable: true, get: function () { return 0; }, set: function () {} }); else delete ctx2d.shadowBlur;
     $("lite-sel").value = LITE.set;
-    $("lite-msg").textContent = LITE.set === "auto" ? (LITE.auto ? "Lite is on now: this device was struggling to keep up." : "Lite is off now. It turns itself on if this device can't keep up while you sing or play.") : LITE.on ? "Lite is always on for this device." : "Lite is always off for this device.";
+    $("lite-msg").textContent = LITE.set === "auto" ? (LITE.auto ? "Lite is on now: this device was struggling to keep up. It tries full graphics again another day." : "Lite is off now. If this device falls behind, the chart gets a little softer first, and Lite turns on only if that isn't enough.") : LITE.on ? "Lite is always on for this device." : "Lite is always off for this device.";
     window.dispatchEvent(new Event("resize"));
   }
   function liteStore() { try { localStorage.setItem("pmx-lite", LITE.set); localStorage.setItem("pmx-lite-auto", LITE.auto ? "1" : ""); } catch (e) {} }
   $("lite-sel").addEventListener("change", function () { LITE.set = this.value; if (LITE.set === "auto") LITE.auto = false; LITE.w = null; LITE.bad = 0; liteStore(); liteApply(); });
   function liteTrip() {
-    LITE.auto = true; liteStore(); liteApply();
+    var again = {}; try { again = JSON.parse(localStorage.getItem("pmx-lite-try") || "{}") || {}; localStorage.setItem("pmx-lite-try", JSON.stringify({ at: Date.now(), n: again.n || 0 })); } catch (e) {}
+    LITE.auto = true; liteStore(); liteApply(); if (again.n) return; /* you already know */
     toast("This device was struggling to keep up, so I turned on Lite mode (simpler graphics and sounds).", "Turn it off", function () { LITE.set = "off"; liteStore(); liteApply(); });
   }
   $("awake-on").checked = prefs.awake !== false; $("awake-on").addEventListener("change", function () { prefs.awake = this.checked; savePrefs(); wakeTick(); });
