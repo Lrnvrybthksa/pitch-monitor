@@ -29,6 +29,12 @@ recaps are written each week and can be read aloud. In exercises that wait for y
 (63-77 MB each, kept in the `pm-models` cache, removable) that run on the device in a worker with onnxruntime-web and phonemizer.
 Sentences already made are kept (`pm-voice`, up to 300). If one isn't ready in about 2.5 seconds, the device's own voice says it.
 
+## Then and now, runs, and a show
+
+- **Then and now** (Coach › My voice): after a song take is scored, the voice alone is kept on this device (first, best and newest take of the 12 latest songs, database `pitchy-takes`, not in backups). Pick a part and hear the same seconds of the song from both takes, equally loud, with what got better. `twnMap` / `twnSpan` tie take time to song time.
+- **Riff and run trainer** (Exercises): plays a run slowed down, records your answer, and checks every note (`rnrPitch` reads pitch every 8 ms, `rnrCheck` lines it up with the notes). 80% right speeds it up by 10; two misses in a row slow it down. Runs come from a ready-made list or from the loaded song.
+- **Show rehearsal** (Sing › Song): your songs back to back. The report compares each song with your usual score for it, and only says your voice got tired when it knows those usual scores. `shwOrder` suggests an order.
+
 ## Vocal studio
 
 Sing › **Vocal studio** (also reached from a take's **Effects, pitch touch-up and harmonies** button). Add any audio file, the song
@@ -111,6 +117,8 @@ then 1.2 dots per pixel) and the sharp one back after 20 smooth seconds. The cha
 about 5 when it isn't on the screen; movement follows time, not pictures (`ease`). The same place has **Keep the screen on while I sing or play**. Menu › **Backup** saves a `.zip` with your progress and,
 as normal audio files, your notebook recordings and looper layers; without recordings it is a small `.json`.
 
+**Check this device's speed** (same menu) runs a 6-second test, picks the chart sharpness that suits the device, and gives a result to copy. **Text and buttons** makes everything bigger on phones and tablets (it lays the page out for a narrower screen; computers use Ctrl and +), and **Stronger contrast** brightens small text and lines. All three belong to the device (`pmx-` keys).
+
 ## Tests
 
 The app is just `index.html` and needs no build. The checks in `tests/` load the real code out of it:
@@ -129,6 +137,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/vocal.test.js`: pitch touch-up fixes off notes at every voice height and leaves in-tune singing alone, effects match in loudness, harmonies land on time, automatic harmonies stay in the key, one line can be re-sung and undone, trim and fades, the mix is kept and backed up.
 - `tests/match.test.js`: loose takes land on the original's timing and notes in the singer's own key, ad-libs and different songs are left alone, before / after, the Compare button, the report on each line, and the line-by-line compare.
 - `tests/pace.test.js`: chart sharpness on slow devices, how often the chart is drawn, and leaving Lite mode again.
+- `tests/newfive.test.js`: then and now, the riff trainer, show rehearsal, the speed check, bigger text and contrast.
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
