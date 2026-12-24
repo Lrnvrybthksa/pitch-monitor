@@ -25,7 +25,7 @@ function loadEngine(opts) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   /* setTimeout runs at once: the app only uses it here to let the page breathe between chunks */
   const api = new Function("a4", "clamp", "setTimeout", "prefs",
-    code + ";return { yin: yin, yinConf: function () { return yinConf; }, yinDiff: yinDiff, yinCands: yinCands," +
+    code + ";return { yin: yin, yinConf: function () { return yinConf; }, yinDiff: yinDiff, octLow: octLow, yinCands: yinCands," +
     " centerOnly: centerOnly, analyzeBuffer: analyzeBuffer, analyzeCore: analyzeCore, aisSplit: aisSplit };")(440, clamp, (f) => f(), prefs);
   api.prefs = prefs;
   return api;

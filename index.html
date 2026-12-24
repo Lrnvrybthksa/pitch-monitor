@@ -2289,6 +2289,16 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return d;
   }
   var yinConf = 0;
+  /* Is the real note an octave below f? A voice (or horn) can sing the 2nd overtone 20 dB louder than the note itself, so the
+     note seems an octave higher. The lower note then still shows its own overtones (1, 3, 5 x f/2) as clear peaks; a real
+     high note has nothing there but noise. Two of the three must stand 10 dB above the gaps around them. */
+  function octLow(x, sr, f) {
+    var n = x.length, lo = f / 2, i, k, top = 0.45 * sr; if (lo < 60 || n / sr < 4 / lo) return false;
+    function at(q) { if (q > top) return 0; var w = 2 * Math.PI * q / sr, c = 2 * Math.cos(w), wn = 2 * Math.PI / n, cw = 2 * Math.cos(wn), h1 = Math.cos(-wn), h0 = 1, s1 = 0, s2 = 0, v, h; for (i = 0; i < n; i++) { v = x[i] * (1 - h0) + c * s1 - s2; s2 = s1; s1 = v; h = cw * h0 - h1; h1 = h0; h0 = h; } return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)); }
+    var ev = Math.max(at(f), at(2 * f)), hit = 0, seen = 0;
+    for (k = 1; k <= 5 && hit < 2 && hit + (7 - k) / 2 >= 2; k += 2) { var a = at(k * lo); if (a > 0.03 * ev && a > 3.2 * Math.max(at((k - 0.5) * lo), at((k + 0.5) * lo))) hit++; }
+    return hit >= 2;
+  }
   function yin(x, sr, thr, loose) {
     thr = thr || 0.15;
     var W = x.length >> 1;
@@ -2306,6 +2316,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     if (t < 0 && loose) { var bm = 1; for (tau = Math.max(2, tauMin); tau <= tauMax; tau++) if (c[tau] < bm) { bm = c[tau]; t = tau; } if (bm > loose) t = -1; }
     if (t < 0) return 0;
+    /* a clearly better fit one octave down, with the lower note's own overtones there: that's the note */
+    for (var up = 0; up < 2 && 2 * t + 3 <= tauMax; up++) { var t2 = 2 * t, q2; for (q2 = 2 * t - 3; q2 <= 2 * t + 3; q2++) if (c[q2] < c[t2]) t2 = q2; if (c[t2] < 0.8 * c[t] && octLow(x, sr, 2 * sr / t2)) t = t2; else break; }
     yinConf = c[t];
     var a = c[t - 1], b = c[t], g = c[t + 1 <= tauMax ? t + 1 : t];
     var denom = a + g - 2 * b;
@@ -6660,7 +6672,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     for (t = tMin; t <= tMax; t++) {
       if (c[t] < c[t - 1] && c[t] <= c[t + 1] && c[t] < 0.75) {
         var a = c[t - 1], b = c[t], g = c[t + 1], den = a - 2 * b + g, sh = den ? 0.5 * (a - g) / den : 0;
-        out.push({ f: sr / (t + clamp(sh, -1, 1)), d: b });
+        out.push({ f: sr / (t + clamp(sh, -1, 1)), d: b, r: b });
       }
     }
     /* among dips about as deep as the best one, each later (lower) dip pays a little, so a true high note isn't lost to its
@@ -6681,7 +6693,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         peaks.slice(0, 2).forEach(function (pk) {
           if (pk.s < 0.6 * smax || out.some(function (o) { return Math.abs(1200 * Math.log2(o.f / pk.f)) < 60; })) return;
           var tt = Math.round(sr / pk.f); if (tt < 2 || tt > tMax) return;
-          out.push({ f: pk.f, d: c[tt] + 0.12 });
+          out.push({ f: pk.f, d: c[tt] + 0.12, r: c[tt] });
         });
         out.forEach(function (o) {
           var rel = Math.max(0, vxSal(mag, o.f, sr)) / smax;
@@ -6689,6 +6701,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         });
       }
     }
+    /* a guess whose octave below is also on the list, and really has the lower note's overtones, steps back */
+    out.forEach(function (o) { var l = null; out.forEach(function (q) { if (Math.abs(1200 * Math.log2(o.f / q.f) - 1200) < 90 && (!l || q.r < l.r)) l = q; }); if (l && o.d < 0.9 && l.d < o.d + 0.6 && l.r < 0.85 * o.r && octLow(x, sr, 2 * l.f)) o.up = l; });
+    out.forEach(function (o) { if (o.up) { o.d = Math.max(o.d, o.up.d) + 0.35; delete o.up; } });
     out.sort(function (p, q) { return p.d - q.d; });
     return out.slice(0, 6);
   }
@@ -6953,7 +6968,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         };
       };
       var src = "var YD = {};\nvar VX = { re: new Float64Array(1024), im: new Float64Array(1024), mag: new Float32Array(513), win: null };\n" +
-        [clamp, yinFFT, yinDiff, vxSpectrum, vxSal, yinCands, centerCore, thinCore].map(String).join("\n") + "\n(" + main + ")();\n";
+        [clamp, yinFFT, yinDiff, vxSpectrum, vxSal, octLow, yinCands, centerCore, thinCore].map(String).join("\n") + "\n(" + main + ")();\n";
       var u = URL.createObjectURL(new Blob([src], { type: "text/javascript" })), hc = navigator.hardwareConcurrency || 2, N = Math.max(1, Math.min(4, hc - 1)), ws = [];
       for (var i = 0; i < N; i++) {
         var w = new Worker(u); w.busy = null;
@@ -16777,6 +16792,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* a clearly loud sound with a smeared shape (split-out vocals, a speaker, a big room): accept the best match anyway */
     if (!f) f = yin(b, sr, thr, !prefs.lf && lvl > gateLvl() * 4 ? 0.45 : 0);
     lastF = f;
+    /* about an octave under your settled note, with the low note's own overtones there: a real drop, no need to wait */
+    LVX.low = f > 0 && GG.sM != null && 69 + 12 * Math.log2(f / a4) < GG.sM - 10 && octLow(b, sr, 2 * f);
     return f;
   }
   /* ignore sudden huge jumps (an octave mistake, a breath, an "s") unless they last about 80 ms */
@@ -16795,7 +16812,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       if (oc !== 0 && Math.abs(d - oc * 12) < 1.3 && Math.abs(oc) <= 2) {
         GG.oct = GG.oct && GG.oct.oc === oc && now - GG.oct.last < 120 ? GG.oct : { oc: oc, t0: now };
         GG.oct.last = now;
-        if (now - GG.oct.t0 < 200) { var mf = m - oc * 12; GG.last = { t: now, m: mf }; return f * Math.pow(2, -oc); }
+        if (now - GG.oct.t0 < (oc < 0 && LVX.low ? 30 : 200)) { var mf = m - oc * 12; GG.last = { t: now, m: mf }; return f * Math.pow(2, -oc); }
         GG.oct = null; GG.h = []; GG.last = { t: now, m: m }; GG.pend = []; recent = []; psm = null; ggKeep(now, m); return f;
       }
       GG.oct = null;
@@ -19514,7 +19531,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
   }
   /* ---------- analysis cache: the notes found in a file are kept, so picking it again opens instantly ---------- */
-  var AN_V = "a2";
+  var AN_V = "a3";
   function analyzeCached(file, buf, onProgress) {
     var fid = fileId(file); if (!fid) return analyzeBuffer(buf, onProgress);
     var key = fid + "|" + AN_V + (prefs.anVox === false ? "-mix" : prefs.anSep === "ai" ? "-ai" : "");
