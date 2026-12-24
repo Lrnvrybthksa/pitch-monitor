@@ -29,6 +29,11 @@ recaps are written each week and can be read aloud. In exercises that wait for y
 (63-77 MB each, kept in the `pm-models` cache, removable) that run on the device in a worker with onnxruntime-web and phonemizer.
 Sentences already made are kept (`pm-voice`, up to 300). If one isn't ready in about 2.5 seconds, the device's own voice says it.
 
+**On the page you're on.** The coach's round button has *Check this page*. In Compare (also the *Coach me on this* button) it goes through
+the cover line by line: `pgRun` uses the same listening as Match the original, `pgWhy` turns each line into what happened and what to do,
+the lines are marked on the map, and each can be looped as the original, the recording, or the recording corrected. *Guide me* plays them in
+turn, then listens to you sing the line (`pgTry`, `pgRate`; nothing is recorded). Other pages: `pgLook`.
+
 ## Words, and voice commands
 **Coach › Skills › Vowels** checks the vowel itself, not the pitch. Sing five vowels once so it knows the size of your voice, then type a
 word or a line: it says which vowel to hold (Spanish by its spelling rules, English from a list of common song words; it asks about words
