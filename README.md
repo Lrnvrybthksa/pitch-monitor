@@ -7,6 +7,14 @@ It then opens full-screen like an app and works with no internet. It opens strai
 new version behind the scenes; when there is one it offers **Refresh now**. Instrument sounds are saved the first time
 you use them. Things that need the internet still do: YouTube, and the first download of the AI vocal splitter.
 The offline part is `sw.js`; add `?nosw` to the address to run without it.
+## Song cards
+
+Compare keeps a card per song (`SGC`, `sgc…`, saved as `pm.cards` and in backups): the original, a backing track, and every cover with its
+score. The score is the app's song score on fixed settings (`sgcScore`), so the options on the page don't change it. A pair that doesn't
+sound like the same song isn't added unless you say so. The files themselves live with the recent ones (IndexedDB `pitchy-files`, not in
+backups): the original, the backing, the best cover and the last three are always kept. A card can open a cover in Vocal studio, lined up
+with the backing and matched to the original.
+
 ## Song map and coach
 In Sing › Song, after a song is charted: **Song map and coach** shows the song as a strip of parts. Tap a part to jump
 there, drag the handles between parts to move them, add a marker where the song is now, rename parts. The map is saved

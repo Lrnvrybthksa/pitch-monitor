@@ -488,6 +488,13 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
 
   <section class="panel" id="panel-compare" hidden>
     <p class="small" style="margin:0 0 6px">Compare your cover with the original: load both vocal files, and the app lines them up and draws both pitch lines on one map.</p>
+    <details class="builder" id="sg-box" style="margin:0 0 8px"><summary><span><b>🎵 My songs</b> · <span id="sg-sum"></span></span></summary>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+        <p class="small" id="sg-msg" role="status" style="margin:0"></p>
+        <div id="sg-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        <label class="fld">Start a song card from a recent file<select id="sg-new"></select></label>
+      </div>
+    </details>
     <div class="row">
       <label class="filebtn" style="flex:1">1. Original vocals<input type="file" id="cp-f1" accept="audio/*"></label>
       <label class="filebtn" style="flex:1">2. My cover<input type="file" id="cp-f2" accept="audio/*"></label>
@@ -523,6 +530,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       <label class="small" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cp-dragc"> Drag on the map moves my cover (instead of scrolling)</label>
       <p class="small" style="margin:0;opacity:.8">Positive = your singing comes later in your recording than in the original; negative = sooner. The slider reaches as far as the longer file.</p>
 </div></details>
+      <div id="sg-now" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px"></div>
       <button type="button" class="big" id="cp-coachgo" style="position:static">🎓 Coach me on this</button>
       <div id="cp-coach" hidden style="border:2px solid var(--accent);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px"></div>
 <details class="builder fold" id="cp-f-stats" data-open="1" style="margin:0"><summary><b>Stats</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
@@ -1506,6 +1514,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       <button type="button" class="ghost" id="vf-song" style="flex:1 1 140px">Use the song I have open</button>
       <button type="button" class="ghost" id="vf-take" style="flex:1 1 140px">Use my last take</button>
     </div>
+    <details class="mini" id="vf-recbox" hidden><summary><b>Add a recent file</b></summary><div id="rc-vfx" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0"></div></details>
     <div id="vf-meter" hidden style="height:10px;border-radius:5px;background:var(--line);overflow:hidden"><div id="vf-lvl" style="height:100%;width:0;background:var(--good)"></div></div>
     <p class="small" id="vf-msg" role="status" style="margin:0">Wear headphones when you record over music, so the mic only hears you.</p>
     <div class="row" id="vf-urow" hidden style="flex-wrap:nowrap;gap:6px"><button type="button" class="ghost" id="vf-undo" style="flex:1;min-width:0">↩ Undo</button><button type="button" class="ghost" id="vf-redo" style="flex:1;min-width:0">↪ Redo</button></div>
@@ -7176,7 +7185,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
           .then(function (r) { if (which === "a") CP.beat = null; CP.segCache = {}; CP.loop = null; CP[which] = { buf: buf, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), file: file }; CP["t" + which] = r.track; CP.hop = r.hop; });
       })
       .then(function () {
-        CP.warp = null; pgClear();
+        CP.warp = null; pgClear(); SGC.cur = null; SGC.odd = false; sgcNow();
         if (!CP.ta || !CP.tb) { $("cp-msg").textContent = (CP.ta ? "Original" : "Cover") + " ready. Now load " + (CP.ta ? "your cover." : "the original."); return; }
         cpLagRange(); if (!cpApplyRestore()) cpAlign(true);
         $("cp-main").hidden = false;
@@ -7192,16 +7201,17 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* coarse pass over every possible offset (whole song) at 0.1 s, then the fine pass near the best one */
     var D = 10;
     function coarse(X) { var o = [], k, q, v; for (k = 0; k < X.length; k += D) { v = []; for (q = k; q < Math.min(X.length, k + D); q++) if (X[q] != null) v.push(X[q]); o.push(v.length >= D / 2 ? median(v) : null); } return o; }
-    var cA = coarse(A), cB = coarse(B), cbest = -1, cl = 0, Lc, s3, ii, jj, dd;
+    var cA = coarse(A), cB = coarse(B), cbest = -1, cl = 0, Lc, s3, ii, jj, dd, KH = new Float32Array(12), ks = 0, kq, kv;   /* ks: sung this many half steps away; the same key wins unless another fits clearly better */
     for (Lc = -cA.length; Lc <= cB.length; Lc++) {
-      s3 = 0;
-      for (ii = 0; ii < cA.length; ii++) { jj = ii + Lc; if (jj < 0 || jj >= cB.length || cA[ii] == null || cB[jj] == null) continue; dd = Math.abs((((cB[jj] - cA[ii]) % 12) + 18) % 12 - 6); s3 += dd < 0.6 ? 1 : dd < 1.5 ? 0.3 : 0; }
-      if (s3 > cbest) { cbest = s3; cl = Lc; }
+      s3 = 0; KH.fill(0);
+      for (ii = 0; ii < cA.length; ii++) { jj = ii + Lc; if (jj < 0 || jj >= cB.length || cA[ii] == null || cB[jj] == null) continue; dd = Math.abs((((cB[jj] - cA[ii]) % 12) + 18) % 12 - 6); s3 += dd < 0.6 ? 1 : dd < 1.5 ? 0.3 : 0; KH[((Math.round(cB[jj] - cA[ii]) % 12) + 12) % 12]++; }
+      if (s3 > cbest) { cbest = s3; cl = Lc; ks = 0; }
+      for (kq = 1; kq < 12; kq++) { kv = 0.88 * (KH[kq] + 0.3 * (KH[kq - 1] + KH[(kq + 1) % 12])); if (kv > cbest) { cbest = kv; cl = Lc; ks = kq; } }
     }
     var C0 = cl * D; R = 30;
     function score(L) {
       var s2 = 0;
-      for (i = 0; i < n; i += sub) { j = i + L; if (j < 0 || j >= B.length || A[i] == null || B[j] == null) continue; var d = Math.abs((((B[j] - A[i]) % 12) + 18) % 12 - 6); s2 += d < 0.6 ? 1 : d < 1.5 ? 0.3 : 0; }
+      for (i = 0; i < n; i += sub) { j = i + L; if (j < 0 || j >= B.length || A[i] == null || B[j] == null) continue; var d = Math.abs((((B[j] - A[i] - ks) % 12) + 18) % 12 - 6); s2 += d < 0.6 ? 1 : d < 1.5 ? 0.3 : 0; }
       return s2;
     }
     for (L = C0 - R; L <= C0 + R; L += step) { sc = score(L); if (sc > best) { best = sc; bl = L; } }
@@ -7224,7 +7234,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     $("cp-offv").textContent = (CP.lag >= 0 ? "+" : "") + CP.lag.toFixed(2) + " s";
     $("cp-tolc-w").hidden = $("cp-tol").value !== "c";
     if ($("cp-warp").checked && !CP.warp) { $("cp-msg").textContent = "Following your timing…"; CP.warp = cpWarp(); }
-    cpStats(); cpDraw();
+    cpStats(); cpDraw(); sgcLater();
   }
   function cpStats() { return cpHeld(cpStats0, this, arguments); }
   function cpStats0() {
@@ -9831,7 +9841,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { wd: function () { return { WD: WD, VC: VCM, CO: CO, ex: ex, song: song, vcDo: vcDo, vcRender: vcRender, wdFit: wdFit, wdTick: wdTick, vcPush: vcPush }; }, fb: function () { return { meDelta: meDelta, meVerdict: meVerdict, coAfterSession: coAfterSession, COS: COS, coCard: coCard, dKey: dKey }; }, n5: function () { return { TWN: TWN, twnAll: twnAll, twnSpan: twnSpan, twnSpots: twnSpots, twnMap: twnMap, RNR: RNR, rnrCheck: rnrCheck, rnrPitch: rnrPitch, rnrNext: rnrNext, SHW: SHW, shwReport: shwReport, shwOrder: shwOrder, spkJudge: spkJudge, song: song }; }, me: function () { return { CO: CO, DP: DP, rules: ME_RULES, meRead: meRead, meProg: meProg, meRun: meRun, mePasses: mePasses, meBuild: meBuild, meCheck: meCheck, meCk: meCk, meText: meText, clText: clText, clInstructions: clInstructions, coContext: coContext, dpRender: dpRender, coSave: coSave, bkMix: bkMix }; }, co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { PGC: PGC, CP: CP, pgRun: pgRun, pgWhy: pgWhy, pgRate: pgRate, pgBase: pgBase, VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine, vfBeat: vfBeat, vfMv: vfMv, vfTab: vfTab, vfDuck: vfDuck, vfGates: vfGates, vfChain: vfChain, vfCards: vfCards, PIT: PIT, vfpP: vfpP, vfpAt: vfpAt, vfpWin: vfpWin, vfuGo: vfuGo, vfmSwitch: vfmSwitch, vfxSet: vfxSet, bufToWav: bufToWav, vfGet: vfGet, vfPut: vfPut, vfTidy: vfTidy, vfP: vfP, vfSave: vfSave, MYFX: MYFX }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { wd: function () { return { WD: WD, VC: VCM, CO: CO, ex: ex, song: song, vcDo: vcDo, vcRender: vcRender, wdFit: wdFit, wdTick: wdTick, vcPush: vcPush }; }, fb: function () { return { meDelta: meDelta, meVerdict: meVerdict, coAfterSession: coAfterSession, COS: COS, coCard: coCard, dKey: dKey }; }, n5: function () { return { TWN: TWN, twnAll: twnAll, twnSpan: twnSpan, twnSpots: twnSpots, twnMap: twnMap, RNR: RNR, rnrCheck: rnrCheck, rnrPitch: rnrPitch, rnrNext: rnrNext, SHW: SHW, shwReport: shwReport, shwOrder: shwOrder, spkJudge: spkJudge, song: song }; }, me: function () { return { CO: CO, DP: DP, rules: ME_RULES, meRead: meRead, meProg: meProg, meRun: meRun, mePasses: mePasses, meBuild: meBuild, meCheck: meCheck, meCk: meCk, meText: meText, clText: clText, clInstructions: clInstructions, coContext: coContext, dpRender: dpRender, coSave: coSave, bkMix: bkMix }; }, co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { PGC: PGC, CP: CP, pgRun: pgRun, pgWhy: pgWhy, pgRate: pgRate, pgBase: pgBase, VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine, vfBeat: vfBeat, vfMv: vfMv, vfTab: vfTab, vfDuck: vfDuck, vfGates: vfGates, vfChain: vfChain, vfCards: vfCards, PIT: PIT, SGC: SGC, sgcScore: sgcScore, sgcKeep: sgcKeep, recentRemember: recentRemember, sgcTidy: sgcTidy, vfpP: vfpP, vfpAt: vfpAt, vfpWin: vfpWin, vfuGo: vfuGo, vfmSwitch: vfmSwitch, vfxSet: vfxSet, bufToWav: bufToWav, vfGet: vfGet, vfPut: vfPut, vfTidy: vfTidy, vfP: vfP, vfSave: vfSave, MYFX: MYFX }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -19360,19 +19370,19 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function mb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
   /* remember a picked file (keeps a copy of it on this device; the 15 most recent stay, plus ⭐ kept ones) */
   function recentRemember(file) {
-    if (!file || !file.size) return;
+    if (!file || !file.size) return Promise.resolve();
     var id = file.name + "|" + file.size;
     if (navigator.storage && navigator.storage.persist && !FDB.asked) { FDB.asked = true; try { navigator.storage.persist(); } catch (e) {} }
-    fdbGet("recent", id).then(function (old) {
+    return fdbGet("recent", id).then(function (old) {
       var rec = { id: id, name: file.name, size: file.size, type: file.type, at: Date.now(), blob: file, kind: old && old.kind, kindAuto: old ? old.kindAuto : null, label: old && old.label, pin: old && old.pin, folder: old && old.folder };
       if (!rec.kind && !rec.kindAuto) rec.kindAuto = fileKindByName(file.name);
       return fdbPut("recent", rec);
     }).then(function () {
-      return fdbAll("recent").then(function (all) { all.sort(function (a, b) { return b.at - a.at; }); var un = all.filter(function (r) { return !r.pin && !r.folder; }); return Promise.all(un.slice(15).map(function (r) { fdbDel("an", r.id + "|" + AN_V); return fdbDel("recent", r.id); })); });
+      return fdbAll("recent").then(function (all) { all.sort(function (a, b) { return b.at - a.at; }); var KP = sgcKeep(), un = all.filter(function (r) { return !r.pin && !r.folder && !KP[r.id]; }); return Promise.all(un.slice(15).map(function (r) { fdbDel("an", r.id + "|" + AN_V); return fdbDel("recent", r.id); })); });
     }).then(recentRender, function () {});
   }
   function recentFile(id) { return fdbGet("recent", id).then(function (r) { if (!r) throw new Error("gone"); fdbPut("recent", Object.assign({}, r, { at: Date.now() })).then(recentRender); return new File([r.blob], r.name, { type: r.type || r.blob.type }); }); }
-  var RECENT_SLOTS = [["rc-song", function (f) { songLoadFile(f); }, ["vocals", "mix"]], ["rc-bt", function (f) { btAdd([f]); }, ["backing", "stem"]], ["rc-cp1", function (f) { cpStop(); cpLoad("a", f); }, ["vocals", "mix"]], ["rc-cp2", function (f) { cpStop(); cpLoad("b", f); }, ["take"]]];
+  var RECENT_SLOTS = [["rc-song", function (f) { songLoadFile(f); }, ["vocals", "mix"]], ["rc-bt", function (f) { btAdd([f]); }, ["backing", "stem"]], ["rc-cp1", function (f) { cpStop(); cpLoad("a", f); }, ["vocals", "mix"]], ["rc-cp2", function (f) { cpStop(); cpLoad("b", f); }, ["take"]], ["rc-vfx", function (f, r) { if (VF.rec || VF.busy) { vfMsg("One moment, or stop recording first."); return; } vfStop(); vfMsg("Opening…"); vfLoad().then(function () { return vfAddFile(f, Object.assign({ name: (r.label || f.name.replace(/\.[^.]+$/, "")).slice(0, 40) }, recKind(r) === "other" ? {} : { kind: recKind(r) === "vocals" || recKind(r) === "take" ? "voice" : "music" })); }).then(function (T) { if (T) vfMsg("Added “" + T.name + "”. Pick an effect on its card, then tap Play."); }); }, ["take", "vocals"]]], RC_ALL = {};
   var FKIND = { vocals: ["🎤", "Vocals"], backing: ["🎸", "Backing / instrumental"], mix: ["🎵", "Full mix"], take: ["🙋", "My take"], stem: ["🥁", "Stem (bass, drums…)"], other: ["📄", "Other"] };
   /* guess what a file is from its name */
   function fileKindByName(n) {
@@ -19398,7 +19408,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function recFolders(all) { var o = {}; all.forEach(function (r) { if (r.folder) o[r.folder] = 1; }); return Object.keys(o).sort(); }
   function recentRender() {
     fdbAll("recent").then(function (all) {
-      all.sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at; });
+      all.sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at; }); SGC.rec = all; sgcRender(); $("vf-recbox").hidden = !all.length;
       RECENT_SLOTS.forEach(function (sl) {
         var box = $(sl[0]); if (!box) return;
         box.innerHTML = ""; box.hidden = !all.length;
@@ -19407,12 +19417,13 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         if (FN.length) { var fr = document.createElement("div"); fr.className = "rc-fold"; fr.style.cssText = "flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px"; [""].concat(FN).forEach(function (n) { var fb = document.createElement("button"); fb.type = "button"; fb.className = "ghost"; fb.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 10px;font-size:12px" + (n === cf ? ";background:var(--accent);color:var(--accent-ink)" : ""); fb.setAttribute("aria-pressed", String(n === cf)); fb.textContent = n ? "📁 " + n : "All"; fb.addEventListener("click", function () { prefs.recFold = n; savePrefs(); recentRender(); }); fr.appendChild(fb); }); box.appendChild(fr); }
         var pref = sl[2], list = all.filter(function (r) { return !cf || r.folder === cf; }).sort(function (a, b) { var pa = pref.indexOf(recKind(a)) >= 0 ? 0 : 1, pb = pref.indexOf(recKind(b)) >= 0 ? 0 : 1; return pa - pb || (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.at - a.at; });
         var cap = document.createElement("span"); cap.className = "small"; cap.style.opacity = ".8"; cap.textContent = "Recent:"; box.appendChild(cap);
-        list.forEach(function (r) {
+        var more = list.length - 15; (RC_ALL[sl[0]] || more < 2 ? list : list.slice(0, 15)).forEach(function (r) {
           var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" + (pref.indexOf(recKind(r)) < 0 ? ";opacity:.6" : "");
           b.textContent = FKIND[recKind(r)][0] + " " + (r.pin ? "⭐" : "") + (r.label || r.name.replace(/\.[^.]+$/, "")).slice(0, 28); b.title = FKIND[recKind(r)][1] + " · " + r.name + " · " + mb(r.size) + " · " + new Date(r.at).toLocaleString();
-          b.addEventListener("click", function () { recentFile(r.id).then(sl[1], function () { recentRender(); }); });
+          b.addEventListener("click", function () { recentFile(r.id).then(function (f) { sl[1](f, r); }, function () { recentRender(); }); });
           box.appendChild(b);
         });
+        if (more >= 2) { var mo = document.createElement("button"); mo.type = "button"; mo.className = "ghost"; mo.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px"; mo.textContent = RC_ALL[sl[0]] ? "Show fewer" : "Show " + more + " more"; mo.addEventListener("click", function () { RC_ALL[sl[0]] = !RC_ALL[sl[0]]; recentRender(); }); box.appendChild(mo); }
         var og = document.createElement("button"); og.type = "button"; og.className = "ghost"; og.style.cssText = "flex:0 0 auto;width:auto;min-height:0;padding:5px 9px;font-size:12px"; og.textContent = "Organize…";
         og.addEventListener("click", function () { recentOrganize(box, all); });
         box.appendChild(og);
@@ -19422,7 +19433,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function recentOrganize(box, all) {
     var ex = box.querySelector(".rc-org"); if (ex) { ex.remove(); return; }
     var pnl = document.createElement("div"); pnl.className = "rc-org"; pnl.style.cssText = "flex:1 1 100%;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:4px";
-    pnl.innerHTML = '<p class="small" style="margin:0">Your last 15 files (⭐ ones and files in a folder are kept even when older). Set what each file is, put it in a folder (one per song works well), rename it, or remove it. ⚡ = notes already found (opens instantly).</p>';
+    pnl.innerHTML = '<p class="small" style="margin:0">Your last 15 files (⭐ ones, files in a folder and what your song cards need are kept even when older). Set what each file is, put it in a folder (one per song works well), rename it, or remove it. ⚡ = notes already found (opens instantly).</p>';
     fdbAll("an").then(function (an) {
       var have = {}; an.forEach(function (x) { have[x.fid] = 1; });
       all.forEach(function (r) {
@@ -19441,8 +19452,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         fs2.addEventListener("change", function () { if (this.value !== "+") { setF(this.value); return; } var ni = document.createElement("input"); ni.type = "text"; ni.maxLength = 30; ni.placeholder = "Folder name, then Enter"; ni.className = "rc-fnew"; ni.style.cssText = "grid-column:1 / -1;font-size:14px;padding:8px"; fs2.hidden = true; row.appendChild(ni); ni.focus(); var fin = false, ok = function () { if (fin) return; fin = true; var n = ni.value.trim(); ni.remove(); fs2.hidden = false; if (n) setF(n); else fill(); }; ni.addEventListener("change", ok); ni.addEventListener("blur", ok); ni.addEventListener("keydown", function (e) { if (e.key === "Enter") ok(); }); });
         row.appendChild(nmI); row.appendChild(ks); row.appendChild(pin); row.appendChild(del); row.appendChild(fs2); pnl.appendChild(row);
       });
-      var cl = document.createElement("button"); cl.type = "button"; cl.className = "ghost"; cl.style.cssText = "align-self:flex-start;padding:4px 10px;font-size:12px"; cl.textContent = "Clear all (keeps ⭐ and folders)";
-      cl.addEventListener("click", function () { Promise.all(all.filter(function (r) { return !r.pin && !r.folder; }).map(function (r) { fdbDel("an", r.id + "|" + AN_V); return fdbDel("recent", r.id); })).then(recentRender); });
+      var cl = document.createElement("button"); cl.type = "button"; cl.className = "ghost"; cl.style.cssText = "align-self:flex-start;padding:4px 10px;font-size:12px"; cl.textContent = "Clear all (keeps ⭐, folders and song cards)";
+      cl.addEventListener("click", function () { Promise.all(all.filter(function (r) { return !r.pin && !r.folder && !sgcKeep()[r.id]; }).map(function (r) { fdbDel("an", r.id + "|" + AN_V); return fdbDel("recent", r.id); })).then(recentRender); });
       var dn = document.createElement("button"); dn.type = "button"; dn.className = "ghost rc-done"; dn.style.cssText = cl.style.cssText; dn.textContent = "Done"; dn.addEventListener("click", recentRender); pnl.appendChild(cl); pnl.appendChild(dn); box.appendChild(pnl);
     });
   }
@@ -19469,6 +19480,112 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       });
     });
   }
+
+  /* ---------- song cards: an original, its backing, and every cover of it with its score. Files live with the recent ones ----------
+     card: { id, n name, o original's file, b backing's file, c: covers { id file, n, d first compared, u last, s score, p parts, r right notes, w each 5 s, k key, l lag, oc octave } } */
+  var SGC = { d: store.get("pm.cards", {}) || {}, rec: [], open: {}, cur: null, odd: false, t: 0 };
+  function sgcSave() { store.set("pm.cards", SGC.d); }
+  function sgcAll() { return Object.keys(SGC.d).map(function (k) { return SGC.d[k]; }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); }); }
+  function sgcBest(C) { return C.c.reduce(function (a, x) { return x.s != null && (!a || x.s > a.s) ? x : a; }, null); }
+  /* files that stay on the device: the original, the backing, the best cover and the last three (older ones keep their score) */
+  function sgcKeep() { var o = {}; sgcAll().forEach(function (C) { var b = sgcBest(C); [C.o, C.b, b && b.id].concat(C.c.slice(-3).map(function (x) { return x.id; })).forEach(function (i) { if (i) o[i] = 1; }); }); return o; }
+  function sgcTidy(n) { var t = n.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").replace(/[([][^)\]]*(vocal|instrumental|karaoke|official|audio|video|lyric|cover)[^)\]]*[)\]]/ig, " ").replace(/\b(lead |main )?(vocals?|vocales|voz|acapella|a cappella|instrumental|karaoke|original|official|lyrics?)\b/ig, " ").replace(/\s*-\s*(?=-|$)/g, " ").replace(/^[\s\-–.]+|[\s\-–.]+$/g, "").replace(/\s+/g, " "); return (t || n.replace(/\.[^.]+$/, "")).slice(0, 60); }
+  function sgcRec(id) { return SGC.rec.filter(function (r) { return r.id === id; })[0] || null; }
+  function sgcFile(id) { var r = sgcRec(id); return r ? r.label || r.name.replace(/\.[^.]+$/, "") : (id || "").replace(/\|\d+$/, "").replace(/\.[^.]+$/, ""); }
+  function sgcMake(o, n) { var id = "s" + o, C = SGC.d[id]; if (C && C.o === o) return C; if (C) id += "|" + Date.now().toString(36); var nm = n || sgcTidy(sgcFile(o)), i = 2, has = function (q) { return sgcAll().some(function (c) { return c.n === q; }); }, q = nm; while (has(q)) q = nm + " " + i++; return (SGC.d[id] = { id: id, n: q, o: o, b: "", c: [], at: Date.now() }); }
+  /* the same yardstick for every cover, whatever the settings on the page: the app's song score, following the original's time */
+  function sgcScore() {
+    var A = CP.ta, B = CP.tb, h = CP.hop, L = Math.round(CP.lag / h), P = [], i, j; if (!A || !B) return null;
+    for (i = 0; i < A.length; i++) { j = i + L; P.push({ t: i * h, x: j >= 0 && j < B.length && B[j] != null ? B[j] - CP.key : null, r: A[i], s: i * h }); }
+    return scoreTake(P, { kind: "song", oct: true, ref: function (t) { var q = A[Math.round(t / h)]; return q == null ? null : q; } });
+  }
+  function sgcLater() { clearTimeout(SGC.t); SGC.t = setTimeout(sgcNote, 450); }
+  /* after a comparison, or a change to its timing or key: write the score on the song's card */
+  function sgcNote(force) {
+    if (!CP.ta || !CP.tb || !CP.a || !CP.b || !CP.a.file || !CP.b.file) return; var a = fileId(CP.a.file), b = fileId(CP.b.file); if (!a || !b || a === b) return;
+    var all = sgcAll(), C = all.filter(function (x) { return x.o === a; })[0]; if (!C && all.some(function (x) { return x.c.some(function (y) { return y.id === a; }); }) || all.some(function (x) { return x.o === b; })) return;
+    var R = sgcScore(); if (!R || R.score == null) return; var old = C && C.c.filter(function (x) { return x.id === b; })[0];
+    /* a new original with the last song's cover still loaded, or the wrong file: ask first */
+    if (!old && force !== true && (R.right || 0) < 0.4) { SGC.odd = true; SGC.cur = null; sgcNow(); return; }
+    SGC.odd = false; C = C || sgcMake(a); var x = old; if (!x) { x = { id: b, n: "Cover " + (C.c.reduce(function (m, y) { var q = /^Cover (\d+)$/.exec(y.n); return Math.max(m, q ? +q[1] : 0); }, 0) + 1), d: Date.now() }; C.c.push(x); }
+    x.s = R.score; x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; x.k = CP.key; x.l = +CP.lag.toFixed(2); x.oc = $("cp-oct").checked ? 1 : 0; x.u = C.at = Date.now(); SGC.cur = [C.id, x.id]; sgcSave(); sgcNow(); sgcRender();
+    /* a saved comparison or an old file: keep the sound with the others */
+    [CP.a.file, CP.b.file].forEach(function (f) { fdbGet("recent", fileId(f)).then(function (h) { if (!h) recentRemember(f); }, function () {}); });
+  }
+  /* which 5 s parts changed most between two covers: [better, worse], joined when they touch */
+  function sgcDiff(x, y) {
+    var up = [], dn = [], n = Math.min((x.w || "").length, (y.w || "").length), i, add = function (L, i, v) { var q = L[L.length - 1]; if (q && q.b === i) { q.b = i + 1; q.v = Math.max(q.v, v); } else L.push({ a: i, b: i + 1, v: v }); };
+    for (i = 0; i < n; i++) { var a = vzVal(x, i), b = vzVal(y, i); if (a == null || b == null) continue; var d = Math.max(0, a) - Math.max(0, b); if (d >= 0.12) add(up, i, d); else if (d <= -0.12) add(dn, i, -d); }
+    var by = function (p, q) { return q.v - p.v; }; return [up.sort(by), dn.sort(by)];
+  }
+  function sgcBtn(t, fn, css) { var b = mk("button", "width:auto;min-height:0;padding:8px 12px;font-size:14px;" + (css || "flex:0 0 auto"), t); b.type = "button"; b.className = "ghost"; b.addEventListener("click", fn); return b; }
+  function sgcPrev(C, x) { var L = C.c.filter(function (y) { return y.s != null; }), i = L.indexOf(x); return i > 0 ? L[i - 1] : null; }
+  /* on the Compare page: how this cover did next to the one before */
+  function sgcNow() {
+    var h = $("sg-now"), q = SGC.cur, C = q && SGC.d[q[0]], x = C && C.c.filter(function (y) { return y.id === q[1]; })[0]; h.innerHTML = ""; h.hidden = !x && !SGC.odd; h.style.display = h.hidden ? "none" : "flex"; if (h.hidden) return;
+    if (!x) { smallP(h, "These two don't sound like the same song, so I didn't put this on a song card.", "margin:0"); h.appendChild(sgcBtn("Add it anyway", function () { sgcNote(true); })); return; }
+    var P = sgcPrev(C, x), B = sgcBest(C), d = P ? x.s - P.s : 0, n = C.c.filter(function (y) { return y.s != null; }).length, D = P ? sgcDiff(x, P) : [[], []];
+    h.appendChild(mk("b", "overflow-wrap:anywhere", C.n + " · " + x.n)); var sc = mk("div"); sc.innerHTML = scoHTML({ score: x.s, parts: x.p || {} }, "This cover"); h.appendChild(sc);
+    smallP(h, !P ? "Your first scored cover of this song. The next one shows up next to it." : (d > 0 ? "Up " + d + " from " + P.n + "." : d < 0 ? "Down " + -d + " from " + P.n + "." : "The same as " + P.n + ".") + (B === x && n > 1 && d ? " Your best one yet! 🎉" : B !== x ? " Your best is " + B.n + " with " + B.s + "." : ""), "margin:0");
+    [["Better than last time:", D[0], "var(--good)"], ["Slipped a bit:", D[1], "var(--warn)"]].forEach(function (k) { if (!k[1].length) return; var w = mk("div", "display:flex;flex-wrap:wrap;gap:6px;align-items:center"); smallP(w, k[0], "margin:0;flex:1 1 100%"); k[1].slice(0, 3).forEach(function (z) { var b = sgcBtn(fmt(z.a * 5) + "–" + fmt(z.b * 5), function () { cpGoSpot({ t: z.a * 5, len: (z.b - z.a) * 5, note: k[2] === "var(--good)" ? "better than last time" : "slipped since last time" }); $("cp-main").scrollIntoView({ block: "start", behavior: "smooth" }); }); b.style.borderLeft = "4px solid " + k[2]; w.appendChild(b); }); h.appendChild(w); });
+    h.appendChild(sgcBtn("All my covers of this song", function () { SGC.open = {}; SGC.open[C.id] = 1; $("sg-box").open = true; sgcRender(); $("sg-box").scrollIntoView({ block: "start", behavior: "smooth" }); }, "width:100%"));
+  }
+  /* the scores in the order they were first compared; one line, each point named */
+  function sgcSpark(C) {
+    var L = C.c.filter(function (x) { return x.s != null; }).slice(-12), n = L.length, W = 320, H = 96, v = L.map(function (x) { return x.s; }), lo = Math.max(0, Math.min.apply(null, v) - 8), hi = Math.min(100, Math.max.apply(null, v) + 8), B = sgcBest(C), X = function (i) { return n < 2 ? W / 2 : 22 + i * (W - 44) / (n - 1); }, Y = function (q) { return 72 - (q - lo) / Math.max(1, hi - lo) * 48; };
+    var g = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;max-width:520px;display:block" role="img" aria-label="Scores of your covers: ' + v.join(", ") + '"><line x1="10" x2="' + (W - 10) + '" y1="76" y2="76" stroke="var(--line)"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="' + L.map(function (x, i) { return X(i).toFixed(1) + "," + Y(x.s).toFixed(1); }).join(" ") + '"/>';
+    L.forEach(function (x, i) { var lab = n <= 7 || i === n - 1 || i === 0 || x === B; g += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(x.s).toFixed(1) + '" r="5" fill="' + (x === B ? "var(--good)" : "var(--accent)") + '" stroke="var(--panel)" stroke-width="2"/>' + (lab ? '<text x="' + X(i).toFixed(1) + '" y="' + (Y(x.s) - 10).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">' + x.s + (x === B && n > 1 ? "★" : "") + '</text><text x="' + X(i).toFixed(1) + '" y="91" text-anchor="middle" font-size="11" fill="var(--muted)">' + (n <= 7 ? new Date(x.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : i ? (x === L[n - 1] ? "now" : "") : "first") + "</text>" : ""); }); return g + "</svg>";
+  }
+  function sgcMsg(t) { $("sg-msg").textContent = t; }
+  /* both files at once; the timing and key found before are used again */
+  function sgcCompare(C, x) {
+    if (!sgcRec(C.o) || !sgcRec(x.id)) { sgcMsg("One of the two files isn't on this device any more."); return Promise.resolve(); } cpStop(); pgClear(); if (mode !== "compare") goTab("compare");
+    var has = CP.a && CP.ta && fileId(CP.a.file) === C.o; CP.tb = null; CP.b = null; if (!has) { CP.ta = null; CP.a = null; } CP.restore = null; $("cp-main").hidden = true; $("cp-msg").textContent = "Opening “" + C.n + "”…"; $("cp-msg").scrollIntoView({ block: "center", behavior: "smooth" });
+    return (has ? Promise.resolve() : recentFile(C.o).then(function (f) { return cpLoad("a", f); })).then(function () { return recentFile(x.id); }).then(function (f) { if (x.s != null) CP.restore = { card: 1, lag: x.l, key: x.k, oct: x.oc }; return cpLoad("b", f); }).then(null, function () { $("cp-msg").textContent = "Couldn't open those files."; });
+  }
+  /* a new mix in Vocal studio with this cover, the original singer to match to, and the backing track, all lined up */
+  function sgcStudio(C, x) {
+    if (VF.rec || VF.busy) { sgcMsg("Vocal studio is still working. Try again in a moment."); return Promise.resolve(); } var o = sgcRec(C.o), v = sgcRec(x.id), b = sgcRec(C.b); if (!v) { sgcMsg("That cover's file isn't on this device any more."); return Promise.resolve(); }
+    var full = o && recKind(o) !== "vocals" && !confirm("Is the original (" + sgcFile(C.o) + ") just the singer's voice, with no music?\n\nOK: yes, just the voice.\nCancel: no, it's a full song. I'll pull the voice out first (slow)."), lag = x.l || 0, T0; cpStop(); goTab("vfx");
+    return vfLoad().then(function () { return VF.tracks.length ? vfmSwitch(null) : true; }).then(function (ok) {
+      if (!ok) return null; VF.mname = (C.n + " · " + x.n).slice(0, 60); vfUI(); return recentFile(x.id).then(function (f) { return vfAddFile(f, { kind: "voice", name: x.n, at: Math.max(0, -lag) }); }).then(function (T) { T0 = T; return T && b ? recentFile(C.b).then(function (f) { return vfAddFile(f, { kind: "music", name: "Backing", at: Math.max(0, lag) }); }) : null; }).then(function () { return T0 && o ? recentFile(C.o).then(function (f) { return vfGuide(f, C.n, full, Math.max(0, lag)); }) : null; }).then(function (G) { return G ? vfMatchTo(T0, G.id) : null; });
+    }).then(null, function () { vfMsg("Couldn't open that song."); });
+  }
+  function sgcSing(C) {
+    if (!sgcRec(C.o)) { sgcMsg("The original isn't on this device."); return; } cpStop(); goTab("song"); recentFile(C.o).then(function (f) { songLoadFile(f, C.n); if (!sgcRec(C.b)) return; return recentFile(C.b).then(function (g) { var t = Date.now(); (function wait() { if (song.file !== f || Date.now() - t > 18e4) return; if (song.buf) btAdd([g]); else setTimeout(wait, 250); })(); }); }, function () {});
+  }
+  function sgcPick(sel, first, list) { sel.innerHTML = ""; first.concat(list.map(function (r) { return [r.id, FKIND[recKind(r)][0] + " " + sgcFile(r.id)]; })).forEach(function (q) { var o = document.createElement("option"); o.value = q[0]; o.textContent = q[1]; sel.appendChild(o); }); }
+  function sgcRender() {
+    var L = sgcAll(), h = $("sg-list"), used = {}; if (document.activeElement && h.contains(document.activeElement) && document.activeElement.type === "text") return; h.innerHTML = ""; L.forEach(function (C) { used[C.o] = 1; C.c.forEach(function (x) { used[x.id] = 1; }); });
+    var free = SGC.rec.filter(function (r) { return !used[r.id] && ["vocals", "mix", "other"].indexOf(recKind(r)) >= 0; }); $("sg-sum").textContent = L.length ? L.length + (L.length === 1 ? " song" : " songs") : "none yet"; sgcPick($("sg-new"), [["", free.length ? "Pick the original…" : "No recent files to use yet"]], free); $("sg-new").disabled = !free.length;
+    if (!L.length) smallP(h, "Compare a cover with its original below, and the song gets its own card here: the original, every cover you make, and their scores.", "margin:0");
+    L.forEach(function (C) {
+      var sc = C.c.filter(function (x) { return x.s != null; }), B = sgcBest(C), last = C.c[C.c.length - 1], d = document.createElement("details"), su = document.createElement("summary"), w = mk("span"), b = mk("div", "display:flex;flex-direction:column;gap:10px;margin-top:8px"), row = function (xs, css) { var q = mk("div", "display:flex;flex-wrap:wrap;gap:6px;" + (css || "")); xs.forEach(function (y) { if (y) q.appendChild(y); }); b.appendChild(q); return q; };
+      d.className = "builder sg-card"; d.open = !!SGC.open[C.id]; d.addEventListener("toggle", function () { if (d.open === !!SGC.open[C.id]) return; if (d.open) { SGC.open[C.id] = 1; sgcRender(); } else delete SGC.open[C.id]; }); w.appendChild(mk("b", "overflow-wrap:anywhere", C.n)); w.appendChild(document.createTextNode(" · " + (C.c.length ? C.c.length + (C.c.length === 1 ? " cover" : " covers") : "no covers yet") + (B ? " · best " + B.s + (last.s != null && last !== B ? ", last " + last.s : "") : ""))); su.appendChild(w); d.appendChild(su); h.appendChild(d); if (!d.open) return; d.appendChild(b);
+      if (sc.length > 1) { var sp = mk("div"); sp.innerHTML = sgcSpark(C); b.appendChild(sp); var f0 = sc[0], ln = sc[sc.length - 1], T = ln.s - f0.s, up = sgcDiff(ln, f0)[0]; smallP(b, (T > 0 ? "Up " + T + " since your first cover." : T < 0 ? "Your first one scored " + -T + " higher." : "The same score as your first one.") + (up.length ? " Most improved: " + up.slice(0, 2).map(function (z) { return fmt(z.a * 5) + "–" + fmt(z.b * 5); }).join(" and ") + "." : ""), "margin:0"); }
+      if (!sgcRec(C.o)) smallP(b, "The original isn't on this device. Pick it under Files below.", "margin:0");
+      if (last && sgcRec(last.id) && sgcRec(C.o)) { var go = sgcBtn("▶ Compare " + last.n, function () { sgcCompare(C, last); }, "width:100%"); go.className = "big"; b.appendChild(go); }
+      var fi = document.createElement("input"), ad = document.createElement("select"), al = mk("label", "flex:1 1 200px;min-width:0", "Add a cover"); fi.type = "file"; fi.accept = "audio/*,video/mp4"; fi.hidden = true; al.className = "fld"; ad.setAttribute("data-k", "add"); sgcPick(ad, [["", "Pick one…"], ["+", "＋ A new file from my device…"]], SGC.rec.filter(function (r) { return !used[r.id] && ["take", "vocals", "other", "mix"].indexOf(recKind(r)) >= 0; }).sort(function (x, y) { return (recKind(y) === "take") - (recKind(x) === "take"); })); al.appendChild(ad);
+      var take = function (id) { sgcCompare(C, { id: id }); }; ad.addEventListener("change", function () { var v = this.value; this.value = ""; if (v === "+") fi.click(); else if (v) take(v); }); fi.addEventListener("change", function () { var f = this.files && this.files[0]; this.value = ""; if (f) recentRemember(f).then(function () { take(fileId(f)); }); });
+      row([al, fi, sgcBtn("🎤 Sing it", function () { sgcSing(C); }, "flex:1 1 100px;align-self:flex-end;min-height:46px")]);
+      C.c.slice().reverse().forEach(function (x) {
+        var P = sgcPrev(C, x), q = mk("div", "border-top:1px solid var(--line);padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"), t = mk("div", "flex:1 1 260px;min-width:0"), nm = mk("input", "width:100%;box-sizing:border-box;font-weight:700;font-size:15px;color:var(--text);background:transparent;border:0;border-radius:0;padding:2px 0"), hv = sgcRec(x.id), df = P && x.s != null ? x.s - P.s : 0; q.className = "sg-cov"; nm.type = "text"; nm.maxLength = 40; nm.value = x.n; nm.setAttribute("aria-label", "Name of " + x.n); nm.addEventListener("change", function () { x.n = this.value.trim() || x.n; x.u = Date.now(); sgcSave(); this.blur(); sgcRender(); sgcNow(); }); t.appendChild(nm);
+        smallP(t, new Date(x.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + (x.s == null ? "not compared yet" : x.s + (x === B && sc.length > 1 ? " ★ best" : "") + (df ? (df > 0 ? " ▲" : " ▼") + Math.abs(df) : "")) + (hv ? "" : " · score kept, file gone"), "margin:0"); q.appendChild(t);
+        if (hv) { if (sgcRec(C.o)) q.appendChild(sgcBtn("Compare", function () { sgcCompare(C, x); })); q.appendChild(sgcBtn("Open in studio", function () { sgcStudio(C, x); })); }
+        var del = sgcBtn("✕", function () { if (!confirm("Take “" + x.n + "” off this card? Its score goes too. The file stays in your recent files for now.")) return; C.c.splice(C.c.indexOf(x), 1); if (SGC.cur && SGC.cur[1] === x.id) SGC.cur = null; sgcSave(); sgcNow(); sgcRender(); }); del.setAttribute("aria-label", "Remove " + x.n); q.appendChild(del); b.appendChild(q);
+      });
+      var st = document.createElement("details"), ss = document.createElement("summary"); ss.className = "small"; ss.textContent = "Files and name"; ss.style.cursor = "pointer"; st.open = !!C._f; st.addEventListener("toggle", function () { Object.defineProperty(C, "_f", { value: st.open, writable: true, enumerable: false, configurable: true }); }); st.appendChild(ss); var bx = mk("div", "display:flex;flex-direction:column;gap:8px;margin-top:8px"); st.appendChild(bx); b.appendChild(st);
+      var l1 = mk("label", "", "Song name"), i1 = mk("input", "width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--text)"); l1.className = "fld"; i1.type = "text"; i1.maxLength = 60; i1.value = C.n; i1.setAttribute("data-k", "name"); i1.addEventListener("change", function () { C.n = this.value.trim() || C.n; sgcSave(); this.blur(); sgcRender(); sgcNow(); }); l1.appendChild(i1); bx.appendChild(l1);
+      [["Original", "o", ["vocals", "mix", "other"]], ["Backing track (for Sing it and the studio)", "b", ["backing", "stem", "mix", "other"]]].forEach(function (k) { var l = mk("label", "", k[0]), s2 = document.createElement("select"), cur = C[k[1]]; l.className = "fld"; s2.setAttribute("data-k", k[1]); sgcPick(s2, k[1] === "b" ? [["", "None"]] : [], SGC.rec.filter(function (r) { return r.id === cur || k[2].indexOf(recKind(r)) >= 0; })); if (cur && !sgcRec(cur)) { var o = document.createElement("option"); o.value = cur; o.textContent = sgcFile(cur) + " (not on this device)"; s2.insertBefore(o, s2.firstChild); } s2.value = cur || ""; s2.addEventListener("change", function () { C[k[1]] = this.value; sgcSave(); sgcRender(); }); l.appendChild(s2); bx.appendChild(l); });
+      var ids = [C.o, C.b].concat(C.c.map(function (x) { return x.id; })), z = SGC.rec.reduce(function (a, r) { return a + (ids.indexOf(r.id) >= 0 ? r.size : 0); }, 0); smallP(bx, "Uses " + mb(z) + " on this device. The original, the backing, your best cover and the last three always stay; older covers keep their score.", "margin:0");
+      bx.appendChild(sgcBtn("Delete this card", function () { if (!confirm("Delete the card “" + C.n + "” and its " + C.c.length + " cover scores? The files stay in your recent files for now.")) return; delete SGC.d[C.id]; if (SGC.cur && SGC.cur[0] === C.id) SGC.cur = null; sgcSave(); sgcNow(); sgcRender(); }));
+    });
+  }
+  /* once: folders that already hold a song become cards */
+  function sgcFolders() {
+    if (store.get("pmx-sgf", 0)) return; fdbAll("recent").then(function (all) { store.set("pmx-sgf", 1); SGC.rec = all; recFolders(all).forEach(function (n) { var F = all.filter(function (r) { return r.folder === n; }).sort(function (a, b) { return a.at - b.at; }), of = function (k) { return F.filter(function (r) { return recKind(r) === k; }); }, o = of("vocals")[0] || of("mix")[0]; if (!o || SGC.d["s" + o.id]) return; var C = sgcMake(o.id, n); C.b = (of("backing")[0] || {}).id || ""; of("take").forEach(function (r, i) { C.c.push({ id: r.id, n: "Cover " + (i + 1), d: r.at, u: r.at, s: null }); }); }); sgcSave(); sgcRender(); }, function () {});
+  }
+  $("sg-new").addEventListener("change", function () { var v = this.value; if (!v) return; var C = sgcMake(v); SGC.open = {}; SGC.open[C.id] = 1; sgcSave(); sgcRender(); sgcMsg("“" + C.n + "” has a card now. Add a cover to it, and I'll compare them."); });
 
   /* ---------- Compare: saved comparisons (both files + timing + settings) ---------- */
   function cpSaveNow() {
@@ -19504,11 +19621,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     $("cp-oct").checked = !!r.oct; CP.key = r.key || 0; if (r.tol) $("cp-tol").value = r.tol; if (r.tolc) $("cp-tolc").value = r.tolc; $("cp-warp").checked = !!r.warp;
     cpSetLag(+r.lag || 0);
     CP.marks = (r.marks || []).slice(); cpMarksUI();
-    $("cp-msg").textContent = r.fromPic ? "Picture loaded: timing, settings and " + CP.marks.length + " timestamp" + (CP.marks.length === 1 ? "" : "s") + " restored." : "Saved comparison opened with its timing and settings.";
+    $("cp-msg").textContent = r.fromPic ? "Picture loaded: timing, settings and " + CP.marks.length + " timestamp" + (CP.marks.length === 1 ? "" : "s") + " restored." : r.card ? "Opened from your song card, with the timing you had." : "Saved comparison opened with its timing and settings.";
     return true;
   }
   $("cps-save").addEventListener("click", cpSaveNow);
-  cpSavedRender(); recentRender();
+  cpSavedRender(); recentRender(); sgcFolders();
 
   /* ---------- Compare: my timestamps (pasted or marked), all spots as text, data saved inside the picture ---------- */
   CP.marks = CP.marks || [];
@@ -20838,6 +20955,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       if (B.me && !(A.me && (A.me.about || A.me.on))) A.me = B.me;
       A.feel = Object.assign({}, B.feel || {}, A.feel || {}); A.cnt = Math.max(A.cnt || 0, B.cnt || 0); if (!A.lk || !A.lk.url) A.lk = Object.assign({}, B.lk || {}, A.lk || {}); if (B.p && A.p && B.p.since < A.p.since) A.p.since = B.p.since;
     }
+    else if (k === "pm.cards") both(function (n) { var a1 = A[n], b1 = B[n]; if (!obj(a1) || !obj(b1)) return; a1.c = (a1.c || []).map(function (x) { var y = (b1.c || []).filter(function (q) { return q.id === x.id; })[0]; return y && (y.u || 0) > (x.u || 0) ? y : x; }); a1.c = join(a1.c, b1.c || [], function (x) { return x.id; }).sort(function (x, y) { return x.d - y.d; }); a1.b = a1.b || b1.b || ""; });
     else if (k === "pm.fx") both(function () {}); else if (k === "pm.runs") both(function (n) { if (obj(A[n]) && obj(B[n]) && (B[n].best || 0) > (A[n].best || 0)) A[n] = B[n]; }); else if (k === "pm.shows") A = join(A, B).slice(-20);
     return JSON.stringify(A);
   }
@@ -22009,7 +22127,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var ks = $("vf-key"), add = function (v, t) { var o = document.createElement("option"); o.value = v; o.textContent = t; ks.appendChild(o); }; add("auto", "Find it for me"); add("any", "Any note (nearest one)"); for (var i = 0; i < 12; i++) add(i, vfKeyName(i));
     ks.addEventListener("change", function () { VF.key = this.value === "auto" || this.value === "any" ? this.value : +this.value; vfAgain(); vfCards(); });
     $("vf-rec").addEventListener("click", vfRecord); $("vf-play").addEventListener("click", vfPlay); $("vf-song").addEventListener("click", vfFromSong); $("vf-take").addEventListener("click", vfFromTake);
-    $("vf-file").addEventListener("change", function (e) { var L = [].slice.call(e.target.files || []); e.target.value = ""; if (L.length) vfAddFiles(L); });
+    $("vf-file").addEventListener("change", function (e) { var L = [].slice.call(e.target.files || []); e.target.value = ""; if (L.length) { L.reduce(function (p, f) { return p.then(function () { return recentRemember(f); }); }, Promise.resolve()); vfAddFiles(L); } });
     $("vf-pos").addEventListener("input", function () { var v = +this.value; if (VF.playing) { var L = VF.tracks.filter(function (T) { return T.buf; }); if (v >= vfEnd() - 0.05) { vfStop(); VF.pos = v; } else { VF.jump = Math.max(v, VF.trim.a); if (!VF.jt) { vfStart(VF.jump, L); VF.jump = null; VF.jt = setTimeout(function again() { VF.jt = 0; if (VF.jump != null && VF.playing && !VF.rec) { vfStart(VF.jump, VF.tracks.filter(function (T) { return T.buf; })); VF.jt = setTimeout(again, 160); } VF.jump = null; }, 160); } } } else VF.pos = v; vfTime(); });
     $("vf-bon").addEventListener("change", function () { VF.beat.on = this.value; if (this.value && !VF.beat.bpm) vfFindBeat(); else { vfMixUI(); vfAgain(); } }); $("vf-bpm").addEventListener("change", function () { VF.beat.bpm = this.value ? clamp(+this.value || 0, 40, 240) : 0; if (VF.beat.bpm && !VF.beat.on) VF.beat.on = "auto"; vfMixUI(); this.value = VF.beat.bpm || ""; vfAgain(); });
     $("vf-bfind").addEventListener("click", vfFindBeat); var taps = []; $("vf-btap").addEventListener("click", function () { var t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2000) taps = []; taps.push(t); if (taps.length > 8) taps.shift(); if (taps.length < 4) { vfMsg("Keep tapping with the beat… " + taps.length + " of 4"); return; } VF.beat.bpm = clamp(Math.round(60000 * (taps.length - 1) / (t - taps[0])), 40, 240); if (!VF.beat.on) VF.beat.on = "auto"; vfMsg(VF.beat.bpm + " BPM."); vfMixUI(); clearTimeout(VF.tapT); VF.tapT = setTimeout(vfAgain, 700); });
