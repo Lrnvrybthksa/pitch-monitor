@@ -109,7 +109,7 @@ test("my last take opens in the studio, and backups carry the voices", async () 
     await p.waitForTimeout(600);
     const back = await p.evaluate(async () => {
       const U = PMTEST.up(), R = await U.bkRecs(), X = PMTEST.vf(), n = R.vocal.length;
-      document.getElementById("vf-new").click(); while (X.VF.tracks.length) await new Promise((r) => setTimeout(r, 20)); await new Promise((r) => setTimeout(r, 300));
+      await X.vfmSwitch(null, true); while (X.VF.tracks.length) await new Promise((r) => setTimeout(r, 20)); await new Promise((r) => setTimeout(r, 300));
       const zip = {}; R.files.forEach((f) => { zip[f.name] = () => Promise.resolve(f.blob); }); await U.bkRestoreRecs({ rec: [], vocal: R.vocal }, zip, ""); return n;
     }).catch((e) => String(e));
     assert.strictEqual(back, 1);

@@ -73,6 +73,15 @@ length that fits the tempo (`vfBeat`). *Movement* (shimmer, swirl, drift) is off
 the chords of a music track (`chdCore`), or chords that fit the melody. *Music makes room* (`vfDuck`) lowers music tracks while you sing.
 Playing and saving both go through `vfChain`.
 
+**Undo.** `vfuMark` keeps the mix's settings after each change (40 steps, until the app closes); a changed recording also keeps the sound it
+had. A removed track's sound stays on the device until nothing can bring it back (`vfmDrop`, and `vfTidy` when the app opens).
+
+**My mixes.** The open mix is `proj`, the others wait under `mixes`; both hold settings only, and sound is stored once per track id. Opening
+or starting another mix keeps this one. Backups carry the voices of every mix.
+
+**Pitch chart** (`PIT`, `vfp…`) draws a voice as sung, after matching or touch-up, and the original singer's line in the singer's key; it
+follows the song, and is worked out in the background only while it's open.
+
 **Match the original** (on a voice's card, or from Compare) moves a voice toward the original singer's timing and notes, by the amounts
 set on two sliders. `ptMatch` lines the two up by words, loudness and melody (dynamic time warping), works out the difference in key, and
 leaves alone any line it can't find in the original; if most lines don't fit, nothing changes. The original sits in the mix as a muted
