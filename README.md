@@ -36,6 +36,11 @@ recaps are written each week and can be read aloud. In exercises that wait for y
 (Spanish, Portuguese, Greek, Czech, Polish, Swedish and Russian only come from there; dimmed when the device has none). "Extra voices" are optional downloads
 (63-77 MB each, kept in the `pm-models` cache, removable) that run on the device in a worker with onnxruntime-web and phonemizer.
 Sentences already made are kept (`pm-voice`, up to 300). If one isn't ready in about 2.5 seconds, the device's own voice says it.
+While you sing, the voice gets ready (`vprTick`: the engine is loaded, and three short openers like "Okay." are made) and, near the end of a
+round, so does its likely first sentence (`vprGuess`). If the sentence still isn't ready, an opener fills the gap. None of this runs in Lite
+mode or when the chart has been softened to keep up.
+
+**Between rounds** (Exercises, next to Repeat): 1 second, 2 seconds, or wait for you. The coach always finishes talking first.
 
 **On the page you're on.** The coach's round button has *Check this page*. In Compare (also the *Coach me on this* button) it goes through
 the cover line by line: `pgRun` uses the same listening as Match the original, `pgWhy` turns each line into what happened and what to do,
@@ -47,7 +52,26 @@ turn, then listens to you sing the line (`pgTry`, `pgRate`; nothing is recorded)
 word or a line: it says which vowel to hold (Spanish by its spelling rules, English from a list of common song words; it asks about words
 it doesn't know), listens, and says what to change. **Live vowel and tone view** shows your vowel on a map of the mouth, and whether you
 sound brighter or darker than your own normal for that vowel. It reads the strength of the overtones (`vowelRead`), so it stops at about
-E4: above that there are too few overtones to tell vowels apart. It judges vowels only, not consonants.
+E4: above that there are too few overtones to tell vowels apart. Consonants are checked separately (below).
+
+**Words I struggle with** (same page) is the coach's memory for words. Add a word yourself, tap it in the lyrics you pasted for the song, or
+let it add one after two tries in a row that slip. A session takes the weakest first: two clear tries move on, two misses switch to only the
+vowel for a moment. A word counts as learned after three clear tries in a row and clear tries on two different days; then it comes back after
+3, 7 and 21 days (`wtLog`, `wtDue`; kept in `CO.wd.words`). The words also show in today's plan, get two minutes in guided practice, and
+are mentioned in *Is it working?*, the weekly letter and the Claude check-in.
+
+**Consonants** (same page, *Check my consonants too*): after a long "sss" and "shh" (saved in `CO.wd.c`), a try is also checked for S, SH and CH
+at either end of the word and for T, K and P at the end: not heard, held too long, or S and SH swapped (`wordEnds`, `consJudge` in `pm-words.js`).
+It says nothing about sounds it can't judge (L, R, TH, M, N, voiced endings, T/K/P at the start) or in a noisy room; *Hear how I sang it* plays the
+last try back. That recording is only in memory and is replaced by the next try.
+
+**After a song** the debrief is saved at once, then the coach thinks for a few seconds before it speaks (`coThink`). Stopping partway counts too; a
+jump or a speed change doesn't. *Coach › Overview › Daily log* keeps the last 150 songs by day, apart from the 40 other debriefs (`coKeep`).
+
+**Piano keyboard** (C1 to C8): a key sounds when it's touched and lasts while it's held; several fingers and gliding work. The strip above moves it.
+*Keyboard size and options* has width, height, volume and key names. 📌 (or *Play notes while I compare*) keeps it on screen in Compare and Song; in
+Compare the keys show where the original (*Orig*) and the cover (*Me*) are. The notes above C6 are real recordings from the same piano
+(`samples/pianohi.json`, Salamander Grand Piano V3, CC BY 3.0), loaded after the first key.
 
 **Coach › Coach's voice › Voice commands**: record four short phrases three times each, then say them between takes on the Exercise or Song
 page (again, next, slower, faster). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
@@ -189,8 +213,12 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/newfive.test.js`: then and now, the riff trainer, show rehearsal, the speed check, bigger text and contrast.
 - `tests/tabs.test.js`: closed sections aren't drawn, opening them draws them, every tab's drawings show up, the keyboard catches up, small numbers stay calm.
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
+- `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
+- `tests/consonants.test.js`: first and last consonants, the pause before song feedback, and the daily log.
+- `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
+- `tests/keyboard.test.js`: the piano keyboard: touch, holding, gliding, tuning of the high notes, sizes, and Compare.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.

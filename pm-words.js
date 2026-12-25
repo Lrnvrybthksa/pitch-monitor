@@ -139,5 +139,40 @@
     var R = vowelRank(r, lang, s), d1 = bark(A[0] * s) - bark(r.f1), d2 = bark(A[1] * s) - bark(r.f2), good = R[0].v === W.v || dist(r, A, s) < 1.4 || dist(r, A, s) - R[0].d < 0.5;
     return { pct: Math.round(ok / M.length * 100), heard: R[0].v, good: good, early: !!G && leave < 0.6, leave: Math.round(leave * 100), fix: good ? "" : Math.abs(d1) * 1.26 > Math.abs(d2) * 0.77 ? (d1 > 0 ? "open" : "close") : d2 > 0 ? "front" : "round", r: r, dur: T };
   }
-  return { TOP: 335, wordVowel: wordVowel, judge: judge, cmdFeat: cmdFeat, cmdFit: cmdFit, cmdMatch: cmdMatch, dtw: dtw, Words: Words, V: V, fft: fft, bark: bark, vowelRead: vowelRead, vowelRank: vowelRank, voiceSize: voiceSize, dist: dist };
+  /* ---------- consonants: the first and last sound of a word, and whether they were heard ---------- */
+  var HISS = { s: 1, z: 1, sh: 1, ch: 1, j: 1 }, POP = { t: 1, k: 1, p: 1 }, ODD = { of: ["", "v"], hour: ["", ""], honest: ["", "t"], sure: ["sh", ""], sugar: ["sh", ""], one: ["w", "n"], once: ["w", "s"], who: ["h", ""], whole: ["h", "l"], whose: ["h", "z"], echo: ["", ""], enough: ["", "f"], laugh: ["l", "f"], rough: ["r", "f"], tough: ["t", "f"], cough: ["k", "f"], choir: ["k", ""], ache: ["", "k"], pizza: ["p", ""] };
+  function wordEnds(w, lang) {
+    var k = lang === "es" ? String(w).toLowerCase().normalize("NFC").replace(/[^a-z\u00e0-\u00ff]/g, "") : plain(w), a, z, q; if (!k) return { a: "", z: "" };
+    if (lang === "es") { a = /^ch/.test(k) ? "ch" : /^(s|z|c[ei\u00e9\u00ed])/.test(k) ? "s" : ""; q = k.slice(-1); return { a: a, z: q === "s" || q === "z" ? "s" : /[ndlr]/.test(q) ? q : "" }; }
+    if (Object.prototype.hasOwnProperty.call(ODD, k)) return { a: ODD[k][0], z: ODD[k][1] };
+    a = /^(chr|chor|char(?=ac)|sch)/.test(k) ? (k[0] === "s" ? "s" : "k") : /^kn|^gn/.test(k) ? "n" : /^wr/.test(k) ? "r" : /^wh/.test(k) ? "w" : /^ph/.test(k) ? "f" : /^(sh|ch|th)/.test(k) ? k.slice(0, 2) : /^(ps|c[eiy])/.test(k) ? "s" : /^[cq]/.test(k) ? "k" : /^g[ei]/.test(k) && !/^(get|give|gir|gif)/.test(k) ? "j" : /^[aeiouy]/.test(k) ? (k[0] === "y" ? "y" : "") : k[0];
+    k = k.replace(/in'$/, "in").replace(/'/g, "");
+    z = /(igh|ough|augh|[aeiou]h|[aeiou]w|[aeiou])$/.test(k) && !/[^aeiou]e$/.test(k) ? "" : /y$/.test(k) ? "" : /tch$|[^r]ch$|rch$/.test(k) ? "ch" : /sh$/.test(k) ? "sh" : /the?$/.test(k) ? "th" : /ng$/.test(k) ? "ng" : /mb$/.test(k) ? "m" : /(ck|que|x)$/.test(k) ? (/x$/.test(k) ? "s" : "k") : /[^aeiou]ed$/.test(k) && k.length > 4 ? (/[td]ed$/.test(k) ? "d" : /(p|k|f|s|sh|ch|x)ed$/.test(k) ? "t" : "d") : /g?ge$/.test(k) ? "j" : /ce$/.test(k) ? "s" : /[^aeiou]e$/.test(k) ? k.slice(-2, -1) : k.slice(-1);
+    if (z === "c") z = "k"; if (z === "s" && /[^s]se$|[aeiouy]s$|[bdglmnrvw]s$/.test(k)) z = "z"; if (/^(me|he|she|we|be|the)$/.test(k)) z = ""; return { a: a, z: z };
+  }
+  /* how loud the bottom, the hiss and the pop of the sound are, every 8 ms (dB) */
+  function consScan(x, sr) {
+    var hop = Math.round(sr * 0.008), win = Math.round(sr * 0.016), n = 256, L = [], i, j, k; while (n < win) n <<= 1; var re = new Float64Array(n), im = new Float64Array(n), bin = sr / n, top = Math.min(10000, sr * 0.47), e = function (v) { return 10 * Math.log10(v + 1e-13); };
+    for (i = 0; i + win <= x.length; i += hop) { re.fill(0); im.fill(0); for (j = 0; j < win; j++) re[j] = x[i + j] * (0.5 - 0.5 * Math.cos(2 * Math.PI * (j + 0.5) / win)); fft(re, im); var lo = 0, hi = 0, md = 0, c = 0, w = 0; for (k = Math.ceil(90 / bin); k * bin < top; k++) { var f = k * bin, p = (re[k] * re[k] + im[k] * im[k]) / n; if (f < 1000) lo += p; else if (f < 2200) md += p; if (f >= 2200) hi += p; if (f >= 1500) { c += p * f; w += p; } } L.push({ lo: e(lo), md: e(lo * 0.05 + md + hi), hi: e(hi), c: w ? c / w : 0 }); }
+    return L;
+  }
+  /* a held "sss" or "shh": how high it sits on this mic and mouth. null = nothing hissy was heard */
+  function hissRead(x, sr) { var L = consScan(x, sr), H = L.map(function (q) { return q.hi; }).sort(function (a, b) { return a - b; }), pk = H[Math.floor(H.length * 0.95)], X = L.filter(function (q) { return q.hi > pk - 10 && q.hi > q.lo - 2; }); if (X.length < 40) return null; var c = X.map(function (q) { return q.c; }).sort(function (a, b) { return a - b; }); return { c: Math.round(c[c.length >> 1]), n: X.length, pk: pk, up: Math.round(pk - H[Math.floor(H.length * 0.05)]) }; }
+  /* one sung word with a little silence on both sides. E = wordEnds(). cal = { s, sh }: this voice's own hiss heights.
+     st: "ok", "miss" (not heard), "long" (hiss held too long), "as" (S and SH swapped), "" (a sound this can't judge) */
+  function consJudge(x, sr, E, cal) {
+    var L = consScan(x, sr), n = L.length, i, pk = 0, out = { a: { s: E.a, st: "" }, z: { s: E.z, st: "" } }; if (n < 40) return out; for (i = 1; i < n; i++) if (L[i].lo > L[pk].lo) pk = i;
+    var top = L[pk].lo, voiced = function (q) { return q.lo > top - 18 && q.lo > q.hi - 4; }, b = pk, e = pk, gap; for (i = pk, gap = 0; i >= 0 && gap < 5; i--) if (voiced(L[i])) { b = i; gap = 0; } else gap++; for (i = pk, gap = 0; i < n && gap < 5; i++) if (voiced(L[i])) { e = i; gap = 0; } else gap++;
+    var side = L.slice(0, Math.max(0, b - 4)).concat(L.slice(e + 5)), fl = function (g) { var s = side.map(function (q) { return q[g]; }).sort(function (p, q) { return p - q; }); return s.length ? s[Math.floor(s.length * 0.15)] : -120; }, fh = Math.max(fl("hi"), top - 60), fm = Math.max(fl("md"), top - 58);
+    var hiss = function (q) { return q.hi > fh + 10 && q.hi > q.lo - 3 && q.hi > top - 42; }, run = function (R) { var h = R.filter(hiss), c = h.map(function (q) { return q.c; }).sort(function (p, q) { return p - q; }); return { ms: h.length * 8, c: c.length ? c[c.length >> 1] : 0 }; };
+    /* a pop: the sound drops, then jumps back for a moment */
+    var pop = function (R) { var lo = 1e9, j; for (j = 0; j < R.length; j++) { if (R[j].md < lo) lo = R[j].md; else if (R[j].md > lo + 8 && R[j].md > fm + 6 && j + 1 < R.length && R[j + 1].md > lo + 6) return true; } return false; };
+    var look = function (o, R, end) {
+      var s = o.s, r = run(R); if (HISS[s]) { o.ms = r.ms; if (r.ms < 32) o.st = "miss"; else { o.st = "ok"; if (cal && cal.s > cal.sh * 1.12 && r.ms >= 48 && (s === "s" || s === "z" || s === "sh")) { var mid = Math.sqrt(cal.s * cal.sh), sh = r.c < mid; if (s === "sh" ? r.c > mid * 1.06 : sh && r.c < mid * 0.94) { o.st = "as"; o.as = s === "sh" ? "s" : "sh"; } } if (o.st === "ok" && end && r.ms > 450) o.st = "long"; } }
+      else if (POP[s] && end) o.st = r.ms >= 16 || pop(R) ? "ok" : fm > top - 40 ? "" /* too noisy here to say it's missing */ : "miss";
+      if (o.st === "miss" && (s === "z" || s === "j")) o.st = ""; /* these can be sung with hardly any hiss */
+    };
+    look(out.z, L.slice(Math.max(0, e - 4), e + 75), true); look(out.a, L.slice(Math.max(0, b - 60), b + 5), false); out.b = b * 8; out.e = e * 8; return out;
+  }
+  return { TOP: 335, wordVowel: wordVowel, wordEnds: wordEnds, hissRead: hissRead, consJudge: consJudge, consScan: consScan, judge: judge, cmdFeat: cmdFeat, cmdFit: cmdFit, cmdMatch: cmdMatch, dtw: dtw, Words: Words, V: V, fft: fft, bark: bark, vowelRead: vowelRead, vowelRank: vowelRank, voiceSize: voiceSize, dist: dist };
 });
