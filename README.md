@@ -15,6 +15,12 @@ sound like the same song isn't added unless you say so. The files themselves liv
 backups only when ticked): the original, the backing, the best cover and the last three are always kept. A card can open a cover in Vocal studio, lined up
 with the backing and matched to the original.
 
+**Cover vs. cover** (on a card with two scored covers): both are lined up through the original and played equally loud. Switch between them, the
+original, or one in each ear while it plays; see both pitch lines over the original's; and tap a part to repeat it. Bars show which cover was closer
+to the original every five seconds. Cards can be searched and sorted once there are three. **Space on this device** lists what can go (older covers,
+unused files, ready-made studio sound, saved comparisons); scores, originals, backings, the best cover, the last three, and files another singer's
+cards use are never offered.
+
 ## Song map and coach
 In Sing › Song, after a song is charted: **Song map and coach** shows the song as a strip of parts. Tap a part to jump
 there, drag the handles between parts to move them, add a marker where the song is now, rename parts. The map is saved
@@ -129,6 +135,18 @@ guide track; for a full song, the AI vocal splitter pulls the voice out first.
 **Compare line by line** (on a matched voice's card) loops one short line, weakest first, with the original, the take as sung and the
 matched version running in step, so switching is only a volume change; they can also play together or take turns. Every track also has
 an on / off button under Play. The guide track is never saved in the mix.
+
+**Finishing touch** (above Save): one button that evens out and fills the whole mix, then sets the saved file to about −14 LUFS, the level
+streaming apps play songs at (“Big and loud” goes to about −10.5). Peaks are held under the limit, so it doesn't clip. The live sound uses the
+same chain with an estimated level; the saved file is measured (BS.1770) and set exactly. “Voices only” is saved without it. It's kept with the
+mix (`fin`), in undo and in backups.
+
+**Effects**: 20 presets, plus movements (chorus, phaser, drift, tremolo, tape wobble, spinning speaker) and moments on a part (swell, stutter,
+radio that opens up, echo throw). **Copy effects** on a track keeps its effect, amount, movement, voice size, touch-up and clean-up on this device,
+to paste on another track or in another song; **Use on all voices** does it at once.
+
+**From a cover to its effects**: a song card's **Listen … and edit its effects** opens the cover in the studio with the original and the backing
+lined up. The mix remembers its cover (`cov`), so the next time the same mix opens again, with every change still there.
 
 ## The score
 
