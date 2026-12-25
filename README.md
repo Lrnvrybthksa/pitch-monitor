@@ -52,7 +52,7 @@ turn, then listens to you sing the line (`pgTry`, `pgRate`; nothing is recorded)
 word or a line: it says which vowel to hold (Spanish by its spelling rules, English from a list of common song words; it asks about words
 it doesn't know), listens, and says what to change. **Live vowel and tone view** shows your vowel on a map of the mouth, and whether you
 sound brighter or darker than your own normal for that vowel. It reads the strength of the overtones (`vowelRead`), so it stops at about
-E4: above that there are too few overtones to tell vowels apart. It judges vowels only, not consonants.
+E4: above that there are too few overtones to tell vowels apart. Consonants are checked separately (below).
 
 **Words I struggle with** (same page) is the coach's memory for words. Add a word yourself, tap it in the lyrics you pasted for the song, or
 let it add one after two tries in a row that slip. A session takes the weakest first: two clear tries move on, two misses switch to only the
@@ -67,6 +67,11 @@ last try back. That recording is only in memory and is replaced by the next try.
 
 **After a song** the debrief is saved at once, then the coach thinks for a few seconds before it speaks (`coThink`). Stopping partway counts too; a
 jump or a speed change doesn't. *Coach › Overview › Daily log* keeps the last 150 songs by day, apart from the 40 other debriefs (`coKeep`).
+
+**Piano keyboard** (C1 to C8): a key sounds when it's touched and lasts while it's held; several fingers and gliding work. The strip above moves it.
+*Keyboard size and options* has width, height, volume and key names. 📌 (or *Play notes while I compare*) keeps it on screen in Compare and Song; in
+Compare the keys show where the original (*Orig*) and the cover (*Me*) are. The notes above C6 are real recordings from the same piano
+(`samples/pianohi.json`, Salamander Grand Piano V3, CC BY 3.0), loaded after the first key.
 
 **Coach › Coach's voice › Voice commands**: record four short phrases three times each, then say them between takes on the Exercise or Song
 page (again, next, slower, faster). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
@@ -211,6 +216,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
 - `tests/consonants.test.js`: first and last consonants, the pause before song feedback, and the daily log.
 - `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
+- `tests/keyboard.test.js`: the piano keyboard: touch, holding, gliding, tuning of the high notes, sizes, and Compare.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
