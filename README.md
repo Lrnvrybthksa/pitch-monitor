@@ -54,6 +54,11 @@ it doesn't know), listens, and says what to change. **Live vowel and tone view**
 sound brighter or darker than your own normal for that vowel. It reads the strength of the overtones (`vowelRead`), so it stops at about
 E4: above that there are too few overtones to tell vowels apart. It judges vowels only, not consonants.
 
+**Piano keyboard** (C1 to C8): a key sounds when it's touched and lasts while it's held; several fingers and gliding work. The strip above moves it.
+*Keyboard size and options* has width, height, volume and key names. 📌 (or *Play notes while I compare*) keeps it on screen in Compare and Song; in
+Compare the keys show where the original (*Orig*) and the cover (*Me*) are. The notes above C6 are real recordings from the same piano
+(`samples/pianohi.json`, Salamander Grand Piano V3, CC BY 3.0), loaded after the first key.
+
 **Coach › Coach's voice › Voice commands**: record four short phrases three times each, then say them between takes on the Exercise or Song
 page (again, next, slower, faster). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
 doesn't listen while music, an exercise or the coach's voice is going. The sums are in `pm-words.js`, loaded only when needed; when it
@@ -195,6 +200,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
+- `tests/keyboard.test.js`: the piano keyboard: touch, holding, gliding, tuning of the high notes, sizes, and Compare.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
