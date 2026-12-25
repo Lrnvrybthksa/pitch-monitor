@@ -54,6 +54,12 @@ it doesn't know), listens, and says what to change. **Live vowel and tone view**
 sound brighter or darker than your own normal for that vowel. It reads the strength of the overtones (`vowelRead`), so it stops at about
 E4: above that there are too few overtones to tell vowels apart. It judges vowels only, not consonants.
 
+**Words I struggle with** (same page) is the coach's memory for words. Add a word yourself, tap it in the lyrics you pasted for the song, or
+let it add one after two tries in a row that slip. A session takes the weakest first: two clear tries move on, two misses switch to only the
+vowel for a moment. A word counts as learned after three clear tries in a row and clear tries on two different days; then it comes back after
+3, 7 and 21 days (`wtLog`, `wtDue`; kept in `CO.wd.words`). The words also show in today's plan, get two minutes in guided practice, and
+are mentioned in *Is it working?*, the weekly letter and the Claude check-in.
+
 **Coach › Coach's voice › Voice commands**: record four short phrases three times each, then say them between takes on the Exercise or Song
 page (again, next, slower, faster). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
 doesn't listen while music, an exercise or the coach's voice is going. The sums are in `pm-words.js`, loaded only when needed; when it
@@ -195,6 +201,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
+- `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
