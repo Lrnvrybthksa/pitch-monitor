@@ -226,6 +226,15 @@ canvas { border-radius: 14px; }
 .kw[data-c="Orig"]::before, .kbk[data-c="Orig"]::before { background: #4c8dff; color: #fff; } .kw[data-c="Both"]::before, .kbk[data-c="Both"]::before { background: var(--good); color: #07210f; }
 body.kb-pin #kb-card { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 900px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 19; background: var(--bg); padding: 8px 0 6px; box-shadow: 0 -8px 26px rgba(0,0,0,.5); }
 body.kb-pin #kb-card .kb-x { display: none !important; } body.kb-pin { padding-bottom: calc(var(--kh, 150px) + 214px) !important; } body.kb-pin.sgv #kb-card { display: none; } #kb-play, #kb-cn { display: none; } body.kb-pin.kb-cmp #kb-cn { display: flex; } #kb-cn input { flex: 1; min-width: 0; } #kb-cn b { min-width: 42px; text-align: right; font-size: 13px; } body.kb-pin.kb-cmp #kb-play { display: block; }
+.cp-tab { display: flex; flex-direction: column; gap: 8px; } .cp-tab[hidden] { display: none; }
+#cp-top { display: flex; flex-direction: column; gap: 6px; background: var(--bg); border-radius: 0 0 14px 14px; } #cp-top canvas { height: 230px !important; }
+@media (min-height: 640px) { body:not(.kb-pin) #cp-top.stick { position: sticky; top: 0; z-index: 6; padding: 6px 0; box-shadow: 0 10px 14px -10px rgba(0,0,0,.6); } }
+#cp-top .row button { white-space: nowrap; font-size: 13.5px; padding-left: 4px; padding-right: 4px; } #panel-compare details[data-help] { padding: 0; border: 0; background: none; } #panel-compare details[data-help] > summary { min-height: 36px; font-size: 13px; padding: 6px 2px; opacity: .85; }
+#cp-tabs { display: flex; gap: 4px; } #cp-tabs button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 2px; font-size: 13.5px; white-space: nowrap; } #cp-tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+#cp-main > *, .cp-tab > * { scroll-margin-top: 350px; } body.kb-pin #cp-main > *, body.kb-pin .cp-tab > * { scroll-margin-top: 8px; }
+#ca-map { position: relative; height: 34px; cursor: pointer; touch-action: pan-y; border-bottom: 1px solid var(--line); } #ca-map i { position: absolute; bottom: 0; border-radius: 3px 3px 0 0; min-width: 2px; } #ca-map u { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); pointer-events: none; }
+.ca-row { display: grid; grid-template-columns: 42px 1fr 52px 74px; gap: 8px; align-items: center; width: 100%; min-height: 40px; padding: 4px 8px; text-align: left; } .ca-row span { font-size: 13px; } .ca-bar { display: flex; gap: 2px; height: 14px; } .ca-bar i { border-radius: 3px; }
+body.cp-on #card, body.cp-on #trace-card, body.cp-on:not(.kb-pin) #kb-card { display: none; }
 body.kb-pin #co-bub, body.kb-pin #co-card { bottom: calc(var(--kh, 150px) + 194px + env(safe-area-inset-bottom, 0px)) !important; }
 .kw, .kbk { position: absolute; top: 0; border: 0; cursor: pointer; padding: 0; }
 .kw { width: calc(var(--kw, 44px) - 1px); height: 100%; border-radius: 0 0 7px 7px; background: linear-gradient(180deg, #dde2ee, #f7f9fd); color: #5b6475; font: 600 10px var(--mono); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; }
@@ -513,6 +522,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
 
   <section class="panel" id="panel-compare" hidden>
     <p class="small" style="margin:0 0 6px">Compare your cover with the original: load both vocal files, and the app lines them up and draws both pitch lines on one map.</p>
+    <details class="builder" id="cp-f-files" open><summary><b id="cp-fsum">🎵 Songs and covers</b></summary><div>
     <details class="builder" id="sg-box" style="margin:0 0 8px"><summary><span><b>🎵 My songs</b> · <span id="sg-sum"></span></span></summary>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
         <p class="small" id="sg-msg" role="status" style="margin:0"></p>
@@ -533,9 +543,85 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         <div id="cps-list" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
         <p class="small" style="margin:0;opacity:.8">Keeps both files, the timing and your settings on this device, so you can reopen it later.</p>
       </details>
+    </div></details>
     <p class="small" id="cp-msg" style="margin:4px 0">Vocal-only files work best (split-out vocals are fine).</p>
     <div id="cp-main" hidden style="display:flex;flex-direction:column;gap:8px">
-<details class="builder fold" id="cp-f-time" style="margin:0"><summary><b>Match, timing and key</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <div id="cp-top">
+        <div id="ca-map" role="img" aria-label="Song map" tabindex="0"></div><p class="small" id="ca-mapt" role="status" hidden></p>
+      <canvas id="cp-canvas" style="width:100%;height:340px;border-radius:12px;touch-action:pan-y" aria-label="Original and cover pitch lines"></canvas>
+        <div style="display:flex;gap:8px;align-items:center"><input type="range" id="cp-pos" style="flex:1;min-width:0" min="0" max="100" step="0.01" value="0" aria-label="Scroll through the song"><span class="small" id="cp-time" style="flex:0 0 auto"></span></div>
+      <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-prev" style="flex:1;min-width:0">◀ Bad spot</button><button type="button" class="ghost" id="cp-play" style="flex:1.2;min-width:0">Play both</button><button type="button" class="ghost" id="cp-next" style="flex:1;min-width:0">Bad spot ▶</button></div>
+      </div>
+      <div class="row" style="align-items:center;gap:10px;font-size:13px">
+        <span><i style="display:inline-block;width:18px;height:9px;background:var(--good);opacity:.4;vertical-align:middle;border-radius:4px"></i> Original</span>
+        <span><i style="display:inline-block;width:18px;height:4px;background:var(--good);vertical-align:middle"></i> Me, matching</span>
+        <span><i style="display:inline-block;width:18px;height:4px;background:var(--warn);vertical-align:middle"></i> Me, off</span>
+        <span><i id="cp-lg-note" style="display:inline-block;width:18px;height:4px;vertical-align:middle"></i> Me, original silent</span>
+      </div>
+      <details class="mini" id="cp-f-view"><summary><b>🔎 Zoom and chart size</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <div class="row" style="flex-wrap:nowrap;gap:6px">
+        <button type="button" class="ghost" id="cp-tw-in" style="flex:1;min-width:0">⇥⇤ Closer</button>
+        <button type="button" class="ghost" id="cp-tw-out" style="flex:1;min-width:0">⇤⇥ Wider</button>
+        <button type="button" class="ghost" id="cp-th-in" style="flex:1;min-width:0">Fewer notes</button>
+        <button type="button" class="ghost" id="cp-th-out" style="flex:1;min-width:0">More notes</button>
+      </div>
+      <div class="row" style="align-items:center">
+        <label class="fld" style="flex:1">Height<select id="cp-span"><option value="6">5 notes (closest)</option><option value="13">1 octave</option><option value="25" selected>2 octaves</option><option value="37">3 octaves</option><option value="49">4 octaves</option></select></label>
+        <label class="fld" style="flex:1">View<select id="cp-zoom"><option value="4">4 s (closest)</option><option value="8">8 s</option><option value="15" selected>15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="240">4 min</option><option value="0">Whole song</option></select></label>
+      </div>
+        <label class="check" style="margin:0"><input type="checkbox" id="cp-stick" checked> Keep the chart and Play on screen while I scroll</label>
+      </div></details>
+      <div id="cp-tabs" role="tablist" aria-label="Compare"><button type="button" role="tab" class="ghost" id="cptb-listen" data-cpt="listen" aria-controls="cpt-listen" aria-selected="false">🎧 Listen</button><button type="button" role="tab" class="ghost" id="cptb-fix" data-cpt="fix" aria-controls="cpt-fix" aria-selected="false">🎯 Fix</button><button type="button" role="tab" class="ghost" id="cptb-results" data-cpt="results" aria-controls="cpt-results" aria-selected="false">📊 Results</button><button type="button" role="tab" class="ghost" id="cptb-setup" data-cpt="setup" aria-controls="cpt-setup" aria-selected="false">⚙️ Setup</button></div>
+      <div id="cpt-listen" role="tabpanel" aria-labelledby="cptb-listen" class="cp-tab">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;align-items:end">
+        <label class="fld">Speed (same pitch)<select id="cp-speed"><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>100% (normal)</option><option value="1.1">110%</option><option value="1.25">125%</option></select></label>
+        <label class="fld">Spot length<select id="cp-spotlen"><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option></select></label>
+        <label class="fld">Metronome<select id="cp-met"><option value="0">Off</option><option value="1">On</option><option value="0.5">Half time</option><option value="2">Double time</option></select></label>
+        <label class="check" style="margin:0"><input type="checkbox" id="cp-loopon" checked> Loop the spot I tap</label>
+        <button type="button" class="ghost" id="cp-loopoff" style="align-self:end">Stop looping</button>
+      </div>
+      <button type="button" class="ghost" id="cp-kb" aria-pressed="false">🎹 Play notes while I compare</button>
+      <div id="cn-box" style="border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px">
+        <button type="button" class="ghost" data-cn-on aria-pressed="false">🎵 Coach notes</button>
+        <p class="small" style="margin:0">The coach plays the melody along with the vocals. Change the volume anytime, even while it plays.</p>
+        <label class="fld">Coach's notes volume <b data-cn-vv></b><input type="range" data-cn-v min="0" max="200" step="5" value="80" aria-label="Coach's notes volume"></label>
+        <label class="fld">Both voices' volume <b id="cn-vv"></b><input type="range" id="cn-voc" min="0" max="150" step="5" value="100"></label>
+      <div class="tol-row"><span>Original volume</span><b id="cp-v1v">100%</b></div>
+      <input type="range" id="cp-v1" min="0" max="150" step="5" value="100" aria-label="Original volume">
+      <div class="tol-row"><span>My cover volume</span><b id="cp-v2v">100%</b></div>
+      <input type="range" id="cp-v2" min="0" max="150" step="5" value="100" aria-label="Cover volume">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">
+          <label class="fld">Whose notes<select id="cn-who"><option value="o">The original's</option><option value="m">Mine</option></select></label>
+          <label class="fld">Sound<select id="cn-snd"></select></label>
+          <label class="fld">Play them<select id="cn-oct"><option value="0">As sung</option><option value="12">Octave higher</option><option value="-12">Octave lower</option></select></label>
+        </div>
+      </div>
+      </div>
+      <div id="cpt-fix" role="tabpanel" aria-labelledby="cptb-fix" class="cp-tab" hidden>
+      <div id="pp-box" style="border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px"></div>
+      <button type="button" class="big" id="cp-coachgo" style="position:static">🎓 Coach me on this</button>
+      <div id="cp-coach" hidden style="border:2px solid var(--accent);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px"></div>
+      <div id="cp-bad" style="display:flex;flex-direction:column;gap:6px"></div>
+      <details class="builder" id="cp-f-marks" style="margin:4px 0 0"><summary><b>My timestamps</b> · paste from another AI or mark your own</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+        <textarea id="cpm-text" rows="3" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)" placeholder="Paste timestamps, one per line, e.g.  0:42 pitchy on the high note  ·  1:05–1:12 rushed the rhythm  ·  at 95s breath too early"></textarea>
+        <div class="row"><button type="button" class="ghost" id="cpm-add">Add these timestamps</button><button type="button" class="ghost" id="cpm-now">📌 Mark this moment</button><button type="button" class="ghost" id="cpm-copy">Copy all spots as text</button><button type="button" class="ghost" id="cpm-clear">Clear mine</button></div>
+        <div id="cpm-list" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+        <p class="small" id="cpm-msg" style="margin:0">Tap one to hear it (loops if “Loop the spot I tap” is on). They're kept with saved comparisons and inside the comparison picture.</p>
+      </div></details>
+      <button type="button" class="ghost" id="cp-match">✨ Match my vocals to the original</button>
+      </div>
+      <div id="cpt-results" role="tabpanel" aria-labelledby="cptb-results" class="cp-tab" hidden>
+      <div id="sg-now" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px"></div>
+      <div id="ca-box" style="display:flex;flex-direction:column;gap:8px"></div>
+<details class="builder fold" id="cp-f-stats2" style="margin:0"><summary><b>All the numbers</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <div id="cp-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px"></div>
+      <details class="mini" data-help="x"><summary>What does this mean?</summary><div class="small" style="display:flex;flex-direction:column;gap:6px;margin-top:6px;line-height:1.45"><span><b>A cent (¢)</b> is a tiny step of pitch. 100¢ is one piano key to the next. Most people can't hear 10¢, start to notice around 25¢, and at 50¢ you're halfway to the wrong note.</span><span><b>Match</b>: how much of the time your pitch was within the limit you picked in Setup, while you were both singing.</span><span><b>Avg difference</b>: how far you were from the original on average. A few wrong notes push this up a lot.</span><span><b>Leans</b>: if your misses go one way. Flat is too low, sharp is too high, centered is neither.</span><span><b>Within 10¢, 25¢, 50¢, 100¢</b>: the same thing with stricter and looser limits.</span><span><b>Sang along</b>: how much of the original's singing you sang too. <b>Missed</b> is where only the original sings, and <b>Extra</b> is where only you do. Breaths and echo can count here too.</span><span><b>Best 5 s</b> and <b>Worst 5 s</b>: good places to listen first.</span></div></details>
+</div></details>
+<div style="border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px"><b>Power and intensity</b><button type="button" class="ghost" id="cp-pw">Compare how hard you both push</button><div id="cp-pwo" hidden><div style="display:flex;margin-bottom:6px;gap:6px" role="group" aria-label="What to show"><button type="button" class="ghost" data-pwv="p" aria-pressed="true" style="flex:1">🔥 Power</button><button type="button" class="ghost" data-pwv="i" aria-pressed="false" style="flex:1">⚡ Intensity</button></div><canvas id="cp-pwc" style="width:100%;height:150px;display:block;border-radius:8px" aria-label="The original in color, yours as a line"></canvas><p class="small" style="margin:4px 0 0">Color: the original. Line: you.</p></div><p class="small" id="cp-pwm" role="status" style="margin:0"></p></div>
+      <details class="mini" data-help="x"><summary>What does this mean?</summary><div class="small" style="display:flex;flex-direction:column;gap:6px;margin-top:6px;line-height:1.45"><span><b>Power</b> is how loud each voice is, next to that singer's own quietest and loudest. Louder isn't better: you're looking for the same shape, soft where the original is soft.</span><span><b>Intensity</b> is how much edge and ring is in the tone, even in a quiet line.</span></div></details>
+      </div>
+      <div id="cpt-setup" role="tabpanel" aria-labelledby="cptb-setup" class="cp-tab" hidden>
+<details class="builder fold" id="cp-f-time" data-open="1" style="margin:0"><summary><b>Match, timing and key</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <div class="row" style="align-items:flex-end">
         <label class="fld" style="flex:1">Match within<select id="cp-tol"><option value="10">±10¢ (very strict)</option><option value="25">±25¢ (strict)</option><option value="50" selected>±50¢ (same note)</option><option value="100">±100¢ (within a half step)</option><option value="c">Custom…</option></select></label>
         <label class="fld" id="cp-tolc-w" hidden style="flex:0 1 90px">Cents<input type="number" id="cp-tolc" min="1" max="300" value="35"></label>
@@ -555,71 +641,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       <label class="small" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cp-dragc"> Drag on the map moves my cover (instead of scrolling)</label>
       <p class="small" style="margin:0;opacity:.8">Positive = your singing comes later in your recording than in the original; negative = sooner. The slider reaches as far as the longer file.</p>
 </div></details>
-      <div id="sg-now" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px"></div>
-      <button type="button" class="big" id="cp-coachgo" style="position:static">🎓 Coach me on this</button>
-      <div id="cp-coach" hidden style="border:2px solid var(--accent);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px"></div>
-<div style="border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px"><b>Power and intensity</b><button type="button" class="ghost" id="cp-pw">Compare how hard you both push</button><div id="cp-pwo" hidden><div style="display:flex;margin-bottom:6px;gap:6px" role="group" aria-label="What to show"><button type="button" class="ghost" data-pwv="p" aria-pressed="true" style="flex:1">🔥 Power</button><button type="button" class="ghost" data-pwv="i" aria-pressed="false" style="flex:1">⚡ Intensity</button></div><canvas id="cp-pwc" style="width:100%;height:150px;display:block;border-radius:8px" aria-label="The original in color, yours as a line"></canvas><p class="small" style="margin:4px 0 0">Color: the original. Line: you.</p></div><p class="small" id="cp-pwm" role="status" style="margin:0"></p></div>
-<details class="builder fold" id="cp-f-stats" data-open="1" style="margin:0"><summary><b>Stats</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-      <div id="cp-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px"></div>
-      <div class="row" style="align-items:center;gap:10px;font-size:13px">
-        <span><i style="display:inline-block;width:18px;height:9px;background:var(--good);opacity:.4;vertical-align:middle;border-radius:4px"></i> Original</span>
-        <span><i style="display:inline-block;width:18px;height:4px;background:var(--good);vertical-align:middle"></i> Me, matching</span>
-        <span><i style="display:inline-block;width:18px;height:4px;background:var(--warn);vertical-align:middle"></i> Me, off</span>
-        <span><i id="cp-lg-note" style="display:inline-block;width:18px;height:4px;vertical-align:middle"></i> Me, original silent</span>
-      </div>
-</div></details>
-      <button type="button" class="ghost" id="cp-kb" aria-pressed="false">🎹 Play notes while I compare</button>
-      <canvas id="cp-canvas" style="width:100%;height:340px;border-radius:12px;touch-action:pan-y" aria-label="Original and cover pitch lines"></canvas>
-      <div class="row" style="flex-wrap:nowrap;gap:6px">
-        <button type="button" class="ghost" id="cp-tw-in" style="flex:1;min-width:0">⇥⇤ Closer</button>
-        <button type="button" class="ghost" id="cp-tw-out" style="flex:1;min-width:0">⇤⇥ Wider</button>
-        <button type="button" class="ghost" id="cp-th-in" style="flex:1;min-width:0">Fewer notes</button>
-        <button type="button" class="ghost" id="cp-th-out" style="flex:1;min-width:0">More notes</button>
-      </div>
-      <input type="range" id="cp-pos" min="0" max="100" step="0.01" value="0" aria-label="Scroll through the song">
-      <div class="row" style="align-items:center">
-        <label class="fld" style="flex:1">Height<select id="cp-span"><option value="6">5 notes (closest)</option><option value="13">1 octave</option><option value="25" selected>2 octaves</option><option value="37">3 octaves</option><option value="49">4 octaves</option></select></label>
-        <label class="fld" style="flex:1">View<select id="cp-zoom"><option value="4">4 s (closest)</option><option value="8">8 s</option><option value="15" selected>15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="240">4 min</option><option value="0">Whole song</option></select></label>
-        <span class="small" id="cp-time" style="flex:1;text-align:right"></span>
-      </div>
       <div class="row" style="align-items:center">
         <label class="fld" style="flex:1">Guide line<select id="cpg-gw"><option value="10">Thin (±10¢)</option><option value="25">Narrow (±25¢)</option><option value="50" selected>Normal (one note)</option><option value="100">Wide (two notes)</option></select></label>
         <label class="fld" style="flex:1">Strength <b id="cpg-gav">85%</b><input type="range" id="cpg-ga" min="15" max="100" step="5" value="85" aria-label="Guide line strength"></label>
       </div>
-      <div class="row" style="flex-wrap:nowrap"><button type="button" class="ghost" id="cp-prev" style="flex:1;min-width:0">◀ Bad spot</button><button type="button" class="ghost" id="cp-play" style="flex:1.2;min-width:0">Play both</button><button type="button" class="ghost" id="cp-next" style="flex:1;min-width:0">Bad spot ▶</button></div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;align-items:end">
-        <label class="fld">Speed (same pitch)<select id="cp-speed"><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>100% (normal)</option><option value="1.1">110%</option><option value="1.25">125%</option></select></label>
-        <label class="fld">Spot length<select id="cp-spotlen"><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option></select></label>
-        <label class="fld">Metronome<select id="cp-met"><option value="0">Off</option><option value="1">On</option><option value="0.5">Half time</option><option value="2">Double time</option></select></label>
-        <label class="check" style="margin:0"><input type="checkbox" id="cp-loopon" checked> Loop the spot I tap</label>
-        <button type="button" class="ghost" id="cp-loopoff" style="align-self:end">Stop looping</button>
-      </div>
-      <div id="pp-box" style="border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px"></div>
-      <div id="cn-box" style="border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px">
-        <button type="button" class="ghost" data-cn-on aria-pressed="false">🎵 Coach notes</button>
-        <p class="small" style="margin:0">The coach plays the melody along with the vocals. Change the volume anytime, even while it plays.</p>
-        <label class="fld">Coach's notes volume <b data-cn-vv></b><input type="range" data-cn-v min="0" max="200" step="5" value="80" aria-label="Coach's notes volume"></label>
-        <label class="fld">Both voices' volume <b id="cn-vv"></b><input type="range" id="cn-voc" min="0" max="150" step="5" value="100"></label>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">
-          <label class="fld">Whose notes<select id="cn-who"><option value="o">The original's</option><option value="m">Mine</option></select></label>
-          <label class="fld">Sound<select id="cn-snd"></select></label>
-          <label class="fld">Play them<select id="cn-oct"><option value="0">As sung</option><option value="12">Octave higher</option><option value="-12">Octave lower</option></select></label>
-        </div>
-      </div>
-      <div id="cp-bad" style="display:flex;flex-direction:column;gap:6px"></div>
-      <details class="builder" id="cp-f-marks" style="margin:4px 0 0"><summary><b>My timestamps</b> · paste from another AI or mark your own</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
-        <textarea id="cpm-text" rows="3" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)" placeholder="Paste timestamps, one per line, e.g.  0:42 pitchy on the high note  ·  1:05–1:12 rushed the rhythm  ·  at 95s breath too early"></textarea>
-        <div class="row"><button type="button" class="ghost" id="cpm-add">Add these timestamps</button><button type="button" class="ghost" id="cpm-now">📌 Mark this moment</button><button type="button" class="ghost" id="cpm-copy">Copy all spots as text</button><button type="button" class="ghost" id="cpm-clear">Clear mine</button></div>
-        <div id="cpm-list" style="display:flex;flex-wrap:wrap;gap:4px"></div>
-        <p class="small" id="cpm-msg" style="margin:0">Tap one to hear it (loops if “Loop the spot I tap” is on). They're kept with saved comparisons and inside the comparison picture.</p>
-      </div></details>
-      <label class="ghost" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:4px">📷 Open a saved comparison picture<input type="file" id="cpm-pic" accept="image/png,image/*" hidden></label>
-<details class="builder fold" id="cp-f-vol" style="margin:0"><summary><b>Volumes</b></summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-      <div class="tol-row"><span>Original volume</span><b id="cp-v1v">100%</b></div>
-      <input type="range" id="cp-v1" min="0" max="150" step="5" value="100" aria-label="Original volume">
-      <div class="tol-row"><span>My cover volume</span><b id="cp-v2v">100%</b></div>
-      <input type="range" id="cp-v2" min="0" max="150" step="5" value="100" aria-label="Cover volume">
-</div></details>
       <details class="mini"><summary><b>Line colors and strength</b></summary>
         <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">
           <label class="small" style="display:flex;align-items:center;gap:6px"><input type="color" id="cpl-o"> Original</label>
@@ -629,7 +654,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         <div class="tol-row"><span>My line strength</span><b id="cpl-av">100%</b></div>
         <input type="range" id="cpl-a" min="15" max="100" step="5" value="100" aria-label="My line strength">
         <button type="button" class="ghost" id="cpl-reset">Use the skin's colors</button>
-        <p class="small" style="margin:0;opacity:.8">The original's thickness is the Guide line setting in the Song tab.</p>
+        <p class="small" style="margin:0;opacity:.8">The original's thickness is the Guide line setting just above.</p>
       </details>
       <div class="fn-box" style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:10px;padding:8px">
         <div class="row" style="flex-wrap:nowrap;gap:6px;align-items:center"><input type="text" class="fn-title" placeholder="File name (e.g. ven o voy)" style="flex:1;min-width:0"><button type="button" class="ghost fn-song" style="padding:6px 10px;font-size:12px">Use song name</button></div>
@@ -642,9 +667,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         <p class="small fn-prev" style="margin:0;opacity:.85"></p>
       </div>
       <div class="row"><button type="button" class="ghost" id="cp-shot">Save the comparison as a picture</button><button type="button" class="ghost" id="vr-cmp">🥽 See it around you in VR</button></div>
-
-      <button type="button" class="ghost" id="cp-match">✨ Match my vocals to the original</button>
+      <label class="ghost" style="display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:4px">📷 Open a saved comparison picture<input type="file" id="cpm-pic" accept="image/png,image/*" hidden></label>
       <div id="cp-out" hidden style="display:flex;flex-direction:column;gap:6px"><img id="cp-img" alt="Comparison picture" style="width:100%;border-radius:10px"><p class="small" id="cp-omsg" style="margin:0"></p></div>
+      </div>
     </div>
   </section>
   <section class="panel" id="panel-song" hidden>
@@ -7575,7 +7600,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         CP.warp = null; pgClear(); SGC.cur = null; SGC.odd = false; sgcNow();
         if (!CP.ta || !CP.tb) { $("cp-msg").textContent = (CP.ta ? "Original" : "Cover") + " ready. Now load " + (CP.ta ? "your cover." : "the original."); return; }
         cpLagRange(); if (!cpApplyRestore()) cpAlign(true);
-        $("cp-main").hidden = false;
+        $("cp-main").hidden = false; $("cp-f-files").open = false; $("cp-fsum").textContent = "🎵 " + CP.a.name + " and " + CP.b.name; cpChrome(); afterPaint(function () { cpDraw(); if (mode === "compare") $("cp-f-files").scrollIntoView({ block: "start" }); });
       })
       .catch(function () { $("cp-msg").textContent = "Couldn't read that file. Try an mp3, m4a or wav."; });
   }
@@ -7614,14 +7639,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     $("cp-off").value = Math.round(CP.lag * 100); $("cp-offn").value = CP.lag.toFixed(2);
     cpRefresh();
-    $("cp-msg").textContent = "Lined up: your cover " + (Math.abs(CP.lag) < 0.02 ? "starts at the same time" : (CP.lag > 0 ? "starts " + CP.lag.toFixed(2) + " s later" : "starts " + (-CP.lag).toFixed(2) + " s earlier")) + (CP.key ? ", sung " + Math.abs(CP.key) + " half step" + (Math.abs(CP.key) > 1 ? "s " : " ") + (CP.key > 0 ? "higher" : "lower") : "") + ($("cp-oct").checked ? ", in a different octave" : "") + ". Adjust below if it looks off.";
+    $("cp-msg").textContent = "Lined up: your cover " + (Math.abs(CP.lag) < 0.02 ? "starts at the same time" : (CP.lag > 0 ? "starts " + CP.lag.toFixed(2) + " s later" : "starts " + (-CP.lag).toFixed(2) + " s earlier")) + (CP.key ? ", sung " + Math.abs(CP.key) + " half step" + (Math.abs(CP.key) > 1 ? "s " : " ") + (CP.key > 0 ? "higher" : "lower") : "") + ($("cp-oct").checked ? ", in a different octave" : "") + ". If it looks off, fix it in Setup.";
   }
   function cpRefresh() {
     $("cp-key").textContent = CP.key === 0 ? "same key" : (CP.key > 0 ? "+" : "") + CP.key;
     $("cp-offv").textContent = (CP.lag >= 0 ? "+" : "") + CP.lag.toFixed(2) + " s";
     $("cp-tolc-w").hidden = $("cp-tol").value !== "c";
     if ($("cp-warp").checked && !CP.warp) { $("cp-msg").textContent = "Following your timing…"; CP.warp = cpWarp(); }
-    if (PP.L && PP.sig !== ppSig()) ppClear(); else if (!PP.L) ppUI(); cpStats(); cpDraw(); sgcLater();
+    if (PP.L && PP.sig !== ppSig()) ppClear(); else if (!PP.L) ppUI(); caLater(); cpStats(); cpDraw(); sgcLater();
   }
   function cpStats() { return cpHeld(cpStats0, this, arguments); }
   function cpStats0() {
@@ -7786,7 +7811,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* while playing, the slider follows at most 5 times a second: moving its thumb repaints the whole page */
     var pnow = performance.now();
     if (document.activeElement !== ps && ps.value !== pv && (now == null || !(pnow - (CP._psT || 0) < 200))) { ps.value = pv; CP._psT = pnow; }
-    kbCompare(now != null ? now : z < D * 0.6 ? (win[0] + win[1]) / 2 : null);
+    caHead(); kbCompare(now != null ? now : z < D * 0.6 ? (win[0] + win[1]) / 2 : null);
     setTxt($("cp-time"), fmt(Math.max(0, win[0])) + " – " + fmt(Math.min(D, win[1])) + " of " + fmt(D));
   }
   function cpDrawStill(c, w, h, dpr, win, now) {
@@ -7821,26 +7846,53 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var g = PP.sig + "|w"; if (!PP.W || PP.Wk !== g || PP.Wa !== CP.ta || PP.Wb !== CP.tb) { PP.W = CP.warp || cpWarp(); PP.Wk = g; PP.Wa = CP.ta; PP.Wb = CP.tb; } var L = [], R = Math.round(1.6 / CP.hop);
     for (var k = Math.max(lo, i - R); k <= Math.min(hi, i + R); k += 3) if (PP.W && PP.W[k] != null && CP.ta[k] != null) L.push(PP.W[k] - k); return L.length ? Math.round(median(L)) : Math.round(CP.lag / CP.hop);
   }
-  function ppFind(ra, rb) {
-    PP.sig = ppSig(); var hop = CP.hop, key = CP.key, N = nmSegment(CP.ta.slice(Math.round(ra / hop), Math.round(rb / hop)), hop).filter(function (n) { return n.t1 - n.t0 >= 0.1; }), out = [], ph = [], cur = null;
+  /* every note of the original between two moments, by line, each compared with mine: kind is ok, miss, note, flat, sharp, or own (changed on purpose) */
+  function ppNotes(ra, rb) {
+    PP.sig = ppSig(); var hop = CP.hop, key = CP.key, N = nmSegment(CP.ta.slice(Math.round(ra / hop), Math.round(rb / hop)), hop).filter(function (n) { return n.t1 - n.t0 >= 0.1; }), ph = [], cur = null, oK = CP.a && CP.a.file ? fileId(CP.a.file) : "", own = oK && ownL(oK).length;
     N.forEach(function (n) { n.i = Math.round((ra + n.t0) / hop); n.j = Math.round((ra + n.t1) / hop); if (!cur || n.i - cur.j > 0.35 / hop) ph.push(cur = { i: n.i, j: n.j, L: [] }); cur.j = n.j; cur.L.push(n); });
-    ph.forEach(function (q) { q.L.forEach(function (n) {
+    ph.forEach(function (q) { q.a = q.i * hop; q.b = q.j * hop; q.X = q.L.map(function (n, ix) {
       var s0 = ppShift((n.i + n.j) >> 1, q.i, q.j), len = n.j - n.i, best = null, Z = Math.round(0.12 / hop);
-      for (var z = -Z; z <= Z; z += 2) { var D = [], M = [], c = 0; for (var i = n.i; i < n.j; i++) { if (CP.ta[i] == null) continue; var m = CP.tb[i + s0 + z]; if (m == null) { c += 1.2; continue; } var d = ppFold(m - key - CP.ta[i]); D.push(d); M.push(d); c += Math.min(2, Math.abs(d)); } c = c / len + Math.abs(z) * hop * 1.5; if (!best || c < best.c) best = { c: c, D: D, z: z }; }
-      var sung = best.D.length / len, md = best.D.length ? median(best.D) : 0, x = { a: n.i * hop, b: n.j * hop, off: (s0 + best.z) * hop, want: Math.round(n.raw) + key, len: len * hop };
-      if (sung < 0.35) { x.kind = "miss"; x.off = s0 * hop; x.sev = 90; var y = out[out.length - 1]; if (y && y.kind === "miss" && x.a - y.b < 0.15 && x.b - y.a < 1.5) { y.b = x.b; y.n++; return; } x.n = 1; }
+      for (var z = -Z; z <= Z; z += 2) { var D = [], I = [], c = 0; for (var i = n.i; i < n.j; i++) { if (CP.ta[i] == null) continue; var m = CP.tb[i + s0 + z]; if (m == null) { c += 1.2; continue; } var d = ppFold(m - key - CP.ta[i]); D.push(d); I.push((i - n.i) / len); c += Math.min(2, Math.abs(d)); } c = c / len + Math.abs(z) * hop * 1.5; if (!best || c < best.c) best = { c: c, D: D, I: I, z: z }; }
+      var pv = q.L[ix - 1], nx = q.L[ix + 1], sung = best.D.length / len, md = best.D.length ? median(best.D) : 0, x = { a: n.i * hop, b: n.j * hop, off: (s0 + best.z) * hop, want: Math.round(n.raw) + key, len: len * hop, md: md, kind: "ok", sev: 0, pv: pv ? Math.round(pv.raw) + key : null, nx: nx ? Math.round(nx.raw) + key : null, last: ix === q.L.length - 1 };
+      if (own && ownAt((x.a + x.b) / 2, oK)) x.kind = "own";
+      else if (sung < 0.35) { x.kind = "miss"; x.off = s0 * hop; x.sev = 90; x.n = 1; }
       else if (Math.abs(md) >= 0.6) { x.kind = "note"; x.got = x.want + (Math.round(md) || (md > 0 ? 1 : -1)); x.sev = 100 + Math.min(12, Math.abs(md)); }
       else if (Math.abs(md) >= 0.25 && x.len >= 0.15) { x.kind = md < 0 ? "flat" : "sharp"; x.c = Math.round(Math.abs(md) * 100); x.sev = x.c; }
-      else return;
-      out.push(x);
+      /* how far off at the start, middle and end of a note long enough to have them */
+      if (x.len >= 0.3 && Math.abs(md) < 0.6 && sung > 0.7) x.dr = [0, 1, 2].map(function (k) { var v = best.D.filter(function (_, w) { return best.I[w] >= k / 3 && best.I[w] < (k + 1) / 3; }); return v.length > 2 ? median(v) * 100 : null; });
+      return x;
     }); });
-    if (out.length > 12) { var cut = out.map(function (x) { return x.sev; }).sort(function (a, b) { return b - a; })[11]; out = out.filter(function (x) { return x.sev >= cut; }).slice(0, 12); }
-    return out;
+    return ph;
+  }
+  function ppFind(ra, rb) {
+    var out = []; ppNotes(ra, rb).forEach(function (q) { q.X.forEach(function (x) {
+      if (x.kind === "ok" || x.kind === "own") return; var y = out[out.length - 1]; if (x.kind === "miss" && y && y.kind === "miss" && x.a - y.b < 0.15 && x.b - y.a < 1.5) { y.b = x.b; y.n++; return; } out.push(x);
+    }); }); return ppTop(out);
+  }
+  function ppTop(out) { if (out.length > 12) { var cut = out.map(function (x) { return x.sev; }).sort(function (a, b) { return b - a; })[11]; out = out.filter(function (x) { return x.sev >= cut; }).slice(0, 12); } return out; }
+  /* the likely reason, from what's around the note, and one thing to try */
+  function ppWhy(x) {
+    var j = x.pv == null ? 0 : x.want - x.pv, far = Math.abs(j) >= 4, up = j > 0 ? "up" : "down", st = function (n) { n = Math.abs(n); return n + (n === 1 ? " half step" : " half steps"); }, hi = CA.hi != null && x.want >= CA.hi - 1, quick = x.len < 0.2;
+    if (x.kind === "miss") return quick ? ["It goes by fast (" + x.len.toFixed(1) + " s), so it's easy to skip.", "Turn on Slow, count the notes, then sing them all on “da”."] : x.last ? ["It's at the end of the line, where air often runs out. It could also just be too quiet for me to hear.", "Take a bigger breath before the line and save some for this note."] : ["I heard nothing here. You may have breathed, or sung it too quietly for me.", "Mark your breath before this line, so you don't need one here."];
+    if (x.kind === "note") {
+      if (x.pv != null && x.got === x.pv) return ["You stayed on the note before it (" + noteLabel(x.pv) + ") instead of moving " + up + " " + st(j) + ".", "Sing just those two notes back and forth, " + noteLabel(x.pv) + " and " + noteLabel(x.want) + ", until the step feels easy."];
+      if (x.nx != null && x.got === x.nx) return ["You went to the next note (" + noteLabel(x.nx) + ") early and skipped this one.", "Hold this note a little longer than feels natural, then move on."];
+      if (far) { var over = (x.got > x.want) === (j > 0); return ["It's a big jump " + up + " (" + st(j) + "), and you " + (over ? "went " + st(x.got - x.want) + " too far" : "landed " + st(x.got - x.want) + " short") + ".", "Slide slowly from " + noteLabel(x.pv) + " to " + noteLabel(x.want) + " a few times, then jump without the slide."]; }
+      if (x.pv == null) return ["It's the first note of the line, so there's no note before it to guide you.", "Tap this note on the keyboard and hum it before you come in."];
+      return ["It's a small step (" + st(j) + "), so you may have learned the tune a little differently.", "Hum the original's note three times, then add the word."];
+    }
+    var low = x.kind === "flat"; if (hi) return low ? ["This is near the top of the song, where notes tend to sag.", "Open the vowel a little and use more air, not more volume."] : ["This is near the top of the song, and pushing makes notes go sharp.", "Sing it at half the volume with a loose jaw."];
+    if (x.last && low) return ["It's the last note of the line, where air runs low and pitch sinks.", "Keep the air moving until the word is over."];
+    if (far) return [low === j > 0 ? "After a jump " + up + " of " + st(j) + ", you didn't quite get there." : "After a jump " + up + " of " + st(j) + ", you went a touch too far.", "Hear the note in your head first, then land on it."];
+    if (x.dr && x.dr[0] != null && x.dr[2] != null && Math.abs(x.dr[0]) > Math.abs(x.dr[2]) + 20) return ["You start it off pitch and then fix it.", "Aim for the middle of the note right away, with no slide into it."];
+    return low ? ["The whole note sits low, often from too little energy.", "Think a bit brighter, almost smiling."] : ["The whole note sits high, often from pushing.", "Ease off the pressure and sing it softer."];
   }
   function ppSay(x) {
     var w = noteLabel(x.want); return x.kind === "miss" ? "You left out " + (x.n > 1 ? x.n + " notes here, starting on " : "this note: ") + w + "." : x.kind === "note" ? "You sing " + noteLabel(x.got) + ". It should be " + w + (x.got > x.want ? ", lower" : ", higher") + "." : "Right note (" + w + "), but " + x.c + "¢ too " + (x.kind === "flat" ? "low. Aim a touch higher." : "high. Ease it down.");
   }
-  function ppGo(ra, rb, src) { ppStop(); cpStop(); pgStop(); stopPlaying(); PP.src = src || null; PP.ra = ra; PP.rb = rb; PP.L = cpHeld(ppFind, null, [ra, rb]); PP.k = 0; if (PP.L.length) ppPlay(0); else ppUI(); }
+  function ppGo(ra, rb, src) { ppStop(); cpStop(); pgStop(); stopPlaying(); PP.src = src || null; PP.ttl = ""; PP.ra = ra; PP.rb = rb; PP.L = cpHeld(ppFind, null, [ra, rb]); PP.k = 0; if (PP.L.length) ppPlay(0); else ppUI(); }
+  /* a hand-picked list, like every B4 that was off */
+  function ppList(L, ttl) { ppStop(); cpStop(); pgStop(); stopPlaying(); PP.src = null; PP.ttl = ttl; PP.L = ppTop(L); PP.k = 0; cpTab("fix"); ppUI(); $("pp-box").scrollIntoView({ block: "start", behavior: "smooth" }); ppPlay(0); }
   function ppClear() { ppStop(); if (!PP.L) return; PP.L = null; PP.src = null; ppUI(); }
   function ppStop() { PP.tok++; var P = PP.P; PP.P = null; if (!P) return; clearInterval(P.iv); P.g.gain.cancelScheduledValues(ac.currentTime); P.g.gain.setTargetAtTime(0, ac.currentTime, 0.01); setTimeout(function () { P.N.forEach(function (n) { try { n.stop(); } catch (e) {} }); P.g.disconnect(); }, 80); ppUI(); }
   /* one short piece of a recording: soft edges, both singers equally loud, slower if asked */
@@ -7878,17 +7930,73 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var go = mkBtn("🔍 Pinpoint the differences", function () { var L = CP.loop, S = CP.activeSpot, W = cpWin(); if (L) ppGo(L.a, L.b); else if (S) ppGo(S.t, Math.min(cpDur(), S.t + S.len)); else ppGo(W[0], W[1]); }); go.id = "pp-go"; go.style.cssText = "width:100%;min-height:44px"; own.appendChild(go);
     if (!PP.L || PP.src) smallP(own, "Finds the notes that don't match in the spot you're looping, or in what's on the chart, and plays just those moments."); if (!PP.L || !host) return;
     var x = PP.L[PP.k], P = PP.P; if (!x) { smallP(host, "Every note I could hear matches between " + fmt(PP.ra) + " and " + fmt(PP.rb) + ". 🎉", "font-weight:600;color:var(--text)"); return; }
-    smallP(host, PP.L.length + (PP.L.length === 1 ? " difference" : " differences") + " between " + fmt(PP.ra) + " and " + fmt(PP.rb) + ". Tap one to hear only that moment.");
+    smallP(host, PP.L.length + (PP.L.length === 1 ? " difference" : " differences") + (PP.ttl ? " " + PP.ttl : " between " + fmt(PP.ra) + " and " + fmt(PP.rb)) + ". Tap one to hear only that moment.");
     var ch = mk("div", "display:flex;flex-wrap:wrap;gap:6px"); PP.L.forEach(function (q, i) { var b = mkBtn(fmt(q.a) + " · " + (q.kind === "miss" ? "✗ " + noteLabel(q.want) + " left out" : q.kind === "note" ? noteLabel(q.got) + " → " + noteLabel(q.want) : noteLabel(q.want) + (q.kind === "flat" ? " low" : " high")), function () { ppPlay(i); }); b.id = "pp-d" + i; b.style.cssText += ";min-height:42px;border-left:4px solid " + (q.sev >= 90 ? WARN : mix(GOOD, WARN, 0.4)) + (i === PP.k ? ";outline:2px solid var(--text)" : ""); b.setAttribute("aria-pressed", String(i === PP.k)); ch.appendChild(b); }); host.appendChild(ch);
     var cv = mk("canvas", "width:100%;height:130px;display:block;border-radius:10px;background:var(--bg)"); cv.id = "pp-cv"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Close-up of this note: the original's line is thick, yours is thin"); host.appendChild(cv);
-    var hd = mk("div", "display:flex;gap:8px;justify-content:space-between;align-items:baseline"); hd.appendChild(mk("b", "", "At " + (Math.floor(x.a / 60) + ":" + ("0" + (x.a % 60).toFixed(1)).slice(-4)))); var nw = mk("b", "font-size:13px"); nw.id = "pp-now"; hd.appendChild(nw); host.appendChild(hd); var sy = smallP(host, ppSay(x) + (PP.msg ? " " + PP.msg : ""), "font-weight:600;color:var(--text)"); sy.id = "pp-say"; sy.setAttribute("role", "status");
+    var hd = mk("div", "display:flex;gap:8px;justify-content:space-between;align-items:baseline"); hd.appendChild(mk("b", "", "At " + (Math.floor(x.a / 60) + ":" + ("0" + (x.a % 60).toFixed(1)).slice(-4)))); var nw = mk("b", "font-size:13px"); nw.id = "pp-now"; hd.appendChild(nw); host.appendChild(hd); var sy = smallP(host, ppSay(x) + (PP.msg ? " " + PP.msg : ""), "font-weight:600;color:var(--text)"); sy.id = "pp-say"; sy.setAttribute("role", "status"); var wy = ppWhy(x), wb = mk("div", "display:flex;flex-direction:column;gap:4px"); wb.id = "pp-why"; smallP(wb, "Probably why: " + wy[0]); smallP(wb, "👉 Try this: " + wy[1], "color:var(--text)"); host.appendChild(wb);
     var r = mk("div", "display:flex;gap:6px"), put = function (t, id, fn, lb) { var b = mkBtn(t, fn); b.id = id; b.style.cssText = "min-height:46px;padding:6px 8px;font-size:14px;width:auto;flex:" + (lb ? "0 0 52px" : "1 1 0") + ";min-width:0"; if (lb) b.setAttribute("aria-label", lb); r.appendChild(b); return b; }, n = PP.L.length, step = function (d) { return function () { ppPlay((PP.k + d + n) % n); }; };
     put("◀", "pp-prev", step(-1), "Difference before"); var pl = put(P ? "Stop" : "▶ Play it", "pp-play", function () { if (PP.P) ppStop(); else ppPlay(PP.k); }); pl.style.background = "var(--accent)"; pl.style.color = "var(--accent-ink)"; put("▶", "pp-next", step(1), "Next difference"); host.appendChild(r);
     r = mk("div", "display:flex;flex-wrap:wrap;gap:6px"); var again = function () { savePrefs(); if (PP.P) ppPlay(PP.k, PP.all); else ppUI(); }, tog = function (t, id, on, fn) { var b = put(t, id, fn); b.style.flex = "1 1 auto"; b.style.minHeight = "42px"; if (on != null) b.setAttribute("aria-pressed", String(!!on)); };
     if (n > 1) tog("⏩ Go through all", "pp-all", null, function () { ppPlay(0, true); }); tog("🐢 Slow: " + (prefs.ppSlow ? "on" : "off"), "pp-slow", prefs.ppSlow, function () { prefs.ppSlow = !prefs.ppSlow; again(); }); tog(prefs.ppWide ? "↔ With a bit around it" : "🎯 Just the note", "pp-wide", prefs.ppWide, function () { prefs.ppWide = !prefs.ppWide; again(); }); host.appendChild(r);
     var lb = mk("label", "", "What I hear"), se = mk("select"); lb.className = "fld"; se.id = "pp-what"; [["om", "The original, then me"], ["omn", "The original, me, then the note on piano"], ["o", "Only the original"], ["m", "Only me"]].forEach(function (q) { var o = mk("option", "", q[1]); o.value = q[0]; se.appendChild(o); }); se.value = prefs.ppWhat || "om"; se.addEventListener("change", function () { prefs.ppWhat = this.value; again(); }); lb.appendChild(se); host.appendChild(lb);
+    caHelp(host, "pp", ["On the close-up, the thick line is the original and the thin line is you. The shaded part is the note itself, and each line across is one piano key.", "“G4 → F4” means you sang G4 and it should be F4. “Low” and “high” mean the right note, but at least 25¢ off (100¢ is one piano key).", "“Left out” means I heard no singing from you there. A very soft note can look like that.", "The reason is my best guess from the notes around it. Your ears get the last word."]);
     if (f && $(f)) $(f).focus({ preventScroll: true }); ppDraw();
   }
+  /* ---------- Compare: the four tabs, the song map, and the charts of what the analysis found ----------
+     CA: ph the lines with every note compared (ppNotes), hi/lo the song's highest and lowest note, open which explanations are open */
+  var CA = { ph: null, hi: null, t: 0, open: {}, all: false };
+  function cpTab(k) {
+    if (!$("cpt-" + k)) k = "listen"; if (prefs.cpTab !== k) { prefs.cpTab = k; savePrefs(); } document.querySelectorAll("#cp-tabs button").forEach(function (b) { var on = b.getAttribute("data-cpt") === k; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; }); document.querySelectorAll(".cp-tab").forEach(function (d) { d.hidden = d.id !== "cpt-" + k; });
+  }
+  /* with both files in, the page is about them: the file part folds away, and the live tuner stays out of the way until I start listening */
+  function cpChrome() { var on = mode === "compare" && !!CP.ta && !!CP.tb && !(running && !PGC.T); if (document.body.classList.contains("cp-on") === on) return; document.body.classList.toggle("cp-on", on); if (!on) afterPaint(sizeChart); }
+  function caHelp(host, id, T) { var d = mk("details"), b = mk("div", "display:flex;flex-direction:column;gap:6px;margin-top:6px"); d.className = "mini"; d.setAttribute("data-help", id); d.appendChild(mk("summary", "", "What does this mean?")); T.forEach(function (t) { smallP(b, t); }); d.appendChild(b); d.open = !!CA.open[id]; d.addEventListener("toggle", function () { CA.open[id] = d.open; }); host.appendChild(d); }
+  function caLater() { clearTimeout(CA.t); CA.t = setTimeout(caRun, 350); }
+  function caRun() {
+    if (!CP.ta || !CP.tb) { CA.ph = null; return; } var was = PP.sig; CA.ph = cpHeld(ppNotes, null, [0, cpDur()]).filter(function (q) { q.X = q.X.filter(function (x) { return x.kind !== "own"; }); return q.X.length; }); if (PP.L) PP.sig = was;
+    var W = []; CA.ph.forEach(function (q) { var g = 0, all = 0; q.X.forEach(function (x) { W.push(x.want); all += x.len; if (x.kind === "ok") g += x.len; else if (x.kind === "flat" || x.kind === "sharp") g += x.len * 0.5; }); q.r = g / all; }); CA.hi = W.length ? Math.max.apply(null, W) : null; caMap(); caUI();
+  }
+  function caCol(r) { return r >= 0.8 ? GOOD : r >= 0.5 ? mix(GOOD, WARN, 0.55) : WARN; }
+  function caMap() {
+    var h = $("ca-map"), D = cpDur(), n = 0; h.innerHTML = ""; CA.ph.forEach(function (q) { var b = mk("i", "left:" + q.a / D * 100 + "%;width:calc(" + (q.b - q.a) / D * 100 + "% - 2px);height:" + Math.max(12, q.r * 100) + "%;background:" + caCol(q.r)); if (q.r < 0.5) n++; h.appendChild(b); }); h.appendChild(mk("u")); h.setAttribute("aria-label", "Song map: " + CA.ph.length + " lines, " + n + " to work on. Left and right arrows go line by line."); CA.at = -1; $("ca-mapt").hidden = true; caHead();
+  }
+  function caHead() { var u = $("ca-map").lastChild; if (u && u.tagName === "U") { var n = cpNow(), z = cpWin(), t = n != null ? n : (z[0] + z[1]) / 2, v = (t / Math.max(1, cpDur()) * 100).toFixed(1) + "%"; if (u.style.left !== v) u.style.left = v; } }
+  function caLine(k) {
+    var q = CA.ph[CA.at = clamp(k, 0, CA.ph.length - 1)]; if (!q) return; var ok = q.X.filter(function (x) { return x.kind === "ok"; }).length, near = q.X.filter(function (x) { return x.kind === "flat" || x.kind === "sharp"; }).length, t = $("ca-mapt"); t.hidden = false;
+    t.textContent = "Line " + (CA.at + 1) + " of " + CA.ph.length + ", " + fmt(q.a) + ": " + ok + " of " + q.X.length + (q.X.length === 1 ? " note" : " notes") + " in tune" + (near ? ", " + near + " a little off" : "") + (q.X.length - ok - near ? ", " + (q.X.length - ok - near) + " wrong or left out" : "") + "."; ppClear(); cpGoSpot({ t: Math.max(0, q.a - 0.2), len: q.b - q.a + 0.4, note: "line " + (CA.at + 1) });
+  }
+  function caNear(t) { var b = 0, bd = 1e9; CA.ph.forEach(function (q, i) { var d = t < q.a ? q.a - t : t > q.b ? t - q.b : 0; if (d < bd) { bd = d; b = i; } }); return b; }
+  function caBar(P) { var b = mk("div"); b.className = "ca-bar"; P.forEach(function (p) { if (p[0]) b.appendChild(mk("i", "flex:" + p[0] + " 1 0;background:" + p[1])); }); return b; }
+  function caCard(host, t) { var d = mk("div", "border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px"); d.appendChild(mk("b", "", t)); host.appendChild(d); return d; }
+  function caLean(v) { return Math.abs(v) < 8 ? "centered" : Math.abs(Math.round(v)) + "¢ " + (v < 0 ? "low" : "high"); }
+  function caUI() {
+    var h = $("ca-box"); h.innerHTML = ""; if (!CA.ph) return; var X = []; CA.ph.forEach(function (q) { X = X.concat(q.X); }); if (X.length < 4) { smallP(h, "There isn't enough singing in both files yet to chart your notes."); return; }
+    var cnt = function (f) { return X.filter(f).length; }, OK = cnt(function (x) { return x.kind === "ok"; }), NR = cnt(function (x) { return x.kind === "flat" || x.kind === "sharp"; }), WR = cnt(function (x) { return x.kind === "note"; }), MS = cnt(function (x) { return x.kind === "miss"; }), C3 = [GOOD, mix(GOOD, WARN, 0.55), WARN], bad = function (x) { return x.kind !== "ok"; };
+    /* each note of the song, high to low */
+    var by = {}; X.forEach(function (x) { var y = by[x.want] = by[x.want] || { m: x.want, L: [], ok: 0, near: 0, d: [] }; y.L.push(x); if (x.kind === "ok") y.ok++; else if (x.kind === "flat" || x.kind === "sharp") y.near++; if (Math.abs(x.md) < 0.6 && x.kind !== "miss") y.d.push(x.md * 100); });
+    var R = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.m - a.m; }), weak = R.filter(function (y) { return y.L.length >= 3; }).sort(function (a, b) { return a.ok / a.L.length - b.ok / b.L.length; })[0], Dr = X.filter(function (x) { return x.dr && x.dr.every(function (v) { return v != null; }); }), dv = Dr.length >= 5 ? [0, 1, 2].map(function (k) { return median(Dr.map(function (x) { return x.dr[k]; })); }) : null, dt = "";
+    if (dv) dt = Math.abs(dv[0]) >= 15 && Math.abs(dv[0]) > Math.abs(dv[1]) + 8 ? (dv[0] < 0 ? "You tend to slide up into notes from below. Hear the note first, then land right on it." : "You tend to come in above the note and settle down. Start softer.") : Math.abs(dv[2]) >= 15 && Math.abs(dv[2]) > Math.abs(dv[1]) + 8 ? (dv[2] < 0 ? "Your notes sink at the end, which is usually air running out. Breathe deeper and keep the air moving." : "Your notes rise at the end. Relax as you let go of them.") : Math.max(Math.abs(dv[0]), Math.abs(dv[1]), Math.abs(dv[2])) < 15 ? "You stay steady from start to end. Nothing to fix here." : "You're " + (dv[1] < 0 ? "low" : "high") + " all the way through your notes, not just at one end.";
+    var S = caCard(h, "The short version"); S.id = "ca-sum"; smallP(S, "Out of " + X.length + " notes, " + OK + " were in tune, " + NR + (NR === 1 ? " was" : " were") + " the right note but a little off, " + WR + (WR === 1 ? " was" : " were") + " a different note, and " + MS + (MS === 1 ? " was" : " were") + " left out.", "color:var(--text)"); S.appendChild(caBar([[OK, C3[0]], [NR, C3[1]], [WR + MS, C3[2]]]));
+    if (weak && weak.ok / weak.L.length < 0.8) smallP(S, "Your trickiest note is " + noteLabel(weak.m) + ": in tune " + weak.ok + " of " + weak.L.length + " times."); if (dt && Math.max(Math.abs(dv[0]), Math.abs(dv[2])) >= 15) smallP(S, dt); if (WR + MS + NR) S.appendChild(sgcBtn("🔍 Hear the biggest differences", function () { ppList(X.filter(bad), "that stand out most in the song"); }, "width:100%"));
+    var key = mk("div", "display:flex;flex-wrap:wrap;gap:4px 12px"); key.className = "small"; [["In tune", C3[0]], ["A little off", C3[1]], ["Wrong or left out", C3[2]]].forEach(function (q) { var e = mk("span", "display:inline-flex;align-items:center;gap:5px"); e.appendChild(mk("i", "width:12px;height:12px;border-radius:3px;background:" + q[1])); e.appendChild(mk("span", "", q[0])); key.appendChild(e); });
+    S.appendChild(key); caHelp(S, "sum", ["In tune means within 25¢ of the original (100¢ is one piano key). A little off is 25¢ to 60¢: people may feel it's not quite right. More than that counts as a different note.", "The strip above the chart shows the same thing line by line. Tall means most of the line was in tune, short means it needs work. Tap a line to loop it."]);
+    var N = caCard(h, "Your notes, high to low"); N.id = "ca-notes"; var T = CA.all || R.length <= 9 ? R : R.slice().sort(function (a, b) { return (b.L.length - b.ok) - (a.L.length - a.ok) || b.L.length - a.L.length; }).slice(0, 8).sort(function (a, b) { return b.m - a.m; });
+    T.forEach(function (y) { var w = y.L.length - y.ok - y.near, B = y.L.filter(bad), av = y.d.length ? median(y.d) : null, b = mk("button"); b.type = "button"; b.className = "ghost ca-row"; b.appendChild(mk("b", "", noteLabel(y.m))); b.appendChild(caBar([[y.ok, C3[0]], [y.near, C3[1]], [w, C3[2]]])); b.appendChild(mk("span", "", y.ok + " of " + y.L.length)); b.appendChild(mk("span", "opacity:.85", av == null ? "—" : caLean(av)));
+      b.setAttribute("aria-label", noteLabel(y.m) + ": in tune " + y.ok + " of " + y.L.length + ", " + y.near + " a little off, " + w + " wrong or left out" + (B.length ? ". Tap to hear them." : "")); b.disabled = !B.length; b.style.opacity = 1; b.addEventListener("click", function () { ppList(B, "on " + noteLabel(y.m)); }); N.appendChild(b); });
+    if (R.length > 9) N.appendChild(sgcBtn(CA.all ? "Show only the ones to work on" : "Show all " + R.length + " notes", function () { CA.all = !CA.all; caUI(); }, "width:100%")); caHelp(N, "notes", ["Each row is one note of the song. “4 of 10” means the original sings it 10 times and you were in tune on 4 of them.", "The last column is which way you lean when you do sing that note: 30¢ low is about a third of the way down to the next piano key.", "Tap a row to hear just the ones that were off. If your high notes are the weak ones, that's normal. It's also the fastest place to improve."]);
+    var V = caCard(h, "Where in the note you drift"); V.id = "ca-drift"; if (!dv) smallP(V, "There aren't enough long notes in this one to tell."); else {
+      var XX = [60, 160, 260], YY = function (v) { return 60 - clamp(v, -50, 50) / 50 * 44; }, g = '<svg viewBox="0 0 320 150" style="width:100%;max-width:520px;display:block" role="img" aria-label="Start: ' + caLean(dv[0]) + ". Middle: " + caLean(dv[1]) + ". End: " + caLean(dv[2]) + '."><rect x="16" width="288" y="' + YY(15) + '" height="' + (YY(-15) - YY(15)) + '" fill="var(--text)" opacity=".08"/><line x1="16" x2="304" y1="60" y2="60" stroke="var(--muted)" stroke-width="1"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + dv.map(function (v, i) { return XX[i] + "," + YY(v).toFixed(1); }).join(" ") + '"/>';
+      dv.forEach(function (v, i) { g += '<circle cx="' + XX[i] + '" cy="' + YY(v).toFixed(1) + '" r="6" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/><text x="' + XX[i] + '" y="124" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">' + caLean(v) + '</text><text x="' + XX[i] + '" y="142" text-anchor="middle" font-size="12" fill="var(--muted)">' + ["Start", "Middle", "End"][i] + "</text>"; }); var sv = mk("div"); sv.innerHTML = g + "</svg>"; V.appendChild(sv); smallP(V, dt, "color:var(--text)");
+      caHelp(V, "drift", ["This is your usual note, from " + Dr.length + " notes long enough to look inside. The line across the middle is the original. Above it is high, below it is low, and inside the shaded band you're fine.", "Low at the start means sliding up into notes. Low at the end usually means running out of air. Knowing which one it is tells you what to practice.", "The original's own slides are already taken out, so copying a slide the singer does won't count against you."]); }
+    var cur = SGC.cur && SGC.d[SGC.cur[0]], K = cur ? cur.c.filter(function (y) { return y.s != null; }).slice(-12) : [], E = caCard(h, "Take by take"); E.id = "ca-takes"; if (K.length < 2) smallP(E, "Record this song again and load it as your cover. Your takes will line up here, so you can see what's getting better."); else {
+      var sp = mk("div"); sp.innerHTML = sgcSpark(cur); E.appendChild(sp); Object.keys(SCO_L).forEach(function (k) { var v = K.map(function (y) { return y.p ? y.p[k] : null; }).filter(function (q) { return q != null; }); if (v.length < 2) return; var d = v[v.length - 1] - v[0], w = mk("div", "display:grid;grid-template-columns:96px 1fr 96px;gap:8px;align-items:center"); w.appendChild(mk("span", "font-size:13px", SCO_L[k])); var q = mk("div"); q.innerHTML = '<svg viewBox="0 0 120 26" preserveAspectRatio="none" style="width:100%;height:26px;display:block" aria-hidden="true"><polyline fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" points="' + v.map(function (z, i) { return (i * 116 / (v.length - 1) + 2).toFixed(1) + "," + (24 - z / 100 * 22).toFixed(1); }).join(" ") + '"/></svg>'; w.appendChild(q); w.appendChild(mk("span", "font-size:13px;text-align:right", v[v.length - 1] + (d ? " (" + (d > 0 ? "▲ +" : "▼ −") + Math.abs(d) + ")" : " (same)"))); E.appendChild(w); }); }
+    caHelp(E, "takes", ["Every cover of this song gets the same test, so you can compare the scores with each other. ▲ and ▼ show the change since your first one here.", "Pitch: how close you are when you're on the right note. Right notes: how much of the song was the right note. Timing: how close your notes start to the original's. Steadiness: how little your held notes wander (vibrato doesn't count against you).", "A few points up or down can just be the recording. Look for changes that last over several takes."]);
+  }
+  (function () {
+    document.querySelectorAll("#cp-tabs button").forEach(function (b, i, A) { b.addEventListener("click", function () { cpTab(b.getAttribute("data-cpt")); }); b.addEventListener("keydown", function (e) { var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault(); var n = A[(i + d + A.length) % A.length]; cpTab(n.getAttribute("data-cpt")); n.focus(); }); }); cpTab(prefs.cpTab || "listen");
+    var m = $("ca-map"), st = $("cp-stick"); m.addEventListener("click", function (e) { if (!CA.ph || !CA.ph.length) return; var q = m.getBoundingClientRect(); caLine(caNear((e.clientX - q.left) / q.width * cpDur())); }); m.addEventListener("keydown", function (e) { var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d && CA.ph && CA.ph.length) { e.preventDefault(); caLine(CA.at < 0 ? 0 : CA.at + d); } });
+    st.checked = prefs.cpStick !== false; var f = function () { $("cp-top").classList.toggle("stick", st.checked); }; f(); st.addEventListener("change", function () { prefs.cpStick = st.checked; savePrefs(); f(); });
+  })();
   /* ---------- Compare: the coach plays the melody along with the vocals, on its own volume ---------- */
   var CN = { g: null, iv: 0, e: 0, L: null, key: "" };
   /* the notes, from the original's pitch line, or from the cover's (as it sounds, laid on the original's time) */
@@ -8051,7 +8159,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function pgBase(l) { if (l.base == null) { var M = []; for (var i = 0; i < (l.rb - l.ra) / CP.hop; i++) { var m = pgMine(l, i); if (m != null) M.push([i * CP.hop, m]); } l.base = pgRate(l, M).pct; } return l.base; }
   function pgRun(refBuf) {
-    if (PGC.busy || !CP.ta || !CP.tb || !CP.a || !CP.b) return; cpStop(); pgStop(); stopPlaying(); PGC.busy = true; PGC.S = null; PGC.v++; var me = ++PGC.tok, say = function (t, f) { if (me === PGC.tok) { PGC.busy = true; var e = $("pg-prog"); if (e) progSay(e, t, f); } }; pgUI(); $("cp-coach").scrollIntoView({ block: "start", behavior: "smooth" });
+    if (PGC.busy || !CP.ta || !CP.tb || !CP.a || !CP.b) return; cpStop(); pgStop(); stopPlaying(); PGC.busy = true; PGC.S = null; PGC.v++; var me = ++PGC.tok, say = function (t, f) { if (me === PGC.tok) { PGC.busy = true; var e = $("pg-prog"); if (e) progSay(e, t, f); } }; cpTab("fix"); pgUI(); $("cp-coach").scrollIntoView({ block: "start", behavior: "smooth" });
     var A = refBuf || CP.a.buf, B = CP.b.buf, lag = CP.lag; say("Listening to the original…", 0);
     vcRun({ fn: "ref", sr: A.sampleRate, V: vcMono(A), a4: a4 }, function (f) { say("Listening to the original…", f / 2); }).then(function (d) {
       return vcRun({ fn: "tune", sr: B.sampleRate, V: vcMono(B), a4: a4, amt: "off", keys: new Array(12).fill(1), harm: 0, root: null, ref: { v: d.v, on: d.on, env: d.env, n: d.n, note: d.note, tun: d.tun, cen: d.cen, hs: d.hs }, match: { time: 1, notes: 0.9 }, off: -lag }, function (f) { say("Comparing your cover, line by line…", 0.5 + f / 2); });
@@ -8135,7 +8243,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* the coach's button on every page: what there is to say about what's open right now, and the next step */
   function pgLook(el) {
     var say = [], act = null, F = coFindings(), sp, name = "";
-    if (mode === "compare") { if (CP.ta && CP.tb) { el.remove(); if (PGC.S) $("cp-coach").scrollIntoView({ block: "start", behavior: "smooth" }); else pgRun(); return; } say.push(CP.ta ? "The original is in. Now load your cover, and I'll go through it line by line." : "Load the original and your cover, and I'll go through it line by line: what to fix, how, and you can hear the original, yours, and yours corrected."); }
+    if (mode === "compare") { if (CP.ta && CP.tb) { el.remove(); cpTab("fix"); if (PGC.S) $("cp-coach").scrollIntoView({ block: "start", behavior: "smooth" }); else pgRun(); return; } say.push(CP.ta ? "The original is in. Now load your cover, and I'll go through it line by line." : "Load the original and your cover, and I'll go through it line by line: what to fix, how, and you can hear the original, yours, and yours corrected."); }
     else if (mode === "vfx") {
       var T = VF.tracks.filter(function (x) { return vfMatch(x) && !x.src; })[0], V = VF.tracks.filter(function (x) { return vfSung(x) && !x.src && !x.guide; })[0];
       if (T) { el.remove(); vfcOpen(T); return; } if (!V) say.push("There's no voice in this mix yet. Add your take or a file, and I can look at it.");
@@ -10345,7 +10453,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { pp: function () { return { PP: PP, CP: CP, PGC: PGC, ppFind: function (a, b) { return cpHeld(ppFind, null, [a, b]); }, ppNow: ppNow, ppSay: ppSay }; }, cn: function () { return { CN: CN, CP: CP, cnNotes: cnNotes, cpPlay: cpPlay, cpStop: cpStop, prefs: prefs, master: master, ac: function () { return ac; }, ensure: ensureContext, load: loadSamples, cpMsg: function () { return $("cp-msg").textContent; } }; }, kb: function () { return { KB: KB, CP: CP, loaded: loaded, kbAt: kbAt, kbDown: kbDown, kbFade: kbFade, kbCompare: kbCompare, kbOut: kbOut, cpDraw: cpDraw, prefs: prefs, kbEls: kbEls, a4: function () { return a4; }, ac: function () { return ac; } }; }, pw: function () { return { PW: PW, vkSlide: vkSlide, vkSwitch: vkSwitch, vkNotes: vkNotes, vkPairs: vkPairs, vkChange: vkChange, vkDb: vkDb, vkSwText: vkSwText, lhMap: lhMap, lhAdd: lhAdd, lhText: lhText, VKC: function () { return VKC; }, RP: RP, WHO: WHO, CO: CO, song: song, hist: function () { return history; }, pwScale: pwScale, pwDiff: pwDiff, pwPeaks: pwPeaks, pwBuild: pwBuild, pwEnd: pwEnd, pwWeek: pwWeek, bkMix: bkMix, clText: clText, rpSpan: rpSpan, whoAdd: whoAdd, coMove: coMove, vpNow: vpNow, vpLines: vpLines, vpMonths: vpMonths, vpChange: vpChange, vpText: vpText, vbUsed: vbUsed, vbCost: vbCost, vbLevel: vbLevel, pdScore: pdScore, pdTalk: pdTalk, PD: PD, ownAt: ownAt, ownAdd: ownAdd, cvStart: cvStart, cvSteps: cvSteps, cvFit: cvFit, pkList: pkList, pwWork: pwWork, coTab: coTab, coSave: coSave, SS: SS, days: function () { return days; } }; }, fin: function () { return { finAuto: finAuto, finTot: finTot, finNum: finNum, finParse: finParse, finDate: finDate, finGroups: finGroups, finMix: finMix, finDone: finDone, finRender: finRender, CO: CO, coSave: coSave, clText: clText, bkMix: bkMix }; }, wd: function () { return { WD: WD, VC: VCM, CO: CO, ex: ex, song: song, vcDo: vcDo, vcRender: vcRender, wdFit: wdFit, wdTick: wdTick, vcPush: vcPush, WT: WT, wdGo: wdGo, wdConsTip: wdConsTip, coThink: coThink, coKeep: coKeep, coCard: coCard, COS: COS, SS: SS, songAfter: songAfter, coAfterSession: coAfterSession, wtLog: wtLog, wtDue: wtDue, wtAdd: wtAdd, wtDrop: wtDrop, wtWhy: wtWhy, wtNews: wtNews, wtInto: wtInto, wtGo: wtGo, wtStep: wtStep, clText: clText, letWrite: letWrite, skRender: skRender, coRender: coRender, DP: DP }; }, fb: function () { return { meDelta: meDelta, meVerdict: meVerdict, coAfterSession: coAfterSession, COS: COS, coCard: coCard, dKey: dKey }; }, n5: function () { return { TWN: TWN, twnAll: twnAll, twnSpan: twnSpan, twnSpots: twnSpots, twnMap: twnMap, RNR: RNR, rnrCheck: rnrCheck, rnrPitch: rnrPitch, rnrNext: rnrNext, SHW: SHW, shwReport: shwReport, shwOrder: shwOrder, spkJudge: spkJudge, song: song }; }, me: function () { return { CO: CO, DP: DP, rules: ME_RULES, meRead: meRead, meProg: meProg, meRun: meRun, mePasses: mePasses, meBuild: meBuild, meCheck: meCheck, meCk: meCk, meText: meText, clText: clText, clInstructions: clInstructions, coContext: coContext, dpRender: dpRender, coSave: coSave, bkMix: bkMix }; }, co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow, VPR: VPR, vprTick: vprTick, vprGuess: vprGuess, exDone: exDone, exBegin: exBegin, songAfter: songAfter, LITE: LITE, SS: SS }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { PGC: PGC, CP: CP, pgRun: pgRun, pgWhy: pgWhy, pgRate: pgRate, pgBase: pgBase, VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine, vfBeat: vfBeat, vfMv: vfMv, vfTab: vfTab, vfDuck: vfDuck, vfGates: vfGates, vfChain: vfChain, vfCards: vfCards, PIT: PIT, SGC: SGC, sgcScore: sgcScore, sgcKeep: sgcKeep, recentRemember: recentRemember, sgcTidy: sgcTidy, vfpP: vfpP, vfpAt: vfpAt, vfpWin: vfpWin, vfuGo: vfuGo, vfmSwitch: vfmSwitch, vfxSet: vfxSet, bufToWav: bufToWav, vfGet: vfGet, vfPut: vfPut, vfTidy: vfTidy, vfP: vfP, vfSave: vfSave, MYFX: MYFX }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { ca: function () { return { CA: CA, CP: CP, PP: PP, SGC: SGC, ppWhy: ppWhy, caRun: caRun, cpTab: cpTab }; }, pp: function () { return { PP: PP, CP: CP, PGC: PGC, ppFind: function (a, b) { return cpHeld(ppFind, null, [a, b]); }, ppNow: ppNow, ppSay: ppSay }; }, cn: function () { return { CN: CN, CP: CP, cnNotes: cnNotes, cpPlay: cpPlay, cpStop: cpStop, prefs: prefs, master: master, ac: function () { return ac; }, ensure: ensureContext, load: loadSamples, cpMsg: function () { return $("cp-msg").textContent; } }; }, kb: function () { return { KB: KB, CP: CP, loaded: loaded, kbAt: kbAt, kbDown: kbDown, kbFade: kbFade, kbCompare: kbCompare, kbOut: kbOut, cpDraw: cpDraw, prefs: prefs, kbEls: kbEls, a4: function () { return a4; }, ac: function () { return ac; } }; }, pw: function () { return { PW: PW, vkSlide: vkSlide, vkSwitch: vkSwitch, vkNotes: vkNotes, vkPairs: vkPairs, vkChange: vkChange, vkDb: vkDb, vkSwText: vkSwText, lhMap: lhMap, lhAdd: lhAdd, lhText: lhText, VKC: function () { return VKC; }, RP: RP, WHO: WHO, CO: CO, song: song, hist: function () { return history; }, pwScale: pwScale, pwDiff: pwDiff, pwPeaks: pwPeaks, pwBuild: pwBuild, pwEnd: pwEnd, pwWeek: pwWeek, bkMix: bkMix, clText: clText, rpSpan: rpSpan, whoAdd: whoAdd, coMove: coMove, vpNow: vpNow, vpLines: vpLines, vpMonths: vpMonths, vpChange: vpChange, vpText: vpText, vbUsed: vbUsed, vbCost: vbCost, vbLevel: vbLevel, pdScore: pdScore, pdTalk: pdTalk, PD: PD, ownAt: ownAt, ownAdd: ownAdd, cvStart: cvStart, cvSteps: cvSteps, cvFit: cvFit, pkList: pkList, pwWork: pwWork, coTab: coTab, coSave: coSave, SS: SS, days: function () { return days; } }; }, fin: function () { return { finAuto: finAuto, finTot: finTot, finNum: finNum, finParse: finParse, finDate: finDate, finGroups: finGroups, finMix: finMix, finDone: finDone, finRender: finRender, CO: CO, coSave: coSave, clText: clText, bkMix: bkMix }; }, wd: function () { return { WD: WD, VC: VCM, CO: CO, ex: ex, song: song, vcDo: vcDo, vcRender: vcRender, wdFit: wdFit, wdTick: wdTick, vcPush: vcPush, WT: WT, wdGo: wdGo, wdConsTip: wdConsTip, coThink: coThink, coKeep: coKeep, coCard: coCard, COS: COS, SS: SS, songAfter: songAfter, coAfterSession: coAfterSession, wtLog: wtLog, wtDue: wtDue, wtAdd: wtAdd, wtDrop: wtDrop, wtWhy: wtWhy, wtNews: wtNews, wtInto: wtInto, wtGo: wtGo, wtStep: wtStep, clText: clText, letWrite: letWrite, skRender: skRender, coRender: coRender, DP: DP }; }, fb: function () { return { meDelta: meDelta, meVerdict: meVerdict, coAfterSession: coAfterSession, COS: COS, coCard: coCard, dKey: dKey }; }, n5: function () { return { TWN: TWN, twnAll: twnAll, twnSpan: twnSpan, twnSpots: twnSpots, twnMap: twnMap, RNR: RNR, rnrCheck: rnrCheck, rnrPitch: rnrPitch, rnrNext: rnrNext, SHW: SHW, shwReport: shwReport, shwOrder: shwOrder, spkJudge: spkJudge, song: song }; }, me: function () { return { CO: CO, DP: DP, rules: ME_RULES, meRead: meRead, meProg: meProg, meRun: meRun, mePasses: mePasses, meBuild: meBuild, meCheck: meCheck, meCk: meCk, meText: meText, clText: clText, clInstructions: clInstructions, coContext: coContext, dpRender: dpRender, coSave: coSave, bkMix: bkMix }; }, co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow, VPR: VPR, vprTick: vprTick, vprGuess: vprGuess, exDone: exDone, exBegin: exBegin, songAfter: songAfter, LITE: LITE, SS: SS }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { PGC: PGC, CP: CP, pgRun: pgRun, pgWhy: pgWhy, pgRate: pgRate, pgBase: pgBase, VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine, vfBeat: vfBeat, vfMv: vfMv, vfTab: vfTab, vfDuck: vfDuck, vfGates: vfGates, vfChain: vfChain, vfCards: vfCards, PIT: PIT, SGC: SGC, sgcScore: sgcScore, sgcKeep: sgcKeep, recentRemember: recentRemember, sgcTidy: sgcTidy, vfpP: vfpP, vfpAt: vfpAt, vfpWin: vfpWin, vfuGo: vfuGo, vfmSwitch: vfmSwitch, vfxSet: vfxSet, bufToWav: bufToWav, vfGet: vfGet, vfPut: vfPut, vfTidy: vfTidy, vfP: vfP, vfSave: vfSave, MYFX: MYFX }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -16708,7 +16816,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (m === "exercise") { setFlats(); renderChips(); }   /* draws the map too */
     if (m === "learn") learnNeed();
     kbHint();
-    $("panel-song").hidden = m !== "song";
+    cpChrome(); $("panel-song").hidden = m !== "song";
     if (m !== "song") ytPause();
     setFlats(); renderKeyChips(true); rfRender(); applyScale(); showIdle();
     $("panel-coach").hidden = m !== "coach"; coBubble(); var cp = $("co-pop"); if (cp) cp.remove();
@@ -17615,7 +17723,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function begin() {
     FLOOR.q = []; FLOOR.n = 0; FLOOR.g = null; VIEWX.m = null;
-    RP.on = false; RP.n = 0; RP.end = 0; running = true; recent = []; stab = []; raw = []; history = []; lastVoice = 0; lastRun = performance.now();
+    RP.on = false; RP.n = 0; RP.end = 0; running = true; recent = []; stab = []; raw = []; history = []; lastVoice = 0; lastRun = performance.now(); setTimeout(cpChrome, 0);
     log = []; logStart = lastRun; hideReview(); lvReset();
     toggle.textContent = "Stop"; toggle.classList.add("stop");
     showIdle(); schedTick(tick);
@@ -17623,7 +17731,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function stopAll() {
     if (RP.on) rpLive(); recStop();
-    running = false; exStop(); TAP.at = 0; if (TAP.node) TAP.node.port.postMessage({ on: false });
+    running = false; setTimeout(cpChrome, 0); exStop(); TAP.at = 0; if (TAP.node) TAP.node.port.postMessage({ on: false });
     if (rf.step === 1 || rf.step === 2) { rf.step = 0; rfRender(); }
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; audioMode("playback"); }
     if (srcNode) { try { srcNode.disconnect(); } catch (e) {} srcNode = null; }
@@ -20031,7 +20139,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* a new original with the last song's cover still loaded, or the wrong file: ask first */
     if (!old && force !== true && (R.right || 0) < 0.4) { SGC.odd = true; SGC.cur = null; sgcNow(); return; }
     SGC.odd = false; C = C || sgcMake(a); var x = old; if (!x) { x = { id: b, n: "Cover " + (C.c.reduce(function (m, y) { var q = /^Cover (\d+)$/.exec(y.n); return Math.max(m, q ? +q[1] : 0); }, 0) + 1), d: Date.now() }; C.c.push(x); }
-    x.s = R.score; x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; x.k = CP.key; x.l = +CP.lag.toFixed(2); x.oc = $("cp-oct").checked ? 1 : 0; x.u = C.at = Date.now(); SGC.cur = [C.id, x.id]; sgcSave(); sgcNow(); sgcRender();
+    x.s = R.score; x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; x.k = CP.key; x.l = +CP.lag.toFixed(2); x.oc = $("cp-oct").checked ? 1 : 0; x.u = C.at = Date.now(); SGC.cur = [C.id, x.id]; sgcSave(); sgcNow(); if (CA.ph) caUI(); sgcRender();
     /* a saved comparison or an old file: keep the sound with the others */
     [CP.a.file, CP.b.file].forEach(function (f) { fdbGet("recent", fileId(f)).then(function (h) { if (!h) recentRemember(f); }, function () {}); });
   }
@@ -20051,7 +20159,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     h.appendChild(mk("b", "overflow-wrap:anywhere", C.n + " · " + x.n)); var sc = mk("div"); sc.innerHTML = scoHTML({ score: x.s, parts: x.p || {} }, "This cover"); h.appendChild(sc);
     smallP(h, !P ? "Your first scored cover of this song. The next one shows up next to it." : (d > 0 ? "Up " + d + " from " + P.n + "." : d < 0 ? "Down " + -d + " from " + P.n + "." : "The same as " + P.n + ".") + (B === x && n > 1 && d ? " Your best one yet! 🎉" : B !== x ? " Your best is " + B.n + " with " + B.s + "." : ""), "margin:0");
     [["Better than last time:", D[0], "var(--good)"], ["Slipped a bit:", D[1], "var(--warn)"]].forEach(function (k) { if (!k[1].length) return; var w = mk("div", "display:flex;flex-wrap:wrap;gap:6px;align-items:center"); smallP(w, k[0], "margin:0;flex:1 1 100%"); k[1].slice(0, 3).forEach(function (z) { var b = sgcBtn(fmt(z.a * 5) + "–" + fmt(z.b * 5), function () { cpGoSpot({ t: z.a * 5, len: (z.b - z.a) * 5, note: k[2] === "var(--good)" ? "better than last time" : "slipped since last time" }); $("cp-main").scrollIntoView({ block: "start", behavior: "smooth" }); }); b.style.borderLeft = "4px solid " + k[2]; w.appendChild(b); }); h.appendChild(w); });
-    h.appendChild(sgcBtn("All my covers of this song", function () { SGC.open = {}; SGC.open[C.id] = 1; $("sg-box").open = true; sgcRender(); $("sg-box").scrollIntoView({ block: "start", behavior: "smooth" }); }, "width:100%"));
+    h.appendChild(sgcBtn("All my covers of this song", function () { SGC.open = {}; SGC.open[C.id] = 1; $("cp-f-files").open = true; $("sg-box").open = true; sgcRender(); $("sg-box").scrollIntoView({ block: "start", behavior: "smooth" }); }, "width:100%"));
   }
   /* the scores in the order they were first compared; one line, each point named */
   function sgcSpark(C) {
@@ -20063,7 +20171,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* both files at once; the timing and key found before are used again */
   function sgcCompare(C, x) {
     if (!sgcRec(C.o) || !sgcRec(x.id)) { sgcMsg("One of the two files isn't on this device any more."); return Promise.resolve(); } cpStop(); pgClear(); if (mode !== "compare") goTab("compare");
-    var has = CP.a && CP.ta && fileId(CP.a.file) === C.o; CP.tb = null; CP.b = null; if (!has) { CP.ta = null; CP.a = null; } CP.restore = null; $("cp-main").hidden = true; $("cp-msg").textContent = "Opening “" + C.n + "”…"; $("cp-msg").scrollIntoView({ block: "center", behavior: "smooth" });
+    var has = CP.a && CP.ta && fileId(CP.a.file) === C.o; CP.tb = null; CP.b = null; if (!has) { CP.ta = null; CP.a = null; } CP.restore = null; $("cp-main").hidden = true; $("cp-f-files").open = true; cpChrome(); $("cp-msg").textContent = "Opening “" + C.n + "”…"; $("cp-msg").scrollIntoView({ block: "center", behavior: "smooth" });
     return (has ? Promise.resolve() : recentFile(C.o).then(function (f) { return cpLoad("a", f); })).then(function () { return recentFile(x.id); }).then(function (f) { if (x.s != null) CP.restore = { card: 1, lag: x.l, key: x.k, oct: x.oc }; return cpLoad("b", f); }).then(null, function () { $("cp-msg").textContent = "Couldn't open those files."; });
   }
   /* a new mix in Vocal studio with this cover, the original singer to match to, and the backing track, all lined up */
@@ -20217,7 +20325,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       f.arrayBuffer().then(function (ab) {
         var t = pngReadText(ab, "PitchyCompare"), d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
         if (!d) { $("cpm-msg").textContent = "That picture has no saved comparison inside (pictures re-saved by some apps lose it). Paste its timestamps instead, or use Copy all spots as text next time."; return; }
-        d.fromPic = true; CP.restore = d; $("cp-f-marks").open = true;
+        d.fromPic = true; CP.restore = d; cpTab("fix"); $("cp-f-marks").open = true;
         if (CP.a && CP.b && CP.tb) { cpApplyRestore(); $("cpm-msg").textContent = "Applied the picture's timing and " + (d.marks || []).length + " timestamps to the files loaded now (" + d.b + " vs " + d.a + ")."; }
         else $("cpm-msg").textContent = "Picture read: " + d.b + " vs " + d.a + ". Now load those two files (Original: " + d.a + ", Cover: " + d.b + ") and the timing and timestamps come back.";
       });

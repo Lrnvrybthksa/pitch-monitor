@@ -102,7 +102,7 @@ test("in the studio: pick the original, hear before and after, save, and it's al
 test("from Compare, one tap opens both in the studio, matched; a full song without the splitter says why", async () => {
   const { p, errs, tab, msg, close } = await open();
   try {
-    await tab("compare"); await p.setInputFiles("#cp-f1", orig); await p.waitForFunction(() => /Original ready/.test(document.getElementById("cp-msg").textContent), null, { timeout: 30000 }); await p.setInputFiles("#cp-f2", mine); await p.waitForSelector("#cp-match", { state: "visible", timeout: 30000 });
+    await tab("compare"); await p.setInputFiles("#cp-f1", orig); await p.waitForFunction(() => /Original ready/.test(document.getElementById("cp-msg").textContent), null, { timeout: 30000 }); await p.setInputFiles("#cp-f2", mine); await p.waitForSelector("#cp-tabs", { state: "visible", timeout: 30000 }); await p.click("#cptb-fix");
     await p.click("#cp-match"); await msg("^Matched"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks.length), 2);
     const ch = p.waitForEvent("filechooser"); await p.selectOption('[data-k="match0"]', "full"); await (await ch).setFiles(orig); await msg("Couldn't pull the voice out"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks.length), 2); assert.ok(await p.evaluate(() => !!PMTEST.vf().VF.tracks[0].match)); assert.deepStrictEqual(errs, []);
   } finally { await close(); }
