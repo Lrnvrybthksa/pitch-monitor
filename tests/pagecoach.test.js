@@ -94,6 +94,18 @@ test("the arrows follow the voice that's heard: the original, mine, and mine cor
   await p.evaluate(() => document.getElementById("pg-stop") && document.getElementById("pg-stop").click()); assert.strictEqual(await p.evaluate(() => PMTEST.vf().pgVoices(1)), null); assert.deepStrictEqual(errs, []);
 });
 
+test("Play both: the original has its own arrow, named when we're apart and small when it's muted", async () => {
+  const { p, errs } = await open([orig, mine]); await p.evaluate(() => { window.__tx = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t) { if (this.canvas.id === "cp-canvas" && /^(Original|Mine)$/.test(t)) __tx.push(t); return f.apply(this, arguments); }; document.getElementById("cp-play").click(); });
+  await p.waitForFunction(() => PMTEST.vf().CP.playing); const run = (ms) => p.evaluate(async (ms) => { const X = PMTEST.vf(), CP = X.CP, out = []; __tx = []; const t = performance.now(); while (performance.now() - t < ms && CP.playing) { await new Promise(requestAnimationFrame); const s = CP.from + ac() - CP.startAt, i = Math.round(s / CP.hop), d = X.cpDuo(i); if (d) out.push([d.m, CP.ta[i] === undefined ? null : CP.ta[i], d.o, d.b]); } return { out, tx: [...new Set(__tx)].sort() }; function ac() { return PMTEST.kb().ac().currentTime; } }, ms);
+  /* all through the song it's on the original's note, and both names show up where I sang something else */
+  let r = await run(7000); const sung = r.out.filter((x) => x[1] != null); assert.ok(sung.length > 20 && sung.every((x) => x[0] === x[1] && x[2] && x[3]), sung.length + ""); assert.deepStrictEqual(r.tx, ["Mine", "Original"]);
+  if (process.env.SHOT) { const u = await p.evaluate(async () => { const b = document.getElementById("cp-play"), c = document.getElementById("cp-canvas"); if (PMTEST.vf().CP.playing) b.click(); __tx = []; b.click(); for (let i = 0; i < 900 && !__tx.includes("Original"); i++) await new Promise(requestAnimationFrame); return c.toDataURL(); }); fs.writeFileSync(process.env.SHOT + "both.png", Buffer.from(u.split(",")[1], "base64")); }
+  /* muted: no name, and no name for me either when I'm the one that's muted */
+  const vol = (id, v) => p.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input")); }, [id, v]); const again = () => p.evaluate(() => { const b = document.getElementById("cp-play"); if (PMTEST.vf().CP.playing) b.click(); b.click(); }).then(() => p.waitForFunction(() => PMTEST.vf().CP.playing));
+  await vol("cp-v1", 0); await again(); r = await run(6500); assert.ok(r.out.every((x) => !x[2] && x[3])); assert.ok(!r.tx.includes("Original"), r.tx.join()); await vol("cp-v1", 100); await vol("cp-v2", 0); await again(); r = await run(6500); assert.ok(r.out.every((x) => x[2] && !x[3])); assert.deepStrictEqual(r.tx, ["Original"]);
+  await p.evaluate(() => document.getElementById("cp-play").click()); assert.strictEqual(await p.evaluate(() => PMTEST.vf().cpDuo(100)), null); assert.deepStrictEqual(errs, []);
+});
+
 test("two different songs still get pitch-line advice; other pages say what they can see, or what to do first", async () => {
   const other = wavFile("other", sing([57, 59, 57, 64, 61, 56, 59, 66, 57, 61, 63, 56, 60, 62, 58, 65].map((m, i) => ({ v: "aoiue"[i % 5], m, d: 0.3 + 0.1 * (i % 4), c: "st"[i % 2], gap: i % 3 ? 0 : 0.5 }))).y), { p, errs, tab } = await open();
   await p.click("#co-bub"); await p.click("#co-page"); assert.match(await p.textContent("#co-look"), /Load the original and your cover/);
