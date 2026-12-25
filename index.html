@@ -1468,6 +1468,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
 
     <h3 style="margin:14px 0 4px">Debriefs</h3>
     <div id="co-dbs" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div id="co-logbox" hidden><details class="builder" style="margin-top:10px"><summary><b>📔 Daily log</b></summary><p class="small" style="margin:6px 0">What your coach said about each song, day by day. The last 150 songs are kept.</p><div id="co-log" style="display:flex;flex-direction:column;gap:6px"></div></details></div>
     <div id="co-lets-box" hidden><h3 style="margin:14px 0 4px">Weekly recaps</h3><div id="co-lets" style="display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto"></div></div>
     </div>
 
@@ -4008,10 +4009,22 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var sp = $("lp-speed"); if (sp && +sp.value > 0.8) { sp.value = [].some.call(sp.options, function (o) { return o.value === "0.75"; }) ? "0.75" : sp.value; sp.dispatchEvent(new Event("change")); }
     songPause(); song.offset = song.loopA; songPlay();
   }
-  function coCard(D) {
+  function coCard(D) { coKeep(D); coShow(D); }
+  /* song feedback is kept much longer than the rest: it's what the daily log is made of */
+  function coKeep(D) {
     if (D.fix === undefined) D.fix = "";
-    D.d = Date.now(); CO.db.push(D); if (CO.db.length > 20) CO.db.shift(); CO.cnt++; coSave();
+    D.d = Date.now(); var L = CO.db, z = L[L.length - 1]; if (D.k === "song" && z && z.k === "song" && z.sg === D.sg && D.d - z.d < 6e5) L.pop(); /* paused and went on: one entry, the latest */
+    L.push(D); [[true, 150], [false, 40]].forEach(function (q) { var n = L.filter(function (x) { return (x.k === "song") === q[0]; }).length; for (var i = 0; n > q[1] && i < L.length; i++) if ((L[i].k === "song") === q[0]) { L.splice(i--, 1); n--; } }); CO.cnt++; coSave();
     hwCheck(); if (!$("panel-coach").hidden) coRender();
+  }
+  /* after a song: saved at once, then a few seconds to think before the coach talks. If you've started something else by then, it stays quiet: it's in the log. */
+  var CO_THINK = 3500;
+  function coThink(D) {
+    coKeep(D); clearTimeout(coThink.t); var old = $("co-card"); if (old) old.remove(); clearTimeout(coCard.t);
+    if (CO.set.db) { var el = mk("div", "position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:60;background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:16px;padding:8px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;gap:10px;align-items:center;max-width:calc(100vw - 20px);box-sizing:border-box"); el.id = "co-card"; el.setAttribute("role", "status"); el.appendChild(coAvatarSmall()); el.appendChild(mk("span", "font-size:14px", "Hmm, let me think about that one…")); document.body.appendChild(el); }
+    coThink.t = setTimeout(function () { var c = $("co-card"); if (song.playing || ex.state === "running") { if (c) c.remove(); return; } coShow(D); }, CO_THINK);
+  }
+  function coShow(D) {
     if (D.say !== "") say(D.say || [D.fix ? "" : D.good, D.fix, D.next].filter(Boolean).join(" "));
     if (!CO.set.db) return;
     var old = $("co-card"); if (old) old.remove();
@@ -4098,7 +4111,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       if (meOn()) { var mN = meNote(st); D.good = mN || "I don't see a clear gain yet in this one. " + (best ? noteLabel(best.m) + " was your most solid note (" + Math.round(best.acc * 100) + "%)." : ""); if (D.fix && worst2 && worst2.acc < 0.65) { D.next = coSay("next") + " a few easy rounds on " + noteLabel(worst2.m) + ", nothing else."; D.act = { label: "▶ " + noteLabel(worst2.m) + ", one easy note", ex: "Grow and shrink one note", root: worst2.m }; } }
     }
     if (meOn()) meSay(D);
-    coCard(D);
+    if (S.mode === "song" && /% on pitch$/.test(D.title)) { D.k = "song"; D.sg = song.gname || "Song"; coThink(D); } else coCard(D);
   }
 
 
@@ -4211,7 +4224,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var v = tkVal(t.k); return "⏳ " + N + ": " + t.was + u + " when we started" + (v != null && dy >= 1 ? ", " + v + u + " now" : "") + ". " + (dy < 7 ? "I'll check in " + (7 - dy) + (7 - dy === 1 ? " day" : " days") + " if " + ex + " helps." : tkRounds(t) < 3 ? "Do a few more rounds of " + ex + " so I can tell if it helps." : "Not enough change yet to call it. I'll keep watching.");
   }
   function tkRender() {
-    var h = $("co-tk"); h.innerHTML = ""; tkCheck(); var A = (CO.tk || []).filter(function (t) { return t.r !== "old" && (t.done ? Date.now() - t.done < 14 * 864e5 : !CO.tk.some(function (q) { return q.k === t.k && q.done && Date.now() - q.done < 3 * 864e5; })); }).sort(function (a, b) { return (b.done || 0) - (a.done || 0) || a.d - b.d; }).slice(0, 5); $("co-tkbox").hidden = !A.length; A.forEach(function (t) { smallP(h, tkText(t)); });
+    var h = $("co-tk"); h.innerHTML = ""; tkCheck(); var A = (CO.tk || []).filter(function (t) { return t.r !== "old" && (t.done ? Date.now() - t.done < 14 * 864e5 : !CO.tk.some(function (q) { return q.k === t.k && q.done && Date.now() - q.done < 3 * 864e5; })); }).sort(function (a, b) { return (b.done || 0) - (a.done || 0) || a.d - b.d; }).slice(0, 5); var wn = wtNews(Date.now()); $("co-tkbox").hidden = !A.length && !wn.length; wn.forEach(function (x) { smallP(h, "🗣️ " + x.t); }); A.forEach(function (t) { smallP(h, tkText(t)); });
   }
   /* exercises that help the same thing; the plan takes turns inside each group */
   var CO_POOL = {
@@ -4266,6 +4279,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       var b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.style.cssText = "width:auto;min-height:0;padding:6px 12px"; b.textContent = it.done ? "Again" : "▶ Do it"; b.addEventListener("click", function () { coGo(it.n, it.root, true); });
       d.appendChild(t); d.appendChild(b); host.appendChild(d);
     });
+    wtPlan(host);
     var sp = coSpotToday(); if (sp) {
       var sd = document.createElement("div"), st0 = document.createElement("div"), sb = mkBtn(sp.done ? "Again" : "🔁 Loop it", function () { coSpotGo(sp); }); sd.id = "co-spot"; sd.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center" + (sp.done ? ";opacity:.6" : ""); st0.style.cssText = "flex:1;min-width:0;overflow-wrap:anywhere"; st0.appendChild(mk("b", "", (sp.done ? "✅ " : "🎵 ") + sp.n + ", " + fmt(sp.a) + " to " + fmt(sp.b))); smallP(st0, coSpotWhy(sp)); sd.appendChild(st0); sd.appendChild(sb); host.appendChild(sd);
     }
@@ -4290,10 +4304,21 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* debriefs */
     var DB = $("co-dbs"); DB.innerHTML = "";
     if (!CO.db.length) line(DB, "After you finish an exercise, a song, or a session of 30 s+, I'll write a short debrief here.");
-    CO.db.slice(-6).reverse().forEach(function (D) {
+    coDayLog(); CO.db.slice(-6).reverse().forEach(function (D) {
       var box = document.createElement("div"); box.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:7px 10px;display:flex;flex-direction:column;gap:3px";
       var h = document.createElement("b"); h.className = "small"; h.textContent = new Date(D.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + D.title; box.appendChild(h); coLines(box, D, false); DB.appendChild(box);
     });
+  }
+  /* the daily log: every day you sang a song, with what the coach said about it */
+  function coDayLog() {
+    var h = $("co-log"), G = {}, dd = dAll(), ks, all = COS.logAll; h.innerHTML = ""; CO.db.forEach(function (D) { var k = dKey(new Date(D.d)); (G[k] = G[k] || []).push(D); }); ks = Object.keys(G).sort().reverse(); $("co-logbox").hidden = !ks.length;
+    (all ? ks : ks.slice(0, 7)).forEach(function (k) {
+      var b = mk("div", "border:1px solid var(--line);border-radius:12px;padding:7px 10px;display:flex;flex-direction:column;gap:5px"), t = dd[k], S = G[k].filter(function (D) { return D.k === "song"; }), o = G[k].length - S.length, p = k.split("-"); b.className = "co-day";
+      b.appendChild(mk("b", "", new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) + (t && t.sing > 3e4 ? " · " + Math.round(t.sing / 6e4) + " min singing" : "")));
+      S.forEach(function (D) { var q = mk("div", "display:flex;flex-direction:column;gap:2px"); q.appendChild(mk("b", "font-size:13px", "🎵 " + new Date(D.d).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) + " · " + D.title.replace(/^Debrief · /, ""))); coLines(q, D, false); b.appendChild(q); });
+      if (o) { var x = mk("details"); x.appendChild(mk("summary", "font-size:13px", "🎯 " + o + (o === 1 ? " other debrief" : " other debriefs"))); G[k].forEach(function (D) { if (D.k === "song") return; var q = mk("div", "margin-top:5px;display:flex;flex-direction:column;gap:2px"); q.appendChild(mk("b", "font-size:13px", D.title.replace(/^Debrief · /, ""))); coLines(q, D, false); x.appendChild(q); }); b.appendChild(x); } h.appendChild(b);
+    });
+    if (!all && ks.length > 7) h.appendChild(mkBtn("Show older days (" + (ks.length - 7) + ")", function () { COS.logAll = true; coDayLog(); }));
   }
   function coChart(wk) {
     var cv = $("co-chart"), w = cv.clientWidth || 360, h = 190, dpr = pxr(); cv.width = w * dpr; cv.height = h * dpr;
@@ -4765,6 +4790,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var nd = CO.db.filter(function (D) { return D.d > since; }), show = (nd.length ? nd : CO.db).slice(-10);
     if (show.length) { L.push("", nd.length && since ? "New debriefs since my last check-in:" : "Recent debriefs:"); show.forEach(function (D) { L.push("- " + new Date(D.d).toLocaleDateString() + ", " + D.title + ": " + [D.good, D.fix, D.next].filter(Boolean).join(" ")); }); }
     meReport().concat(finLine()).forEach(function (x) { L.push(x); });
+    var wm = wtMine("en").concat(wtMine("es")), wa = wtAll(); if (wm.length) L.push("", "Words I struggle to pronounce when singing (how much of the held vowel is right): " + wm.slice(0, 20).map(function (k) { var o = wa[k], v = wtNow(o); return wtName(k) + (k.indexOf("es") ? "" : " (Spanish)") + (v == null ? " (not tried yet)" : " " + v + "%") + (o.got ? " (got it)" : ""); }).join(", ") + ".");
     talkText(since).forEach(function (x) { L.push(x); });
     skText().concat(skText6(), pwReport(), vpReport()).forEach(function (x) { L.push(x); });
     var fl = feelNow(); if (fl) L.push("My voice feels today: " + FEEL[fl].toLowerCase() + "." + (feelRun(CO.feel, Date.now()) > 2 ? " Hoarse for about " + feelRun(CO.feel, Date.now()) + " days." : ""));
@@ -5153,7 +5179,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function wkSum(D, st) { var o = { sing: 0, good: 0, days: 0 }; for (var i = 0; i < 7; i++) { var d = new Date(st); d.setDate(d.getDate() + i); var r = D[dKey(d)]; if (!r) continue; o.sing += r.sing || 0; o.good += r.good || 0; if ((r.sing || 0) > 60000) o.days++; } o.pct = o.sing > 60000 ? Math.round(o.good / o.sing * 100) : null; return o; }
   function letSnap() { var o = {}; coMerged().forEach(function (x) { if (x.t > 5000) o[x.m] = Math.round(x.acc * 100); }); return o; }
   function letWrite(A, B, was, is, F) {
-    var up = [], down = [], L = { up: "", down: "", focus: "", ex: null };
+    var up = [], down = [], L = { up: "", down: "", focus: "", ex: null }; var wn = wtNews(Date.now()).filter(function (x) { return x.got ? Date.now() - x.got < 8 * 864e5 : true; }); if (wn.length) L.words = wn.map(function (x) { return x.t; }).join(" ");
     Object.keys(is).forEach(function (m) { if (was && was[m] != null) { var d = is[m] - was[m]; if (d >= 8) up.push({ m: +m, d: d }); if (d <= -8) down.push({ m: +m, d: d }); } }); up.sort(function (a, b) { return b.d - a.d; }); down.sort(function (a, b) { return a.d - b.d; });
     var nt = function (x) { return noteLabel(x.m) + " (" + was[x.m] + "% → " + is[x.m] + "%)"; };
     L.hi = A.days ? "You sang on " + A.days + (A.days === 1 ? " day" : " days") + ", about " + Math.max(1, Math.round(A.sing / 60000)) + " minutes" + (A.pct != null ? ", " + A.pct + "% on pitch" : "") + "." : "A quiet week. That's okay. Ten easy minutes is enough to get going again.";
@@ -5178,7 +5204,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function letBox(L) {
     var b = mk("div", CO_BOX), p = L.wk.split("-"); b.appendChild(mk("b", "", "Week of " + new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { month: "long", day: "numeric" })));
-    (meOn() ? [L.up || L.pw || L.skill || "Nothing clearly went up last week, and that's okay.", L.hi, L.song, L.up && L.pw, (L.up || L.pw) && L.skill, L.work, L.focus && "One thing for this week: " + L.focus] : [L.up, L.pw, L.hi, L.song, L.skill, L.work, L.down, L.focus && "This week's focus: " + L.focus, L.spot]).forEach(function (t) { if (t) { var x = mk("div", "line-height:1.45", t); x.className = "small"; b.appendChild(x); } }); var s = mk("div", "font-style:italic", "— " + CO.p.name); s.className = "small"; b.appendChild(s); return b;
+    (meOn() ? [L.up || L.pw || L.skill || "Nothing clearly went up last week, and that's okay.", L.hi, L.song, L.up && L.pw, (L.up || L.pw) && L.skill, L.work, L.words, L.focus && "One thing for this week: " + L.focus] : [L.up, L.pw, L.hi, L.song, L.skill, L.words, L.work, L.down, L.focus && "This week's focus: " + L.focus, L.spot]).forEach(function (t) { if (t) { var x = mk("div", "line-height:1.45", t); x.className = "small"; b.appendChild(x); } }); var s = mk("div", "font-style:italic", "— " + CO.p.name); s.className = "small"; b.appendChild(s); return b;
   }
   function topRender() {
     var host = $("co-top"); if (!host) return; host.innerHTML = ""; letCheck();
@@ -5458,29 +5484,54 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function vwTick(f) { if (VWR.on && VWR.ph === "sing" && f > 0 && performance.now() - VWR.t > 500) { var m = 69 + 12 * Math.log2(f / a4), c = (m - VWR.m) * 100; c -= Math.round(c / 1200) * 1200; VWR.d.push({ c: c, db: curDb }); } }
 
   /* ---------- words: is the vowel itself right? Live vowel map, word practice, and how bright the voice is (the sums are in pm-words.js) ---------- */
-  var WD = { on: "", lib: null, wait: null, F: [], cur: null, at: 0, last: 0, i: 0, line: "", w: 0, pick: "", res: null, hist: [], el: {}, high: 0 };
+  var WD = { on: "", lib: null, wait: null, F: [], cur: null, at: 0, last: 0, i: 0, line: "", w: 0, pick: "", res: null, hist: [], el: {}, high: 0, A: [], mute: 0, take: null, cut: false };
   var WD_N = { en: { ee: "“ee” as in see", ih: "“ih” as in sit", eh: "“eh” as in bed", ae: "“a” as in cat", ah: "“ah” as in father", uh: "“uh” as in love", aw: "“aw” as in saw", oh: "“oh” as in go", uu: "“oo” as in good", oo: "“oo” as in moon" }, es: { ee: "“i” de sí", eh: "“e” de mesa", ah: "“a” de casa", oh: "“o” de amor", oo: "“u” de luna" } };
   var WD_S = { en: { ee: "ee", ih: "ih", eh: "eh", ae: "a (cat)", ah: "ah", uh: "uh", aw: "aw", oh: "oh", uu: "oo (good)", oo: "oo" }, es: { ee: "i", eh: "e", ah: "a", oh: "o", oo: "u" } };
   var WD_FIX = { open: "Open your mouth more: let the jaw drop.", close: "Close your mouth a little, and keep it relaxed.", front: "Bring your tongue forward, toward your bottom teeth.", round: "Round your lips a bit more and let the tongue sit back." };
   var WD_CAL = ["ee", "eh", "ah", "oh", "oo"];
-  function wdLib() { if (WD.lib) return Promise.resolve(WD.lib); if (window.PMW) return Promise.resolve(WD.lib = window.PMW); if (!WD.wait) WD.wait = new Promise(function (ok, no) { var e = document.createElement("script"); e.src = "pm-words.js?v=1"; e.onload = function () { WD.lib = window.PMW; ok(WD.lib); }; e.onerror = function () { WD.wait = null; e.remove(); no(new Error("load")); }; document.head.appendChild(e); }); return WD.wait; }
+  function wdLib() { if (WD.lib) return Promise.resolve(WD.lib); if (window.PMW) return Promise.resolve(WD.lib = window.PMW); if (!WD.wait) WD.wait = new Promise(function (ok, no) { var e = document.createElement("script"); e.src = "pm-words.js?v=2"; e.onload = function () { WD.lib = window.PMW; ok(WD.lib); }; e.onerror = function () { WD.wait = null; e.remove(); no(new Error("load")); }; document.head.appendChild(e); }); return WD.wait; }
   function wdLang() { return CO.wd && CO.wd.lang === "es" ? "es" : "en"; }
   function wdSize() { return CO.wd && CO.wd.s || 1.08; }
-  function wdStop() { WD.on = ""; WD.F = []; }
+  function wdStop() { WD.on = ""; WD.F = []; WD.A = []; if (WT.run) WT.run = null; }
   function wdGo(kind) {
     vwStop(); if (ex.state === "running" || ex.repT) exStop(); if (song.playing) songPause();
-    wdLib().then(function () { return running ? true : startMic(); }).then(function (ok) { if (!ok) return; WD.on = kind; WD.F = []; WD.hist = []; WD.last = 0; WD.high = 0; if (kind === "cal") { WD.i = 0; WD.cal = []; } if (kind === "word") WD.res = null; skRender(); }, function () { toast("Couldn't load this part. Connect to the internet once and try again."); });
+    wdLib().then(function () { return running ? true : startMic(); }).then(function (ok) { if (!ok) return; WD.on = kind; WD.F = []; WD.hist = []; WD.last = 0; WD.high = 0; if (kind === "cal") { WD.i = 0; WD.cal = []; } WD.A = []; WD.cut = false; if (kind === "hiss") { WD.i = 0; WD.hc = {}; WD.hf = null; WD.hw = 0; WD.h0 = performance.now(); WD.calMsg = ""; } if (kind === "word") { WD.res = null; WD.take = null; } skRender(); }, function () { toast("Couldn't load this part. Connect to the internet once and try again."); });
   }
   /* every mic frame, about 15 times a second while one of these is open */
   function wdTick(now, f) {
-    if (!WD.on) return; if (mode !== "coach" || SK.cur !== "vow") { wdStop(); return; }
+    if (!WD.on) return; if (mode !== "coach" || SK.cur !== "vow") { wdStop(); return; } if (WD.on === "hiss" || now < WD.mute) return;
     if (f > WD.lib.TOP) { WD.high = now; if (WD.on !== "word") wdSay("That's too high to read the vowel. Sing it lower, around " + noteLabel(55) + "."); return; }
-    if (!(f > 0)) { if (WD.F.length && now - WD.last > 350) wdDone(); return; }
+    if (!(f > 0)) { if (WD.F.length && now - WD.last > (WD.on === "word" && CO.wd.c ? 700 : 350)) wdDone(); else if (!WD.F.length && !WD.cut && WD.A.length > 90) WD.A.splice(0, WD.A.length - 90); return; }
     if (now - WD.at < 65) return; WD.at = now; var r = WD.lib.vowelRead(buf.subarray(buf.length - Math.min(4096, buf.length)), ac.sampleRate, f, WD.on === "cal" ? 1.08 : wdSize()); if (!r) return;
     WD.last = now; if (WD.on === "live") { WD.hist.push(r); if (WD.hist.length > 6) WD.hist.shift(); wdLive(); return; }
     WD.F.push({ t: now, r: r, db: curDb }); if (WD.on === "cal") { var T = now - WD.F[0].t; wdSay("Hold it… " + Math.min(100, Math.round(T / 18)) + "%"); if (T > 1800) wdDone(); } else wdSay("Listening…");
     if (WD.F.length > 400) wdDone();
   }
+  /* the sound of the word itself, for the consonants and for listening back. Kept only until the next try. */
+  function wdPush(x) {
+    if (WD.on !== "word" && WD.on !== "hiss" || performance.now() < WD.mute) return; var A = WD.A; A.push(x.slice()); if (A.length * x.length > ac.sampleRate * 12) { A.shift(); WD.cut = true; } if (WD.on === "hiss") wdHiss();
+  }
+  function wdClip(sec) { var A = WD.A, n = 0, o; if (sec) A = A.slice(-Math.ceil(sec * ac.sampleRate / ((A[0] || []).length || 512))); A.forEach(function (x) { n += x.length; }); o = new Float32Array(n); n = 0; A.forEach(function (x) { o.set(x, n); n += x.length; }); return o; }
+  /* learn how this voice's S and SH sound on this mic: half a second of the room first, then about a second of each */
+  function wdHiss() {
+    var sr = ac.sampleRate, now = performance.now(), n = WD.A.length * (WD.A[0] || []).length / sr; if (WD.hw && now < WD.hw) { WD.A = []; return; }
+    if (WD.hf == null) { if (n < 0.5) return; var q = WD.lib.consScan(wdClip(), sr).map(function (z) { return z.hi; }).sort(function (a, b) { return a - b; }); WD.hf = q[q.length >> 1]; WD.A = []; WD.h0 = now; skRender(); return; }
+    if (now - WD.h0 > 15000) { wdStop(); WD.calMsg = "I couldn't hear your “" + (WD.i ? "shh" : "sss") + "”. Some headsets and Bluetooth mics cut that sound off. Try this device's own mic, closer to your mouth."; skRender(); return; }
+    if (n < 1.1 || now - (WD.ha || 0) < 250) return; WD.ha = now; var r = WD.lib.hissRead(wdClip(1.1), sr); if (!r || r.n < 90 || r.pk < WD.hf + 12) return;
+    WD.hc[WD.i ? "sh" : "s"] = r.c; WD.i++; WD.A = []; WD.hw = now + 1000; WD.h0 = now; if (WD.i > 1) { CO.wd.c = WD.hc; coSave(); wdStop(); WD.calMsg = WD.hc.s > WD.hc.sh * 1.12 ? "Got it. Now I'll check consonants too." : "Got it. Your S and SH came out very alike, so I'll check that they're there, but not mix-ups."; } skRender();
+  }
+  function wdL(s) { return ({ z: "S", j: "J" }[s] || s).toUpperCase(); }
+  /* what went wrong with the first and last consonant: [{ at: "a" or "z", s, st, as }] */
+  function wdCons(W) {
+    if (!(CO.wd && CO.wd.c) || !WD.A.length || WT.run && WT.run.only) return null; var E = WD.lib.wordEnds(W.w, wdLang()); if (WD.cut) E.a = ""; var C = WD.lib.consJudge(WD.take, ac.sampleRate, E, CO.wd.c), o = { bad: [], ok: [] };
+    ["a", "z"].forEach(function (p) { var q = C[p]; if (q.st === "ok") o.ok.push(wdL(q.s)); else if (q.st) o.bad.push({ at: p, s: q.s, st: q.st, as: q.as || "", ms: q.ms }); }); return o;
+  }
+  function wdConsTip(q) {
+    var L = wdL(q.s); if (q.st === "long") return "Your " + L + " at the end was long. Stay on the vowel, and make the " + L + " short."; if (q.st === "as") return q.as === "sh" ? "Your " + L + " sounded like SH. Smile a little and keep the tongue right behind your teeth." : "Your SH sounded like S. Round your lips and pull the tongue back a little.";
+    return "I didn't hear the " + L + " at the " + (q.at === "a" ? "start. Let it hiss for a moment before the vowel." : "end. " + (/^[tkp]$/.test(q.s) ? "Hold the vowel, then finish with a light, quick " + L + "." : "Hold the vowel, then let the " + L + " out before you stop."));
+  }
+  /* your own try, played back. The mic check rests meanwhile. */
+  function wdHear() { if (!WD.take || !ac) return; var b = ac.createBuffer(1, WD.take.length, ac.sampleRate), n = ac.createBufferSource(), t = performance.now() + WD.take.length / ac.sampleRate * 1000 + 400; b.getChannelData(0).set(WD.take); n.buffer = b; n.connect(ac.destination); WD.mute = t; WD.A = []; WD.F = []; ignoreUntil = Math.max(ignoreUntil, t); n.start(); }
   function wdMid(L, k) { var a = L.map(function (x) { return x[k]; }).sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
   function wdSay(t) { var e = $("wd-say"); if (e && e.textContent !== t) e.textContent = t; }
   function wdDone() {
@@ -5489,9 +5540,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       var L = F.slice(Math.floor(F.length * 0.25)).map(function (x) { return x.r; }); WD.cal.push({ v: WD_CAL[WD.i], r: { f1: wdMid(L, "f1"), f2: wdMid(L, "f2"), tilt: wdMid(L, "tilt") } }); WD.i++; WD.need = true;
       setTimeout(function () { WD.need = false; WD.F = []; }, 900); if (WD.i >= WD_CAL.length) { WD.need = false; wdFit(); } skRender(); return;
     }
-    if (WD.on !== "word") return; if (F.length < 5 || F[F.length - 1].t - F[0].t < 450) { wdSay(WD.high && performance.now() - WD.high < 2500 ? "Too high to read. Sing it lower, around " + noteLabel(55) + "." : "Hold the word longer, about 2 seconds."); return; }
-    var W = wdWord(); if (!W || !W.v) return; var J = WD.lib.judge(F, W, wdLang(), wdSize()); if (!J) return; WD.res = J; var k = wdLang() + ":" + W.w.toLowerCase(), D = CO.wd.words = CO.wd.words || {}, o = D[k] || { n: 0, first: J.pct }; o.n++; o.last = J.pct; o.best = Math.max(o.best || 0, J.pct); o.d = Date.now(); D[k] = o;
-    var ks = Object.keys(D); if (ks.length > 80) { ks.sort(function (a, b) { return D[a].d - D[b].d; }); delete D[ks[0]]; } coSave(); skRender();
+    if (WD.on !== "word") return; if (F.length < 5 || F[F.length - 1].t - F[0].t < 450) { WD.A = []; WD.cut = false; wdSay(WD.high && performance.now() - WD.high < 2500 ? "Too high to read. Sing it lower, around " + noteLabel(55) + "." : "Hold the word longer, about 2 seconds."); return; }
+    var W = wdWord(); if (!W || !W.v) return; if (WT.run && WT.run.only) W.to = ""; var J = WD.lib.judge(F, W, wdLang(), wdSize()); if (!J) return; WD.take = wdClip(); var C = wdCons(W); J.c = C ? C.bad : []; J.cok = C ? C.ok : []; WD.A = []; WD.cut = false; WD.res = J; var R = WT.run, k = wtKey(W.w); if (!(R && R.only)) { var ev = wtLog(k, J, Date.now()); if (WD.pick) wtAll()[k].v = WD.pick; if (ev === "add") toast("“" + W.w + "” went on your list of words to practice."); if (ev === "got") toast("🎉 You've got “" + W.w + "”! I'll check it again in 3 days."); if (ev === "back") toast("“" + W.w + "” slipped a little, so it's back on your list."); }
+    var D = wtAll(), ks = Object.keys(D).filter(function (x) { return !D[x].mine; }); if (ks.length > 80) { ks.sort(function (a, b) { return D[a].d - D[b].d; }); delete D[ks[0]]; } if (R) wtStep(J); coSave(); skRender();
   }
   /* the size of this voice and its normal brightness, from five vowels. If they don't look like five different vowels, ask again. */
   function wdFit() {
@@ -5500,7 +5551,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     WD.calMsg = ""; CO.wd = Object.assign(CO.wd || {}, { lang: l, s: +s.toFixed(3), br: WD.cal.reduce(function (o, c) { o[c.v] = Math.round(c.r.tilt * 10) / 10; return o; }, {}), at: Date.now() }); coSave(); toast("Got it. I know your voice now.");
   }
   function wdWords() { return (WD.line || "").split(/[\s,.;:!?¡¿"“”()\-]+/).filter(Boolean).slice(0, 24); }
-  function wdWord() { var w = wdWords()[WD.w]; if (!w) return null; var r = WD.pick ? { v: WD.pick, to: "", r: false } : WD.lib && WD.lib.wordVowel(w, wdLang()); return Object.assign({ w: w }, r || { v: "" }); }
+  function wdWord() { var w = wdWords()[WD.w]; if (!w) return null; var sv = CO.wd && CO.wd.words && CO.wd.words[wtKey(w)]; if (!WD.pick && sv && sv.v) WD.pick = sv.v; var r = WD.pick ? { v: WD.pick, to: "", r: false } : WD.lib && WD.lib.wordVowel(w, wdLang()); return Object.assign({ w: w }, r || { v: "" }); }
   function wdLive() {
     var L = WD.hist, r = { f1: wdMid(L, "f1"), f2: wdMid(L, "f2"), tilt: wdMid(L, "tilt") }, l = wdLang(), k = WD.lib.vowelRank(r, l, wdSize())[0]; wdSay("I hear " + WD_N[l][k.v]); wdMap(r, k.v);
     var m = $("wd-br"); var base = CO.wd && CO.wd.br && CO.wd.br[{ ih: "ee", ae: "eh", uh: "ah", aw: "oh", uu: "oo" }[k.v] || k.v]; if (m && base != null && r.tilt != null) { /* against your own normal for this same vowel */ WD.brS = WD.brS == null ? 0 : WD.brS + (r.tilt - base - WD.brS) * 0.08; m.style.left = clamp(50 + WD.brS * 3, 3, 97) + "%"; $("wd-brt").textContent = "Your sound: " + (WD.brS > 4 ? "brighter than your normal" : WD.brS < -4 ? "darker than your normal" : "your normal"); }
@@ -5514,20 +5565,25 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function wdBox(host) {
     var l = wdLang(), b = mk("div", CO_BOX + ";margin-bottom:8px"), say2 = mk("div", "font-size:20px;font-weight:700;text-align:center;padding:8px 0;min-height:28px"); b.id = "wd-box"; host.insertBefore(b, host.firstChild); say2.id = "wd-say"; say2.setAttribute("role", "status");
-    b.appendChild(mk("b", "", "Say it right when you sing")); smallP(b, "I listen to the vowel itself, not the pitch. Vowels carry the sound when you sing, so they're most of what makes words clear.");
+    b.appendChild(mk("b", "", "Say it right when you sing")); smallP(b, "I listen to the vowel itself, not the pitch. Vowels carry the sound when you sing, so they're most of what makes words clear." + (CO.wd && CO.wd.c ? " I also check S, SH and CH, and whether T, K and P are there at the end. For L, R, TH and the rest, play your try back and compare." : ""));
     skSel(b, "Language", [["en", "English"], ["es", "Español"]], l, function (v) { wdStop(); CO.wd = Object.assign(CO.wd || {}, { lang: v }); WD.res = null; WD.pick = ""; WD.w = 0; coSave(); skRender(); }).id = "wd-lang";
     if (WD.on === "cal") { b.appendChild(mk("div", "font-size:26px;font-weight:700;text-align:center;padding-top:8px", "Sing " + WD_N[l][WD_CAL[WD.i]])); smallP(b, (WD.i + 1) + " of 5. An easy low note, held for 2 seconds.", "text-align:center"); say2.textContent = "Go ahead…"; b.appendChild(say2); b.appendChild(mkBtn("Stop", function () { wdStop(); skRender(); })); return; }
+    if (WD.on === "hiss") { b.appendChild(mk("div", "font-size:26px;font-weight:700;text-align:center;padding-top:8px", WD.hf == null ? "One moment, quiet please…" : WD.i ? "Now say a long “shhhh”" : "Say a long “sssss”")); smallP(b, (WD.i + 1) + " of 2. No singing, just the hiss, for about 2 seconds.", "text-align:center"); b.appendChild(mkBtn("Stop", function () { wdStop(); skRender(); })); return; }
     var known = !!(CO.wd && CO.wd.s); if (WD.calMsg) smallP(b, WD.calMsg); if (!known) smallP(b, "First, sing five vowels so I know your voice. It takes about 20 seconds."); var cb = mkBtn(known ? "Teach it my voice again" : "Teach it my voice", function () { wdGo("cal"); }, !known); cb.id = "wd-cal"; if (!known) { b.appendChild(cb); return; }
+    if (!WT.run) wtBox(b);
+    if (!WT.run) { if (!CO.wd.c) smallP(b, "Want consonants too? Give me a long “sss” and a long “shh” so I know yours."); var hb = mkBtn(CO.wd.c ? "Teach it my S and SH again" : "Check my consonants too", function () { wdGo("hiss"); }, false); hb.id = "wd-hiss"; b.appendChild(hb); }
     /* words */
-    var f = mk("label", "", "Words to practice"), t = mk("input", "border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"); f.className = "fld"; t.type = "text"; t.id = "wd-line"; t.maxLength = 160; t.placeholder = l === "es" ? "Escribe una palabra o una línea" : "Type a word or a line from your song"; t.value = WD.line; t.addEventListener("change", function () { WD.line = this.value; WD.w = 0; WD.pick = ""; WD.res = null; if (WD.on === "word") wdStop(); wdLib().then(skRender, skRender); }); f.appendChild(t); b.appendChild(f);
+    var f = mk("label", "", "Words to practice"), t = mk("input", "border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line)"); f.className = "fld"; t.type = "text"; t.id = "wd-line"; t.maxLength = 160; t.placeholder = l === "es" ? "Escribe una palabra o una línea" : "Type a word or a line from your song"; t.value = WD.line; if (WT.run) f.hidden = true; t.addEventListener("change", function () { WD.line = this.value; WD.w = 0; WD.pick = ""; WD.res = null; if (WD.on === "word" || WT.run) wdStop(); wdLib().then(skRender, skRender); }); f.appendChild(t); b.appendChild(f);
     var L = wdWords(); if (L.length > 1) { var row = mk("div", "display:flex;flex-wrap:wrap;gap:6px"); L.forEach(function (w, i) { var q = mkBtn(w, function () { WD.w = i; WD.pick = ""; WD.res = null; skRender(); }); q.setAttribute("aria-pressed", String(i === WD.w)); if (i === WD.w) { q.style.background = "var(--accent)"; q.style.color = "var(--accent-ink)"; } row.appendChild(q); }); b.appendChild(row); }
     var W = WD.lib ? wdWord() : null; if (W) {
-      if (!W.v || WD.pick) skSel(b, "I don't know “" + W.w + "”. Which vowel do you hear in it?", [["", "Pick one"]].concat(Object.keys(WD_N[l]).map(function (k) { return [k, WD_N[l][k]]; })), WD.pick, function (v) { WD.pick = v; WD.res = null; skRender(); }).id = "wd-pick";
+      if (!W.v || WD.pick) skSel(b, "I don't know “" + W.w + "”. Which vowel do you hear in it?", [["", "Pick one"]].concat(Object.keys(WD_N[l]).map(function (k) { return [k, WD_N[l][k]]; })), WD.pick, function (v) { WD.pick = v; WD.res = null; var o9 = wtAll()[wtKey(W.w)]; if (o9 && v) { o9.v = v; coSave(); } skRender(); }).id = "wd-pick";
       if (W.v) {
+        var R = WT.run; if (R) smallP(b, "Word " + (R.i + 1) + " of " + R.L.length + (R.only ? " · just the vowel" : " · try " + (R.t + 1)));
         b.appendChild(mk("div", "font-size:18px;font-weight:700;padding-top:4px", W.w + ": hold " + WD_N[l][W.v])); if (W.to) smallP(b, "Slide to “" + WD_S[l][W.to] + "” only at the very end."); if (W.r) smallP(b, "Keep the R soft. Holding the R makes the word sound swallowed.");
-        var row2 = mk("div", "display:flex;flex-wrap:wrap;gap:6px"), g = mkBtn(WD.on === "word" ? "Stop" : "🎤 Sing this word", function () { if (WD.on === "word") { wdStop(); skRender(); } else wdGo("word"); }, true); g.id = "wd-go"; b.appendChild(g); if (window.speechSynthesis && window.SpeechSynthesisUtterance) row2.appendChild(mkBtn("🔊 Hear the word", function () { var u = new SpeechSynthesisUtterance(W.w); u.lang = l === "es" ? "es-MX" : "en-US"; u.rate = 0.8; ignoreUntil = Math.max(ignoreUntil, performance.now() + 1800); speechSynthesis.cancel(); speechSynthesis.speak(u); })); b.appendChild(row2);
-        if (WD.on === "word") { say2.textContent = "Sing “" + W.w + "” and hold it."; b.appendChild(say2); }
-        var J = WD.res; if (J) { var c = mk("div", CO_BOX); c.id = "wd-res"; c.appendChild(mk("b", "", J.good ? (J.pct >= 80 ? "Clear! " : "Good. ") + "On the right vowel " + J.pct + "% of the time" : "It sounded more like " + WD_N[l][J.heard])); if (J.fix) smallP(c, WD_FIX[J.fix]); if (J.early) smallP(c, "You slid to “" + WD_S[l][W.to] + "” early. Stay on “" + WD_S[l][W.v] + "” and save the slide for the last moment."); var o = (CO.wd.words || {})[l + ":" + W.w.toLowerCase()]; if (o && o.n > 1) smallP(c, "First try " + o.first + "%, best " + o.best + "%, " + o.n + " tries."); if (WD.on === "word") smallP(c, "Sing it again whenever you're ready."); b.appendChild(c); }
+        var row2 = mk("div", "display:flex;flex-wrap:wrap;gap:6px"), g = mkBtn(WD.on === "word" ? "Stop" : "🎤 Sing this word", function () { if (WD.on === "word") { wdStop(); skRender(); } else wdGo("word"); }, true); g.id = "wd-go"; b.appendChild(g); if (window.speechSynthesis && window.SpeechSynthesisUtterance) row2.appendChild(mkBtn("🔊 Hear the word", function () { var u = new SpeechSynthesisUtterance(W.w); u.lang = l === "es" ? "es-MX" : "en-US"; u.rate = 0.8; ignoreUntil = Math.max(ignoreUntil, performance.now() + 1800); speechSynthesis.cancel(); speechSynthesis.speak(u); })); if (WD.take) { var hm = mkBtn("▶ Hear how I sang it", wdHear); hm.id = "wd-hear"; row2.appendChild(hm); } b.appendChild(row2);
+        if (WD.on === "word") { say2.textContent = R && R.only ? "Sing only " + WD_N[l][W.v] + ", 2 seconds." : "Sing “" + W.w + "” and hold it."; if (R && R.msg) smallP(b, R.msg, "text-align:center").id = "wt-msg"; b.appendChild(say2); }
+        var kk = wtKey(W.w), oo = wtAll()[kk]; if (!R) { var ab = mkBtn(oo && oo.mine ? "✕ Take off my list" : "⭐ I struggle with this word", function () { if (oo && oo.mine) wtDrop(kk); else wtAdd(W.w, WD.pick); skRender(); }); ab.id = "wt-add"; row2.appendChild(ab); }
+        var J = R ? null : WD.res; if (J) { var c = mk("div", CO_BOX); c.id = "wd-res"; c.appendChild(mk("b", "", J.good ? ((J.c || []).length ? "Good vowel. " : J.pct >= 80 ? "Clear! " : "Good. ") + "On the right vowel " + J.pct + "% of the time" : "It sounded more like " + WD_N[l][J.heard])); if (J.fix) smallP(c, WD_FIX[J.fix]); if (J.early) smallP(c, "You slid to “" + WD_S[l][W.to] + "” early. Stay on “" + WD_S[l][W.v] + "” and save the slide for the last moment."); (J.c || []).forEach(function (q) { smallP(c, "👄 " + wdConsTip(q)); }); if ((J.cok || []).length) smallP(c, "I heard your " + J.cok.join(" and your ") + "."); var o = (CO.wd.words || {})[l + ":" + W.w.toLowerCase()]; if (o && o.n > 1) smallP(c, "First try " + o.first + "%, best " + o.best + "%, " + o.n + " tries."); if (WD.on === "word") smallP(c, "Sing it again whenever you're ready."); b.appendChild(c); }
       }
     } else if (L.length && !WD.lib) wdLib().then(function () { if (SK.cur === "vow") skRender(); }, function () {});
     /* live map */
@@ -5535,6 +5591,82 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (WD.on === "live") d.appendChild(say2); var cv = mk("canvas", "width:100%;height:230px;display:block"); cv.id = "wd-map"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Vowel map. The vowel you're singing is also written above it."); d.appendChild(cv); smallP(d, "The green dot is you. Higher = mouth more closed, left = tongue more forward." + (l === "en" ? " oo* is the one in “good”." : ""));
     var br = mk("div", "position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#5c4b8a,#8d8d8d,#ffd54f);margin:10px 0 4px"), dot = mk("div", "position:absolute;top:-4px;left:50%;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:var(--text)"); dot.id = "wd-br"; br.appendChild(dot); d.appendChild(br); var ends = mk("div", "display:flex;justify-content:space-between;font-size:12px"); ends.appendChild(mk("span", "", "Dark")); var bt = mk("span", "", "Your sound"); bt.id = "wd-brt"; ends.appendChild(bt); ends.appendChild(mk("span", "", "Bright")); d.appendChild(ends);
     var lb = mkBtn(WD.on === "live" ? "Stop" : "Start the live view", function () { if (WD.on === "live") { wdStop(); skRender(); } else { WD.brS = null; WD.open = true; wdGo("live"); } }); lb.id = "wd-lgo"; d.appendChild(lb); b.appendChild(d); if (d.open) setTimeout(function () { wdMap(); }, 0); b.appendChild(cb); smallP(b, "Works up to about " + noteLabel(64) + ". Higher than that, all vowels start to sound alike, even to people. Learn the word low, then take it up.");
+  }
+
+  /* ---------- word coach: remembers the words you struggle with, practices them with you, and brings them back later ----------
+     CO.wd.words["en:love"] = { n, first, last, best, d, h: [[when, %, right vowel, what to fix, consonant trouble like "z:t:miss"], ...], mine: when it was added, was: % then,
+     got: when you got it, lv: how many times it has come back since, next: when it comes back, v: the vowel you picked for it } */
+  var WT = { run: null }, WT_BACK = [3, 7, 21];
+  function wtKey(w) { return wdLang() + ":" + String(w).toLowerCase(); }
+  function wtAll() { CO.wd = CO.wd || {}; return CO.wd.words = CO.wd.words || {}; }
+  function wtName(k) { return k.slice(3); }
+  function wtNow(o) { var h = (o.h || []).slice(-3); return h.length ? Math.round(h.reduce(function (a, x) { return a + x[1]; }, 0) / h.length) : o.last == null ? null : o.last; }
+  function wtMine(l) { var D = wtAll(); l = (l || wdLang()) + ":"; return Object.keys(D).filter(function (k) { return D[k].mine && k.indexOf(l) === 0; }); }
+  function wtAdd(w, v) { var D = wtAll(), k = wtKey(w), o = D[k] || (D[k] = { n: 0, d: Date.now() }); if (v) o.v = v; if (!o.mine) { o.mine = Date.now(); o.was = wtNow(o); } delete o.got; delete o.next; o.lv = 0; coSave(); return k; }
+  function wtDrop(k) { var o = wtAll()[k]; if (o) { delete o.mine; delete o.got; delete o.next; delete o.lv; o.no = Date.now(); coSave(); } }
+  /* one sung try. Right on three tries in a row, on two different days, means you've got it: then it comes back after 3, 7 and 21 days. */
+  function wtLog(k, J, now) {
+    var D = wtAll(), o = D[k] || (D[k] = { n: 0, first: J.pct }), out = ""; if (o.first == null) o.first = J.pct; if (o.mine && o.was == null) o.was = J.pct;
+    o.n++; o.last = J.pct; o.best = Math.max(o.best || 0, J.pct); o.d = now; o.h = o.h || []; o.h.push([now, J.pct, J.good ? 1 : 0, J.fix || (J.early ? "early" : "")].concat(J.c && J.c.length ? [[J.c[0].at, J.c[0].s, J.c[0].st].join(":")] : [])); if (o.h.length > 24) o.h.shift();
+    var L = o.h.slice(-3), good = function (x) { return x[2] && x[1] >= 70 && x[3] !== "early" && !x[4]; }, ok = L.length > 2 && L.every(good), days = {}; o.h.forEach(function (x) { if (good(x)) days[dKey(new Date(x[0]))] = 1; });
+    if (o.got) { if (!good(L[L.length - 1]) && L.length > 1 && !good(L[L.length - 2])) { delete o.got; delete o.next; o.lv = 0; out = "back"; } else if (ok && o.next && now >= o.next) { o.lv = (o.lv || 0) + 1; o.next = o.lv < WT_BACK.length ? now + WT_BACK[o.lv] * 864e5 : 0; } }
+    else if (o.mine) { if (ok && Object.keys(days).length > 1) { o.got = now; o.lv = 0; o.next = now + WT_BACK[0] * 864e5; out = "got"; } }
+    else if (!o.no && o.h.length > 1 && !good(L[L.length - 1]) && !good(L[L.length - 2])) { o.mine = now; o.was = o.first; out = "add"; }
+    return out;
+  }
+  /* what to practice now, the weakest first. Three tries a day is enough for one word. */
+  function wtDue(now) {
+    var D = wtAll(), t = dKey(new Date(now)); return wtMine().filter(function (k) { var o = D[k]; if (o.got && !(o.next && now >= o.next)) return false; return (o.h || []).filter(function (x) { return dKey(new Date(x[0])) === t; }).length < 3; }).sort(function (a, b) { var x = wtNow(D[a]), y = wtNow(D[b]); return (x == null ? 50 : x) - (y == null ? 50 : y) || D[a].d - D[b].d; });
+  }
+  /* the same trouble in several words is worth more than any one word */
+  function wtWhy() {
+    var D = wtAll(), n = {}, W = {}; wtMine().forEach(function (k) { var c = {}; if (D[k].got) return; (D[k].h || []).slice(-6).forEach(function (x) { [x[3], x[4]].forEach(function (z) { if (z) c[z] = (c[z] || 0) + 1; }); }); var f = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0]; if (f && c[f] > 1) { n[f] = (n[f] || 0) + 1; (W[f] = W[f] || []).push("“" + wtName(k) + "”"); } });
+    var b = Object.keys(n).sort(function (a, c) { return n[c] - n[a]; })[0]; return b && n[b] > 1 ? { f: b, t: W[b].slice(0, 4).join(", ") + " have the same fix: " + (b.indexOf(":") > 0 ? wdConsTip({ at: b[0], s: b.split(":")[1], st: b.split(":")[2], as: b.split(":")[1] === "sh" ? "s" : "sh" }) : b === "early" ? "Stay on the main vowel longer, and slide at the very end." : WD_FIX[b]) } : null;
+  }
+  function wtNews(now) { var D = wtAll(); return Object.keys(D).filter(function (k) { return D[k].mine; }).map(function (k) { var o = D[k], a = wtNow(o), g = o.was != null && a != null ? a - o.was : 0; return { k: k, got: o.got && now - o.got < 14 * 864e5 ? o.got : 0, g: g, t: "“" + wtName(k) + "”" + (o.got ? (g >= 5 ? ": you've got it. " + o.was + "% → " + a + "% on the right vowel." : ": you've got it.") : g >= 10 && (o.h || []).length > 3 ? " is getting clearer: " + o.was + "% → " + a + "% on the right vowel." : "") }; }).filter(function (x) { return x.got || (!D[x.k].got && x.g >= 10 && (D[x.k].h || []).length > 3); }).sort(function (a, b) { return b.got - a.got || b.g - a.g; }).slice(0, 3); }
+  /* only words whose vowel is known can be judged */
+  function wtCan(k) { return !!(wtAll()[k].v || WD.lib && WD.lib.wordVowel(wtName(k), k.slice(0, 2))); }
+  function wtOpen(k) { WD.line = wtName(k); WD.w = 0; WD.pick = wtAll()[k].v || ""; WD.res = null; }
+  function wtGo(L, guided) {
+    if (!(CO.wd && CO.wd.s)) { goTab("coach"); coTab("skills"); SK.cur = "vow"; skRender(); return; }
+    wdLib().then(function () {
+      L = (L || wtDue(Date.now())).filter(wtCan).slice(0, guided ? 3 : 5); if (!L.length) { if (guided && DP.on) dpGo(DP.i + 1); else toast("Nothing to practice right now. Add a word you struggle with."); return; }
+      goTab("coach"); coTab("skills"); SK.cur = "vow"; var D = wtAll(); WT.run = { L: L, i: 0, t: 0, ok: 0, bad: 0, only: false, from: L.map(function (k) { return wtNow(D[k]); }), res: L.map(function () { return []; }), guided: !!guided }; wtOpen(L[0]); wdGo("word");
+      setTimeout(function () { var b = $("wd-box"); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+    }, function () { toast("Couldn't load this part. Connect to the internet once and try again."); });
+  }
+  /* after each try in a session: say one thing, then the same word, just its vowel, or the next word */
+  function wtStep(J) {
+    var R = WT.run, k = R.L[R.i], W = wdWord(), vok = J.good && J.pct >= 70 && !J.early, cb = (J.c || [])[0], good = vok && !cb; if (!R.only) { R.t++; R.res[R.i].push(J.pct); } if (good) { R.ok++; R.bad = 0; } else { R.bad++; R.ok = 0; }
+    var line = good ? ["Clear!", "That's it.", "Yes, clear."][R.t % 3] : J.fix ? WD_FIX[J.fix] : J.early ? "Hold the main vowel longer." : vok && cb ? "Good vowel. " + wdConsTip(cb) : "Close. Keep the vowel the same all the way.", next = false;
+    if (R.only) { R.vt = (R.vt || 0) + 1; if (good || R.vt > 2) { R.only = false; R.bad = R.ok = 0; line += " Now the whole word."; } }
+    else if (R.ok >= 2 || R.t >= 5) next = true; else if (R.bad >= 2 && !vok && !R.vt) { R.only = true; line += " Let's do only the vowel."; }
+    R.msg = line; if (!next) { if (sayOk()) say(line); return; }
+    R.i++; R.t = R.ok = R.bad = R.vt = 0; R.only = false; if (R.i >= R.L.length) { wtEnd(); return; }
+    wtOpen(R.L[R.i]); R.msg = line + " Next word."; if (sayOk()) say(line + " Next: " + wtName(R.L[R.i]) + ".");
+  }
+  function wtEnd() {
+    var R = WT.run, D = wtAll(), up = null, low = null; WT.run = null; wdStop(); if (!R) return;
+    R.L.forEach(function (k, i) { var a = R.res[i]; if (!a.length) return; var v = Math.round(a.slice(-2).reduce(function (x, y) { return x + y; }, 0) / Math.min(2, a.length)), w = R.from[i] != null ? R.from[i] : a[0], o = { k: k, v: v, w: w, g: v - w }; if (!up || o.g > up.g) up = o; if (!low || o.v < low.v) low = o; }); if (!up) return;
+    var y = wtWhy(), X = { title: "Debrief · Words · " + R.L.map(wtName).join(", "), good: up.g >= 5 ? "Better: “" + wtName(up.k) + "” went from " + up.w + "% to " + up.v + "% on the right vowel." : "You sang " + R.L.length + (R.L.length === 1 ? " tricky word" : " tricky words") + ", and that's what makes them stick.", fix: low.v < 70 ? "“" + wtName(low.k) + "” still slips (" + low.v + "%)." + (y ? " " + y.t : "") : "", next: "Now sing them in the real line, a little slower than normal." }; if (!X.fix) R.L.some(function (k) { var h = (D[k].h || []).slice(-1)[0]; if (h && h[4]) { X.fix = "In “" + wtName(k) + "”: " + wdConsTip({ at: h[4][0], s: h[4].split(":")[1], st: h[4].split(":")[2], as: h[4].split(":")[1] === "sh" ? "s" : "sh" }); return true; } });
+    X.short = up.g >= 5 ? "“" + wtName(up.k) + "” " + up.w + "% → " + up.v + "%" : "Words done"; coCard(X); if (R.guided && DP.on && DP.steps[DP.i] && DP.steps[DP.i].words) DP.steps[DP.i].used = Math.max(DP.steps[DP.i].used, DP.steps[DP.i].s - 6);
+  }
+  /* guided practice gets two minutes of words after the warm-up, out of the longest other step so it isn't longer overall */
+  function wtInto(S) {
+    if (S.plan || !S.length || !(CO.wd && CO.wd.s) || feelNow() === "sore" || feelNow() === "ok" || (meOn() && (meCk().priv === "no" || meCk().en === "down"))) return S; var L = wtDue(Date.now()).filter(function (k) { return !WD.lib || wtCan(k); }).slice(0, 3); if (!L.length) return S;
+    var big = S.filter(function (x) { return x.k === "song" || x.k === "ex"; }).sort(function (a, b) { return b.s - a.s; })[0]; if (big && big.s >= 210) big.s -= 120; var i = 0; while (i < S.length && (S[i].k === "br" || /warm.?up/i.test(S[i].why || ""))) i++;
+    S.splice(i, 0, { k: "tab", m: "coach", cot: "skills", words: L, n: "Tricky words · " + L.map(wtName).join(", "), why: "Hold each word on the right vowel.", s: 120 }); return S;
+  }
+  /* your list, on the Vowels page */
+  function wtBox(b) {
+    var D = wtAll(), M = wtMine(), due = wtDue(Date.now()).filter(function (k) { return !WD.lib || wtCan(k); }), c = mk("div", CO_BOX); c.id = "wt-box"; c.appendChild(mk("b", "", "Words I struggle with")); if (!M.length) smallP(c, "Add the words that give you trouble. I'll put them in your practice, tell you what to change, and bring them back later so they stick.");
+    M.sort(function (x, y) { return (D[x].got ? 1 : 0) - (D[y].got ? 1 : 0) || (wtNow(D[x]) == null ? 50 : wtNow(D[x])) - (wtNow(D[y]) == null ? 50 : wtNow(D[y])); }); var row = mk("div", "display:flex;flex-wrap:wrap;gap:6px"); M.slice(0, 40).forEach(function (k) { var o = D[k], v = wtNow(o), q = mkBtn((o.got ? "✅ " : "") + wtName(k) + (v == null ? "" : " " + v + "%"), function () { WT.run = null; wdStop(); wtOpen(k); wdLib().then(skRender, skRender); }); q.setAttribute("data-wt", k); row.appendChild(q); }); if (M.length) c.appendChild(row);
+    var y = wtWhy(); if (y) smallP(c, "💡 " + y.t); if (due.length) { var g = mkBtn("🎤 Practice my words (" + Math.min(5, due.length) + ")", function () { wtGo(); }, true); g.id = "wt-go"; c.appendChild(g); } else if (M.length) smallP(c, "Done for today. They'll come back when it's time.");
+    var ly = ($("ly-text").value || "").replace(/\[[^\]]*\]|<[^>]*>/g, " ").trim(); if (ly) { var d = mk("details"), sm = mk("summary"); d.className = "builder"; d.id = "wt-ly"; d.open = !!WT.ly; d.addEventListener("toggle", function () { WT.ly = d.open; }); sm.appendChild(mk("b", "", "Pick from my song's lyrics")); d.appendChild(sm); smallP(d, "Tap the words that give you trouble."); var seen = {}, r2 = mk("div", "display:flex;flex-wrap:wrap;gap:6px"); (ly.match(/[A-Za-zÀ-ÿ'’]+/g) || []).forEach(function (w) { w = w.toLowerCase().replace(/’/g, "'"); if (w.length < 2 || seen[w] || Object.keys(seen).length >= 120) return; seen[w] = 1; var k = wtKey(w), on = !!(D[k] && D[k].mine), q = mkBtn(w, function () { if (on) wtDrop(k); else wtAdd(w); skRender(); }); q.setAttribute("aria-pressed", String(on)); if (on) { q.style.background = "var(--accent)"; q.style.color = "var(--accent-ink)"; } r2.appendChild(q); }); d.appendChild(r2); c.appendChild(d); }
+    b.appendChild(c);
+  }
+  function wtPlan(host) {
+    if (!(CO.wd && CO.wd.s)) return; var L = wtDue(Date.now()).slice(0, 3), all = wtMine().length; if (!all) return; var d = mk("div", "border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center" + (L.length ? "" : ";opacity:.6")), t = mk("div", "flex:1;min-width:0;overflow-wrap:anywhere"); d.id = "wt-plan"; t.appendChild(mk("b", "", L.length ? "🗣️ Tricky words: " + L.map(wtName).join(", ") : "✅ Tricky words")); smallP(t, L.length ? "Hold each one on the right vowel. About 2 minutes." : "Done for today."); d.appendChild(t); if (L.length) d.appendChild(mkBtn("▶ Do it", function () { wtGo(); })); host.appendChild(d);
   }
 
   /* ---------- voice commands: your own recordings of a few words. Everything stays on this device. ---------- */
@@ -6691,10 +6823,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return song.duet && !raw ? duetNote(v + song.shift, song.duet) : v + song.shift;
   }
   function songPath() { return mode === "song" && !!song.track; }
-  /* feedback as soon as you stop. A pause that is really a jump or a new speed starts again at once: then it waits, out of the way. */
+  /* a few seconds after you stop, like a teacher who thinks first. A pause that is really a jump or a new speed starts again at once: then there's no debrief. */
   function songAfter() {
     var say2 = function () { lrAfter(); try { if (SGM.coach && SGM.coach.at) sgmCoach(true); sgmDraw(); } catch (e) {} }; clearTimeout(song.afterT);
-    song.afterT = setTimeout(function () { if (song.playing) song.afterT = setTimeout(say2, 1100); else say2(); }, 120);
+    var box = $("lr-trouble"), wait = SS.n > 3000; song.afterT = setTimeout(function () { if (song.playing) { song.afterT = setTimeout(say2, 1100); return; }
+      if (wait) box.textContent = "Thinking about how that went…"; if (!SHW.on && !DP.on && SS.n > 10000) coAfterSession("song"); song.afterT = setTimeout(function () { if (wait) box.textContent = ""; say2(); }, wait ? CO_THINK : 0); }, 700);
   }
   function songPause() {
     if (!song.playing) return;
@@ -10001,7 +10134,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { pw: function () { return { PW: PW, vkSlide: vkSlide, vkSwitch: vkSwitch, vkNotes: vkNotes, vkPairs: vkPairs, vkChange: vkChange, vkDb: vkDb, vkSwText: vkSwText, lhMap: lhMap, lhAdd: lhAdd, lhText: lhText, VKC: function () { return VKC; }, RP: RP, WHO: WHO, CO: CO, song: song, hist: function () { return history; }, pwScale: pwScale, pwDiff: pwDiff, pwPeaks: pwPeaks, pwBuild: pwBuild, pwEnd: pwEnd, pwWeek: pwWeek, bkMix: bkMix, clText: clText, rpSpan: rpSpan, whoAdd: whoAdd, coMove: coMove, vpNow: vpNow, vpLines: vpLines, vpMonths: vpMonths, vpChange: vpChange, vpText: vpText, vbUsed: vbUsed, vbCost: vbCost, vbLevel: vbLevel, pdScore: pdScore, pdTalk: pdTalk, PD: PD, ownAt: ownAt, ownAdd: ownAdd, cvStart: cvStart, cvSteps: cvSteps, cvFit: cvFit, pkList: pkList, pwWork: pwWork, coTab: coTab, coSave: coSave, SS: SS, days: function () { return days; } }; }, fin: function () { return { finAuto: finAuto, finTot: finTot, finNum: finNum, finParse: finParse, finDate: finDate, finGroups: finGroups, finMix: finMix, finDone: finDone, finRender: finRender, CO: CO, coSave: coSave, clText: clText, bkMix: bkMix }; }, wd: function () { return { WD: WD, VC: VCM, CO: CO, ex: ex, song: song, vcDo: vcDo, vcRender: vcRender, wdFit: wdFit, wdTick: wdTick, vcPush: vcPush }; }, fb: function () { return { meDelta: meDelta, meVerdict: meVerdict, coAfterSession: coAfterSession, COS: COS, coCard: coCard, dKey: dKey }; }, n5: function () { return { TWN: TWN, twnAll: twnAll, twnSpan: twnSpan, twnSpots: twnSpots, twnMap: twnMap, RNR: RNR, rnrCheck: rnrCheck, rnrPitch: rnrPitch, rnrNext: rnrNext, SHW: SHW, shwReport: shwReport, shwOrder: shwOrder, spkJudge: spkJudge, song: song }; }, me: function () { return { CO: CO, DP: DP, rules: ME_RULES, meRead: meRead, meProg: meProg, meRun: meRun, mePasses: mePasses, meBuild: meBuild, meCheck: meCheck, meCk: meCk, meText: meText, clText: clText, clInstructions: clInstructions, coContext: coContext, dpRender: dpRender, coSave: coSave, bkMix: bkMix }; }, co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow, VPR: VPR, vprTick: vprTick, vprGuess: vprGuess, exDone: exDone, exBegin: exBegin, songAfter: songAfter, LITE: LITE, SS: SS }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { PGC: PGC, CP: CP, pgRun: pgRun, pgWhy: pgWhy, pgRate: pgRate, pgBase: pgBase, VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine, vfBeat: vfBeat, vfMv: vfMv, vfTab: vfTab, vfDuck: vfDuck, vfGates: vfGates, vfChain: vfChain, vfCards: vfCards, PIT: PIT, SGC: SGC, sgcScore: sgcScore, sgcKeep: sgcKeep, recentRemember: recentRemember, sgcTidy: sgcTidy, vfpP: vfpP, vfpAt: vfpAt, vfpWin: vfpWin, vfuGo: vfuGo, vfmSwitch: vfmSwitch, vfxSet: vfxSet, bufToWav: bufToWav, vfGet: vfGet, vfPut: vfPut, vfTidy: vfTidy, vfP: vfP, vfSave: vfSave, MYFX: MYFX }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { pw: function () { return { PW: PW, vkSlide: vkSlide, vkSwitch: vkSwitch, vkNotes: vkNotes, vkPairs: vkPairs, vkChange: vkChange, vkDb: vkDb, vkSwText: vkSwText, lhMap: lhMap, lhAdd: lhAdd, lhText: lhText, VKC: function () { return VKC; }, RP: RP, WHO: WHO, CO: CO, song: song, hist: function () { return history; }, pwScale: pwScale, pwDiff: pwDiff, pwPeaks: pwPeaks, pwBuild: pwBuild, pwEnd: pwEnd, pwWeek: pwWeek, bkMix: bkMix, clText: clText, rpSpan: rpSpan, whoAdd: whoAdd, coMove: coMove, vpNow: vpNow, vpLines: vpLines, vpMonths: vpMonths, vpChange: vpChange, vpText: vpText, vbUsed: vbUsed, vbCost: vbCost, vbLevel: vbLevel, pdScore: pdScore, pdTalk: pdTalk, PD: PD, ownAt: ownAt, ownAdd: ownAdd, cvStart: cvStart, cvSteps: cvSteps, cvFit: cvFit, pkList: pkList, pwWork: pwWork, coTab: coTab, coSave: coSave, SS: SS, days: function () { return days; } }; }, fin: function () { return { finAuto: finAuto, finTot: finTot, finNum: finNum, finParse: finParse, finDate: finDate, finGroups: finGroups, finMix: finMix, finDone: finDone, finRender: finRender, CO: CO, coSave: coSave, clText: clText, bkMix: bkMix }; }, wd: function () { return { WD: WD, VC: VCM, CO: CO, ex: ex, song: song, vcDo: vcDo, vcRender: vcRender, wdFit: wdFit, wdTick: wdTick, vcPush: vcPush, WT: WT, wdGo: wdGo, wdConsTip: wdConsTip, coThink: coThink, coKeep: coKeep, coCard: coCard, COS: COS, SS: SS, songAfter: songAfter, coAfterSession: coAfterSession, wtLog: wtLog, wtDue: wtDue, wtAdd: wtAdd, wtDrop: wtDrop, wtWhy: wtWhy, wtNews: wtNews, wtInto: wtInto, wtGo: wtGo, wtStep: wtStep, clText: clText, letWrite: letWrite, skRender: skRender, coRender: coRender, DP: DP }; }, fb: function () { return { meDelta: meDelta, meVerdict: meVerdict, coAfterSession: coAfterSession, COS: COS, coCard: coCard, dKey: dKey }; }, n5: function () { return { TWN: TWN, twnAll: twnAll, twnSpan: twnSpan, twnSpots: twnSpots, twnMap: twnMap, RNR: RNR, rnrCheck: rnrCheck, rnrPitch: rnrPitch, rnrNext: rnrNext, SHW: SHW, shwReport: shwReport, shwOrder: shwOrder, spkJudge: spkJudge, song: song }; }, me: function () { return { CO: CO, DP: DP, rules: ME_RULES, meRead: meRead, meProg: meProg, meRun: meRun, mePasses: mePasses, meBuild: meBuild, meCheck: meCheck, meCk: meCk, meText: meText, clText: clText, clInstructions: clInstructions, coContext: coContext, dpRender: dpRender, coSave: coSave, bkMix: bkMix }; }, co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow, VPR: VPR, vprTick: vprTick, vprGuess: vprGuess, exDone: exDone, exBegin: exBegin, songAfter: songAfter, LITE: LITE, SS: SS }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { PGC: PGC, CP: CP, pgRun: pgRun, pgWhy: pgWhy, pgRate: pgRate, pgBase: pgBase, VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine, vfBeat: vfBeat, vfMv: vfMv, vfTab: vfTab, vfDuck: vfDuck, vfGates: vfGates, vfChain: vfChain, vfCards: vfCards, PIT: PIT, SGC: SGC, sgcScore: sgcScore, sgcKeep: sgcKeep, recentRemember: recentRemember, sgcTidy: sgcTidy, vfpP: vfpP, vfpAt: vfpAt, vfpWin: vfpWin, vfuGo: vfuGo, vfmSwitch: vfmSwitch, vfxSet: vfxSet, bufToWav: bufToWav, vfGet: vfGet, vfPut: vfPut, vfTidy: vfTidy, vfP: vfP, vfSave: vfSave, MYFX: MYFX }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }
@@ -17233,7 +17366,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var lag = pn - fMs; TAP.off = TAP.off == null || lag < TAP.off ? lag : TAP.off + 0.002;
     if (!running || !buf) return;
     buf.copyWithin(0, x.length); buf.set(x, buf.length - x.length);
-    TAP.at = pn; rpPush(x, fMs + TAP.off); vcPush(x);
+    TAP.at = pn; rpPush(x, fMs + TAP.off); vcPush(x); wdPush(x);
     step(fMs + TAP.off, true);
   }
   function step(now, filled) {
@@ -21278,7 +21411,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function dpRender() {
     var host = $("dp-card"); if (!host) return; var tok = ++DP.tok;
     dpPlan().then(function (S) {
-      if (tok !== DP.tok) return; host.innerHTML = ""; var D = dpLog(), td = D[dKey(new Date())], st = dpStreak(D, Date.now()), sum = S.reduce(function (a, x) { return a + x.s; }, 0), p = document.createElement("div");
+      if (tok !== DP.tok) return; wtInto(S); host.innerHTML = ""; var D = dpLog(), td = D[dKey(new Date())], st = dpStreak(D, Date.now()), sum = S.reduce(function (a, x) { return a + x.s; }, 0), p = document.createElement("div");
       p.className = "small"; p.textContent = (td ? "✓ Done today" + (td.res ? " (" + td.res + ")" : "") + ". " : "") + (st > 1 && !meOn() ? "🔥 " + st + " days in a row. " : "") + "About " + Math.max(1, Math.round(sum / 60)) + " minutes, " + (S.plan ? "from your plan for today:" : feelNow() === "sore" || feelNow() === "ok" ? "made for how your voice feels:" : meOn() ? "one thing to work on:" : "built from your weak spots:"); if (meOn()) meAsk(host, S);
       var fr = mk("div", "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"); fr.appendChild(mk("span", "font-size:13px", "How does your voice feel?")); Object.keys(FEEL).forEach(function (k) { var b2 = mkBtn(FEEL[k], function () { var kd = dKey(new Date()); if (CO.feel[kd] === k) delete CO.feel[kd]; else CO.feel[kd] = k; var fk = Object.keys(CO.feel).sort(); while (fk.length > 120) delete CO.feel[fk.shift()]; coSave(); dpRender(); }); b2.setAttribute("data-feel", k); b2.setAttribute("aria-pressed", String(feelNow() === k)); if (feelNow() === k) { b2.style.background = "var(--accent)"; b2.style.color = "var(--accent-ink)"; } fr.appendChild(b2); }); host.appendChild(fr);
       if (feelLine()) { var fw = mk("div", "margin-bottom:6px", feelLine()); fw.className = "small"; host.appendChild(fw); }
@@ -21297,7 +21430,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var go = function () { meStart(S); DP.on = true; DP.t0 = Date.now(); DP.steps = S.map(function (x) { return Object.assign({ used: 0 }, x); }); DP.rep = $("ex-rep").value; dpBar(); clearInterval(DP.iv); DP.iv = setInterval(dpTick, 250); dpGo(0); };
     if (running) go(); else startMic().then(function (ok) { if (ok) go(); else toast(msg.textContent || "I need the microphone to hear you practise."); });
   }
-  function stopPlaying() { try { sayStop(); if (BR.on) brStop(false); exStop(); songPause(); if (GV.on) gvStop(); } catch (e) {} }
+  function stopPlaying() { try { if (WT.run) wdStop(); sayStop(); if (BR.on) brStop(false); exStop(); songPause(); if (GV.on) gvStop(); } catch (e) {} }
   function dpBar() {
     var el = $("dp-bar"); if (el) el.remove(); el = document.createElement("div"); el.id = "dp-bar";
     el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:58;width:min(560px,calc(100vw - 16px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:14px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.45)";
@@ -21321,6 +21454,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         if (!ok()) return;
         if (st.k === "ex") { $("ex-rep").value = CO.set.ad ? "coach" : "same"; var r0 = st.root != null ? st.root : st.low ? Math.max(36, coRoot(EX[coEx(st.n)]) - st.low) : null; coGo(st.n, r0, true); if (r0 != null) { $("ex-rep").value = "same"; rootSel.value = String(r0); } }
         else if (st.k === "br") { st.rounds = 0; setTimeout(function () { if (ok() && !BR.on) brStart(); }, 150); st.brAt = performance.now() + 900; }
+        if (st.words) wtGo(st.words, true);
         DP.at = performance.now(); DP.live = true;
       }); return;
     }
