@@ -2084,11 +2084,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       <details class="dsec" id="ds-who"><summary>Who's singing</summary><div class="dsec-body" id="who-body"></div></details>
       <details class="dsec" id="ds-backup"><summary>Backup</summary><div class="dsec-body">
         
-        <p class="small">Your progress (practice days, range, past plays of each song, melodies, notebook, lyrics, songwriter work, settings) is kept in this browser automatically. Save a backup file now and then so it's safe if the browser is cleared, and load it on your phone or iPad to carry it over. Loading adds what's missing and keeps what's already there, so the same backup can be loaded twice. Your notebook recordings, looper layers and Vocal studio voices can go in it too (then it's a .zip, and you can open it to get the audio files). Songs you uploaded aren't in it.</p>
+        <p class="small">Your progress (practice days, range, past plays of each song, melodies, notebook, lyrics, songwriter work, settings) is kept in this browser automatically. Save a backup file now and then so it's safe if the browser is cleared, and load it on your phone or iPad to carry it over. Loading adds what's missing and keeps what's already there, so the same backup can be loaded twice. Your notebook recordings, looper layers and Vocal studio voices can go in it too (then it's a .zip, and you can open it to get the audio files). Tick “Include my song files” to put your songs and covers in it as well. That makes a much bigger file, so save one of those now and then, and the small one more often.</p>
         <p class="small" id="bk-age" style="font-weight:600"></p>
         <div class="row"><button type="button" class="ghost" id="bk-save">Save a backup file</button><label class="ghost btnlike" style="flex:1;text-align:center;cursor:pointer;padding:10px;border:1px solid var(--line, #444);border-radius:12px">Load a backup<input type="file" id="bk-file" accept=".json,.zip,application/json,application/zip,application/x-zip-compressed" hidden></label></div>
         <label class="fld">When I load a backup<select id="bk-how"><option value="add">Add it to what's here</option><option value="same">Make this device match the backup</option></select></label>
         <label class="check" id="bk-reclab" hidden><input type="checkbox" id="bk-rec" checked><span id="bk-rectxt"> Include my recordings</span></label>
+        <label class="check" id="bk-sglab" hidden><input type="checkbox" id="bk-sg"><span id="bk-sgtxt"> Include my song files</span></label>
+        <label class="fld" id="bk-sgwl" hidden>Which songs<select id="bk-sgw"><option value="cards">Songs on my song cards</option><option value="all">Everything: recent files and saved comparisons</option></select></label>
+        <p class="small" id="bk-sgn" hidden></p>
         <p class="small" id="bk-msg"></p>
       </div></details>
     </div>
@@ -12900,7 +12903,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       return;
     }
     dl();
-    done("Saved " + name + (what ? " (" + what + ")" : "") + " to your Downloads." + (/^(image|text|application\/json)/.test(blob.type) ? "" : " Open it in BandLab (Import file) or any music app."));
+    done("Saved " + name + (what ? " (" + what + ")" : "") + " to your Downloads." + (/^(image|text|application\/json)/.test(blob.type) ? "" : /zip/.test(blob.type) ? " Keep a copy somewhere other than this device." : " Open it in BandLab (Import file) or any music app."));
     /* audio on a phone: offer the share sheet as an extra, e.g. to send it straight to BandLab or a chat */
     var el = msgId && $(msgId);
     if (share && /^audio\//.test(blob.type) && el) {
@@ -19803,7 +19806,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
   }
   function fdbAll(store) { return fdb().then(function (d) { return new Promise(function (res, rej) { var r = d.transaction(store).objectStore(store).getAll(); r.onsuccess = function () { res(r.result || []); }; r.onerror = function () { rej(r.error); }; }); }); }
-  function fdbPut(store, v) { return fdb().then(function (d) { return new Promise(function (res, rej) { var tx = d.transaction(store, "readwrite"); tx.objectStore(store).put(v); tx.oncomplete = function () { res(); }; tx.onerror = function () { rej(tx.error); }; }); }); }
+  function fdbPut(store, v) { return fdb().then(function (d) { return new Promise(function (res, rej) { var tx = d.transaction(store, "readwrite"); tx.objectStore(store).put(v); tx.oncomplete = function () { res(); }; tx.onerror = tx.onabort = function () { rej(tx.error || new Error("full")); }; }); }); }
   function fdbDel(store, id) { return fdb().then(function (d) { return new Promise(function (res) { var tx = d.transaction(store, "readwrite"); tx.objectStore(store).delete(id); tx.oncomplete = function () { res(); }; tx.onerror = function () { res(); }; }); }); }
   function fdbGet(store, id) { return fdb().then(function (d) { return new Promise(function (res) { var r = d.transaction(store).objectStore(store).get(id); r.onsuccess = function () { res(r.result); }; r.onerror = function () { res(null); }; }); }); }
   function mb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
@@ -21231,9 +21234,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   if (LITE.on) liteApply(); else $("lite-sel").value = LITE.set;
 
   /* ---------- recordings in the backup: one plain .zip with backup.json and every recording as a normal audio file ---------- */
-  function zipMake(files) {
-    var parts = [], cd = [], off = 0, enc = new TextEncoder(), i = 0;
+  function zipMake(files, prog) {
+    var parts = [], cd = [], off = 0, enc = new TextEncoder(), i = 0, all = files.reduce(function (a, f) { return a + f.blob.size; }, 0) || 1;
     function next() {
+      if (prog) prog(off / all);
       if (i >= files.length) {
         var len = cd.reduce(function (a, x) { return a + x.length; }, 0), e = new DataView(new ArrayBuffer(22));
         e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, len, true); e.setUint32(16, off, true);
@@ -21296,7 +21300,23 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     w(0, "RIFF"); h.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); h.setUint32(16, 16, true); h.setUint16(20, 3, true); h.setUint16(22, 1, true); h.setUint32(24, sr, true); h.setUint32(28, sr * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 32, true); w(36, "data"); h.setUint32(40, n, true);
     return new Blob([h.buffer, x], { type: "audio/wav" });
   }
-  function bkRecs() {
+  /* the song files a backup can carry. how: "cards" (what the song cards use) or "all" (every recent file and saved comparison).
+     The same file is only packed once */
+  function bkSongs(how) {
+    return Promise.all([fdbAll("recent"), how === "all" ? fdbAll("cmp") : []]).then(function (q) {
+      var ids = {}, by = {}, out = { rec: [], cmp: [], files: [], bytes: 0 }; sgcAll().forEach(function (C) { [C.o, C.b].concat(C.c.map(function (x) { return x.id; })).forEach(function (i) { if (i) ids[i] = 1; }); });
+      var put = function (name, blob) {
+        var k = name + "|" + blob.size; if (by[k]) return by[k]; var m = /\.[a-z0-9]{1,5}$/i.exec(name), nm2 = name.slice(0, m ? m.index : undefined).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "").trim().slice(0, 60) || "song";
+        by[k] = "songs/" + ("0" + (out.files.length + 1)).slice(-2) + " " + nm2 + (m ? m[0] : ""); out.files.push({ name: by[k], blob: blob }); out.bytes += blob.size; return by[k];
+      };
+      q[0].sort(function (a, b) { return b.at - a.at; }).forEach(function (x) { if (!x.blob || !x.blob.size || how !== "all" && !ids[x.id]) return; var y = Object.assign({}, x, { file: put(x.name, x.blob) }); delete y.blob; out.rec.push(y); });
+      q[1].forEach(function (x) { if (!x.a || !x.b || !x.a.blob || !x.b.blob) return; out.cmp.push(Object.assign({}, x, { a: { name: x.a.name, type: x.a.type, file: put(x.a.name, x.a.blob) }, b: { name: x.b.name, type: x.b.type, file: put(x.b.name, x.b.blob) } })); });
+      return out;
+    });
+  }
+  function bkSame(a, b) { return a.size !== b.size ? Promise.resolve(false) : Promise.all([a.arrayBuffer(), b.arrayBuffer()]).then(function (q) { var x = new Uint8Array(q[0]), y = new Uint8Array(q[1]); for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; }); }
+  /* songs: what bkSongs found, when song files go in too; then the music in the studio mixes goes along */
+  function bkRecs(songs) {
     var none = function () { return {}; };
     return Promise.all([bkAll("pitchy-notebook", "rec").then(null, none), bkAll("pitchy-looper", "kv").then(null, none), bkAll("pitchy-vocal", "kv").then(null, none)]).then(function (r) {
       var title = {}, out = { rec: [], loop: null, files: [], bytes: 0 }; NB.forEach(function (n) { if (n.id) title[n.id] = n.title; });
@@ -21309,11 +21329,15 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         });
       });
       var L = r[1].loop; if (L && L.layers && L.layers.length) out.loop = { bars: L.bars, bpm: L.bpm, style: L.style, layers: L.layers.map(function (y, i) { return { sr: y.sr, mute: !!y.mute, file: put("Looper", "layer " + (i + 1), ".wav", f32Wav(y.pcm, y.sr)) }; }) };
-      /* the voices of the Vocal studio mix (its music is a song file, which backups leave out) */
+      /* the voices of the Vocal studio mix (its music is a song file, so it only goes in when song files do) */
       var mxs = (r[2].proj ? [r[2].proj] : []).concat(Array.isArray(r[2].mixes) ? r[2].mixes : []), mxOf = {}; mxs.forEach(function (p) { (p.tracks || []).forEach(function (T) { mxOf[T.id] = p.id || ""; }); });
       out.vmix = mxs.map(function (p) { return { id: p.id || "", name: p.name || "", date: p.date || 0, key: p.key, trim: p.trim, beat: p.beat, duck: p.duck }; });
       out.vocal = mxs.reduce(function (a, p) { return a.concat(p.tracks || []); }, []).filter(function (T) { return T.kind !== "music" && !T.guide && (T.src || r[2]["a:" + T.id]); }).map(function (T) { if (T.src) return { t: T, m: mxOf[T.id] }; var b = r[2]["a:" + T.id], t = b.type || ""; return { t: T, m: mxOf[T.id], type: t, file: put("Vocal studio", T.name, /wav/.test(t) ? ".wav" : /mp4|aac|m4a/.test(t) ? ".m4a" : /mpeg|mp3/.test(t) ? ".mp3" : /ogg/.test(t) ? ".ogg" : ".webm", b) }; });
-      return out;
+      if (!songs) return out;
+      return mxs.reduce(function (a, p) { return a.concat(p.tracks || []); }, []).filter(function (T) { return (T.kind === "music" || T.guide) && !T.src && r[2]["a:" + T.id]; }).reduce(function (q, T) {
+        var b = r[2]["a:" + T.id], t = b.type || "", x = { t: T, m: mxOf[T.id], type: t, mus: 1 };
+        return q.then(function () { return songs.files.reduce(function (w, f) { return w.then(function (hit) { return hit || bkSame(f.blob, b).then(function (y) { return y ? f.name : null; }); }); }, Promise.resolve(null)); }).then(function (hit) { x.file = hit || put("Vocal studio", T.name, /wav/.test(t) ? ".wav" : /mp4|aac|m4a/.test(t) ? ".m4a" : /mpeg|mp3/.test(t) ? ".mp3" : /ogg/.test(t) ? ".ogg" : /flac/.test(t) ? ".flac" : ".webm", b); out.vocal.push(x); });
+      }, Promise.resolve()).then(function () { return out; });
     });
   }
   function bkRecUI() {
@@ -21321,6 +21345,15 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       var n = R2.files.length; $("bk-reclab").hidden = !n;
       $("bk-rectxt").textContent = " Include my recordings (" + n + ", " + mb(R2.bytes) + ")";
     }, function () {});
+    bkSgUI();
+  }
+  function bkSgUI() {
+    return Promise.all([bkSongs("cards"), bkSongs("all")]).then(function (q) {
+      var C = q[0], A = q[1], w = $("bk-sgw"), on = $("bk-sg").checked, say = function (x) { return x.files.length + (x.files.length === 1 ? " file, " : " files, ") + mb(x.bytes); }; $("bk-sglab").hidden = !A.files.length; if (!A.files.length) { $("bk-sgwl").hidden = $("bk-sgn").hidden = true; return; }
+      w.options[0].disabled = !C.files.length; if (!C.files.length) w.value = "all"; w.options[0].textContent = "Songs on my song cards (" + say(C) + ")"; w.options[1].textContent = "Everything: recent files and saved comparisons (" + say(A) + ")";
+      var P = w.value === "all" ? A : C; $("bk-sgtxt").textContent = " Include my song files (" + say(P) + ")"; $("bk-sgwl").hidden = !on;
+      $("bk-sgn").hidden = !on; $("bk-sgn").textContent = (P.bytes > 3e8 ? "That's a big file, so it can take a few minutes. Keep the app open. " : "") + "Your device needs about " + mb(P.bytes) + " free for it. Keep a copy on a computer or in the cloud, not only on this device." + ($("bk-rec").checked ? " The music in your Vocal studio mixes goes in too." : "");
+    }).then(null, function () { $("bk-sglab").hidden = true; });
   }
   /* put a backup's recordings back. Ones already on this device stay; the same recording isn't added twice */
   function bkRestoreRecs(o, zip, base) {
@@ -21347,20 +21380,37 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       return Promise.all(o.loop.layers.map(function (y) { return get(y.file).then(function (b) { return b.slice(44).arrayBuffer(); }).then(function (ab) { return { sr: y.sr, mute: y.mute, pcm: new Float32Array(ab) }; }); })).then(function (ls) { return bkPut("pitchy-looper", "kv", { loop: { bars: o.loop.bars, bpm: o.loop.bpm, style: o.loop.style, layers: ls } }); });
     });
   }
+  /* put a backup's song files back. Files already here stay, and only get the name, folder or star they don't have yet.
+     One that doesn't fit is skipped, so the rest still come back. Gives how many are missing */
+  function bkPutSongs(S, zip, base, prog) {
+    var miss = 0, i = 0, L = (S.rec || []).map(function (x) { return ["recent", x]; }).concat((S.cmp || []).map(function (x) { return ["cmp", x]; }));
+    var get = function (f, type) { var z = zip[base + f]; return z ? z().then(function (b) { return b.arrayBuffer(); }).then(function (ab) { return new Blob([ab], { type: type || "" }); }) : Promise.reject(new Error("missing " + f)); };
+    return L.reduce(function (p, q) {
+      var st = q[0], x = q[1];
+      return p.then(function () { return fdbGet(st, x.id); }).then(function (h) {
+        if (st === "cmp") return h ? null : Promise.all([get(x.a.file, x.a.type), get(x.b.file, x.b.type)]).then(function (b) { return fdbPut(st, Object.assign({}, x, { a: { name: x.a.name, type: x.a.type, blob: b[0] }, b: { name: x.b.name, type: x.b.type, blob: b[1] } })); });
+        if (h) { ["kind", "kindAuto", "label", "pin", "folder"].forEach(function (k) { if (!h[k] && x[k]) h[k] = x[k]; }); return fdbPut(st, h); }
+        return get(x.file, x.type).then(function (b) { var y = Object.assign({}, x, { blob: b }); delete y.file; return fdbPut(st, y); });
+      }).then(null, function () { miss++; }).then(function () { i++; if (prog) prog(i / L.length); });
+    }, Promise.resolve()).then(function () { return miss; });
+  }
   /* small: progress only, no audio (for attaching to a chat) */
   function bkSave(small) {
     var data = {}, btn = $("bk-save"); for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^pm[.-]/.test(k) && !(small === true && /^pm\.(who\.|people$)/.test(k))) data[k] = localStorage.getItem(k); }
     var d = new Date(), name = "pitchy-backup-" + dKey(d), o = { app: "pitchy", v: 1, date: d.toISOString(), dev: { id: DEV.id, name: DEV.name, clr: DEV.clr || 0 }, data: data };
     btn.disabled = true; $("bk-msg").textContent = "Packing your backup…";
-    return ($("bk-rec").checked && small !== true ? bkRecs() : Promise.resolve({ files: [] })).then(function (R2) {
+    var SG2 = null, big = false, nr = 0;
+    return ($("bk-sg").checked && small !== true ? bkSongs($("bk-sgw").value) : Promise.resolve(null)).then(function (x) { SG2 = x && x.files.length ? x : null; return $("bk-rec").checked && small !== true ? bkRecs(SG2) : { files: [] }; }).then(function (R2) {
+      nr = R2.files.length; if (SG2) { o.songs = { rec: SG2.rec, cmp: SG2.cmp }; R2.files = R2.files.concat(SG2.files); }
+      if (R2.files.reduce(function (a, f) { return a + f.blob.size; }, 0) > 4e9) { big = true; throw new Error("big"); }
       if (!R2.files.length) return { n: 0, blob: new Blob([JSON.stringify(o)], { type: "application/json" }), ext: ".json" };
       o.v = 2; o.rec = R2.rec; o.loop = R2.loop; o.vocal = R2.vocal; o.vmix = R2.vmix;
-      return zipMake([{ name: "backup.json", blob: new Blob([JSON.stringify(o)], { type: "application/json" }) }].concat(R2.files)).then(function (z) { return { n: R2.files.length, blob: z, ext: ".zip" }; });
+      return zipMake([{ name: "backup.json", blob: new Blob([JSON.stringify(o)], { type: "application/json" }) }].concat(R2.files), function (f) { if (SG2) progSay($("bk-msg"), "Packing your songs", f); }).then(function (z) { return { n: nr, blob: z, ext: ".zip" }; });
     }).then(function (r) {
       btn.disabled = false;
-      fileOut(r.blob, name + r.ext, "bk-msg", r.n ? "your progress and " + r.n + " recording" + (r.n > 1 ? "s" : "") : "your progress");
+      fileOut(r.blob, name + r.ext, "bk-msg", ["your progress"].concat(r.n ? [r.n + " recording" + (r.n > 1 ? "s" : "")] : [], SG2 ? [SG2.files.length + " song file" + (SG2.files.length > 1 ? "s" : "")] : []).join(", ").replace(/, ([^,]*)$/, " and $1"));
       try { localStorage.setItem("pmx-lastbk", String(Date.now())); } catch (er) {} bkAge();
-    }).then(null, function () { btn.disabled = false; $("bk-msg").textContent = "The backup didn't work, so nothing was saved. If you have a lot of recordings, untick them and try again."; });
+    }).then(null, function () { btn.disabled = false; $("bk-msg").textContent = big ? "That's more than 4 GB, which is too much for one file. Pick “Songs on my song cards”, or untick the song files." : SG2 ? "The backup didn't work, so nothing was saved. Your device may be low on space. Pick “Songs on my song cards”, or untick the song files, and try again." : "The backup didn't work, so nothing was saved. If you have a lot of recordings, untick them and try again."; });
   }
   /* a backup or practice file, opened: o what it says, zip its other files */
   function bkRead(f) {
@@ -21408,21 +21458,24 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var msgB = $("bk-msg");
     return bkRead(f).then(function (R3) {
       var o = R3.o, zip = R3.zip, base = R3.base; if (!o || o.app !== "pitchy" || !o.data) throw new Error("bad");
-      var n = zip ? (o.rec || []).length + (o.loop ? o.loop.layers.length : 0) + (o.vocal || []).length : 0;
+      var n = zip ? (o.rec || []).length + (o.loop ? o.loop.layers.length : 0) + (o.vocal || []).length : 0, ns = zip && o.songs ? (o.songs.rec || []).length + (o.songs.cmp || []).length : 0, miss = 0;
       var add = $("bk-how").value !== "same" && !bkFresh(), who = o.dev && o.dev.name ? " from " + dvName(o.dev.name) : "";
-      if (!confirm("Load this backup" + who + " (" + (o.date || "").slice(0, 10) + ")? " + (add ? "What's missing here is added: practice days, song scores, notebook pages, melodies, bass lines and lyrics. Everything already here stays, and so do your settings." : "It replaces the melodies, notebook, bass lines, scores and settings on this device. Practice days are still added, never replaced.") + (n ? " It also brings back " + n + " recording" + (n > 1 ? "s" : "") + (o.loop && !add ? " and replaces the looper's layers" : "") + "." : ""))) return;
+      if (!confirm("Load this backup" + who + " (" + (o.date || "").slice(0, 10) + ")? " + (add ? "What's missing here is added: practice days, song scores, notebook pages, melodies, bass lines and lyrics. Everything already here stays, and so do your settings." : "It replaces the melodies, notebook, bass lines, scores and settings on this device. Practice days are still added, never replaced.") + (n ? " It also brings back " + n + " recording" + (n > 1 ? "s" : "") + (o.loop && !add ? " and replaces the looper's layers" : "") + "." : "") + (ns ? " And " + ns + " song file" + (ns > 1 ? "s and comparisons" : "") + " (the ones already here stay)." : ""))) return;
       msgB.textContent = "Loading…";
-      return (add && o.loop ? bkAll("pitchy-looper", "kv").then(function (v) { if (v.loop && (v.loop.layers || []).length) o.loop = null; }, function () {}) : Promise.resolve()).then(function () { return n ? bkRestoreRecs(o, zip, base) : null; }).then(function () {
+      return (add && o.loop ? bkAll("pitchy-looper", "kv").then(function (v) { if (v.loop && (v.loop.layers || []).length) o.loop = null; }, function () {}) : Promise.resolve()).then(function () { return n ? bkRestoreRecs(o, zip, base) : null; }).then(function () { return ns ? bkPutSongs(o.songs, zip, base, function (f) { progSay(msgB, "Bringing back your songs", f); }) : 0; }).then(function (m) { miss = m;
         var ks = Object.keys(o.data).filter(function (k) { return /^pm[.-]/.test(k) && !/^pm\.(days|days\.old|devs)$/.test(k); }), was = {}; if (daysDirty) saveDays(); hmDirty = 0; if (o.dev && o.dev.id && o.data["pm.coach"]) try { var cb = JSON.parse(o.data["pm.coach"]); ehTag(cb.eh, o.dev.id); o.data["pm.coach"] = JSON.stringify(cb); } catch (e) {}
         /* all or nothing: if the device runs out of space halfway, everything goes back to how it was */
         try { ks.forEach(function (k) { was[k] = localStorage.getItem(k); localStorage.setItem(k, add && was[k] != null ? bkMix(k, was[k], o.data[k], o.dev && o.dev.id) : o.data[k]); }); dvBackup(o); if (!dvSave()) throw new Error("full"); }
         catch (e) { Object.keys(was).forEach(function (k) { try { if (was[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, was[k]); } catch (e2) {} }); throw e; }
+        if (miss) try { WHO.real.setItem("pmx-bkmiss", String(miss)); } catch (e) {}
         msgB.textContent = "Loaded. Reloading…"; setTimeout(function () { location.reload(); }, 600);
       }).then(null, function () { msgB.textContent = "That backup couldn't be loaded (the file may be damaged, or this device is out of space). Nothing of yours was changed."; });
     }).then(null, function () { msgB.textContent = "That file isn't a Pitchy backup."; });
   }
   $("bk-save").addEventListener("click", function () { bkSave(); });
   $("bk-file").addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) bkLoad(f); });
+  $("bk-sg").addEventListener("change", bkSgUI); $("bk-sgw").addEventListener("change", bkSgUI); $("bk-rec").addEventListener("change", bkSgUI);
+  (function () { var m = 0; try { m = +WHO.real.getItem("pmx-bkmiss") || 0; WHO.real.removeItem("pmx-bkmiss"); } catch (e) {} if (m) setTimeout(function () { toast("Your backup is loaded, but " + m + " song file" + (m > 1 ? "s" : "") + " couldn't come back. This device may be out of space. Free some up and load the same backup again: only what's missing is added."); }, 900); })();
   $("ds-backup").addEventListener("toggle", function () { if (this.open) bkRecUI(); });
   $("menu-btn").addEventListener("click", function () { if ($("ds-backup").open) bkRecUI(); });
 

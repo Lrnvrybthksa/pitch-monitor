@@ -11,8 +11,8 @@ The offline part is `sw.js`; add `?nosw` to the address to run without it.
 
 Compare keeps a card per song (`SGC`, `sgc…`, saved as `pm.cards` and in backups): the original, a backing track, and every cover with its
 score. The score is the app's song score on fixed settings (`sgcScore`), so the options on the page don't change it. A pair that doesn't
-sound like the same song isn't added unless you say so. The files themselves live with the recent ones (IndexedDB `pitchy-files`, not in
-backups): the original, the backing, the best cover and the last three are always kept. A card can open a cover in Vocal studio, lined up
+sound like the same song isn't added unless you say so. The files themselves live with the recent ones (IndexedDB `pitchy-files`, in
+backups only when ticked): the original, the backing, the best cover and the last three are always kept. A card can open a cover in Vocal studio, lined up
 with the backing and matched to the original.
 
 ## Song map and coach
@@ -186,6 +186,8 @@ a row), and tries full graphics again after 1, 2, 4, then 8 days. Before Lite, a
 then 1.2 dots per pixel) and the sharp one back after 20 smooth seconds. The chart is drawn at most about 60 times a second, 20 at rest and
 about 5 when it isn't on the screen; movement follows time, not pictures (`ease`). The same place has **Keep the screen on while I sing or play**. Menu › **Backup** saves a `.zip` with your progress and,
 as normal audio files, your notebook recordings and looper layers; without recordings it is a small `.json`.
+**Include my song files** adds the songs too (`bkSongs`, `bkPutSongs`, folder `songs/`): what the song cards use, or every recent file and saved
+comparison. Each file is packed once. Loading never replaces a file that's already here, and one that doesn't fit is skipped and mentioned.
 
 The studio's worker keeps the last voice cleaned and listened to (`vcVoice`, asked through `vcSame`), so harmonies and new settings only redo the last step; `vcDrop` frees it. While a mix plays, `vfSwap` replaces only the tracks that changed, and a muted track is unplugged from its effects.
 
