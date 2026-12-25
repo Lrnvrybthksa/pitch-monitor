@@ -922,6 +922,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         <option value="ladder">Up 5 half steps, then back down</option>
         <option value="coach">🧑‍🏫 Coach picks (moves you on after good rounds)</option>
       </select></label>
+      <label class="fld">Between rounds<select id="ex-gap"><option value="1">Quick (1 second)</option><option value="2" selected>Normal (2 seconds)</option><option value="0">Wait for me</option></select></label>
     </div>
     <div class="row">
       <label class="fld">Sound<select class="inst" id="inst-e"></select></label>
@@ -3274,7 +3275,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     curCat = EX[+exSel.value].group;
   }
   fillEx();
-  if (prefs.exMode) $("ex-mode").value = prefs.exMode; if (prefs.exRep) $("ex-rep").value = prefs.exRep;
+  if (prefs.exMode) $("ex-mode").value = prefs.exMode; if (prefs.exRep) $("ex-rep").value = prefs.exRep; if (prefs.exGap != null) $("ex-gap").value = String(prefs.exGap); $("ex-gap").addEventListener("change", function () { prefs.exGap = +this.value; savePrefs(); });
   var ex = { state: "idle", def: EX[0], kind: "steps", steps: [], play: [], idx: 0, acc: 0, onTime: 0, totalTime: 0, results: [], harm: 0, tempo: false };
   var melody = store.get("pm.melody", []), melOct = 4;
   if (!Array.isArray(melody)) melody = [];
@@ -3637,7 +3638,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var def = curDef(), rootM = +rootSel.value;
     if (auto !== true) { ex.repDir = 1; ex.repN = 0; if ($("ex-rep").value === "coach" && CO.set.ad && !def.abs && !def.custom && !def.ear) { var cr = coRoot(def); if ([].some.call(rootSel.options, function (o) { return +o.value === cr; })) { rootSel.value = String(cr); rootM = cr; } } }
     COS.run = {}; ex.heard = 0; if (auto !== true) ex.micSaid = 0;
-    clearTimeout(ex.repT); ex.repT = 0;
+    clearTimeout(ex.repT); ex.repT = 0; ex.wait = null;
     ex.def = def; ex.kind = def.glide ? "glide" : "steps"; ex.root = rootM; ex.past = [];
     ex.hold = (def.hold || 0.7) * ((player === "guitar" || player === "bass") && def.hold > 0.45 ? 0.55 : 1);
     var em = $("ex-mode").value; prefs.exMode = em; prefs.exRep = $("ex-rep").value; savePrefs();
@@ -3665,7 +3666,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     applyScale(); exRefresh();
   }
   function exStop() {
-    clearTimeout(ex.repT);
+    clearTimeout(ex.repT); ex.wait = null;
     if (ex.state === "idle") return;
     ex.state = "idle";
     $("ex-start").textContent = "Start exercise"; $("ex-start").classList.remove("stop");
@@ -3694,13 +3695,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       var has = [].some.call(rootSel.options, function (o) { return +o.value === next; });
       if (!has) { $("ex-summary").textContent += " · Reached the end of your range"; return; }
     }
-    $("ex-summary").textContent += " · Next round in 2 s" + (next !== cur ? " (" + noteLabel(next) + ")" : "");
+    var gap = +$("ex-gap").value; if (!gap) { ex.wait = { def: d, root: next }; $("ex-summary").textContent += " · Next round when you're ready" + (next !== cur ? " (" + noteLabel(next) + ")" : ""); $("ex-start").textContent = "Next round"; return; }
+    $("ex-summary").textContent += " · Next round in " + gap + " s" + (next !== cur ? " (" + noteLabel(next) + ")" : "");
     $("ex-start").textContent = "Stop repeating"; $("ex-start").classList.add("stop");
     ex.repT = setTimeout(function again() {
       if (ex.state !== "done" || mode !== "exercise") return;
       if (SAY.on) { ex.repT = setTimeout(again, 200); return; }   /* let the coach finish talking */
       rootSel.value = String(next); exBegin(true);
-    }, 2000);
+    }, gap * 1000);
   }
   /* Exercise piano-roll: past notes on the left of the arrow, the note you are on, and the next notes coming in from the right. */
   function exBlocks(now, yOf, xOf, rowH, w) {
@@ -3723,12 +3725,13 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     (ex.past = ex.past || []).push({ m: ex.steps[ex.idx], t0: ex.stepStart, t1: performance.now() });
     if (ex.past.length > 40) ex.past.shift();
     ex.idx++; ex.acc = 0; ex.onTime = 0; ex.totalTime = 0; holdfill.style.width = "0%";
-    if (ex.idx >= ex.steps.length) exDone(); else exStartStep();
+    if (ex.idx >= ex.steps.length) { exDone(); return; } exStartStep(); if (ex.idx === ex.steps.length - 1) { VPR.sc = null; vprGuess(); }
   }
   function exStep(dt, good) {
     if (ex.kind === "glide" && ex.def.swell && performance.now() >= ex.gStart && curDb > -70) ex.lv.push(curDb);
     ex.totalTime += dt;
     if (good) ex.onTime += dt;
+    if (ex.kind === "steps" && ex.idx === ex.steps.length - 1 && ex.idx && ex.acc > ex.hold * 550) vprGuess();
     if (ex.kind === "glide" || ex.tempo) return;
     if (good) ex.acc += dt; else ex.acc = Math.max(0, ex.acc - dt * 2);
     holdfill.style.width = clamp(ex.acc / (ex.hold * 1000), 0, 1) * 100 + "%";
@@ -3767,8 +3770,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   $("ex-start").addEventListener("click", function () {
     if (ex.state === "running") { exStop(); return; }
     if (ex.state === "done" && ex.repT) { clearTimeout(ex.repT); ex.repT = 0; $("ex-start").textContent = "Start again"; $("ex-start").classList.remove("stop"); return; }
-    ex.state = "idle";
-    var go = function () { ready().then(exBegin); };
+    ex.state = "idle"; var W = ex.wait; ex.wait = null; if (W && W.def !== curDef()) W = null;
+    var go = function () { ready().then(function () { if (W) { rootSel.value = String(W.root); exBegin(true); } else exBegin(); }); };
     if (running) go(); else startMic().then(function (ok) { if (ok) go(); });
   });
   $("ex-hear").addEventListener("click", function () {
@@ -4373,7 +4376,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function coToneAdd(M, k, T, db, w) { var s = M[k] || (M[k] = { t: 0, hnr: 0, cen: 0, h12: 0, db: 0 }); s.t += w; s.hnr += T.hnr * w; s.cen += T.cen * w; s.h12 += T.h12 * w; s.db += db * w; }
   /* called every analysis frame from the main loop */
   function coFrame(now, dt, f, lvl) {
-    pdTick(now, f); if (f > 0) vbTick(now, dt); brTick(now, dt, f, lvl); vwTick(f); wdTick(now, f); pgTick(now, f);
+    pdTick(now, f); if (f > 0) vbTick(now, dt); brTick(now, dt, f, lvl); vwTick(f); wdTick(now, f); vprTick(now); pgTick(now, f);
     if (!(f > 0) || ungraded()) return;
     if (now - (COS.tAt || 0) >= 100) {
       COS.tAt = now;
@@ -4885,6 +4888,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       }
       self.onmessage = function (e) {
         var d = e.data, bad = function (x) { self.postMessage({ id: d.id, err: String(x && x.message || x) }); };
+        if (d.op === "up") { q = q.then(function () { return sess(d.u).then(function () { self.postMessage({ id: d.id, ok: 1 }); }, bad); }); return; }
         if (d.op === "dl") { grab(d.u + ".json", function () {}).then(function () { return grab(d.u, function (n) { self.postMessage({ id: d.id, got: n }); }); }).then(function () { self.postMessage({ id: d.id, ok: 1 }); }, bad); return; }
         q = q.then(function () { return speak(d).then(function (o) { self.postMessage({ id: d.id, ok: 1, x: o.x, sr: o.sr }, [o.x.buffer]); }, bad); });
       };
@@ -4920,13 +4924,31 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   /* "A three" is a note here, not "a three" */
   function vpWords(t) { return voxWords(sayClean(t)).replace(/\bA(?= (?:(?:flat|sharp) )?(?:zero|one|two|three|four|five|six|seven)\b)/g, "Eh"); }
+  function vpCut(t) { return (vpWords(t).match(/[^.!?]+[.!?]*/g) || []).map(function (q) { return q.trim(); }).filter(function (q) { return /[a-z]/i.test(q); }); }
+  /* Getting ready while you sing, so the coach answers at once: the voice is loaded, a short opener is made ("Okay."), and near the end of a
+     round its likely first sentence too. One thing at a time, and nothing at all when the device is struggling: your chart comes first. */
+  var VPO = ["Okay.", "Alright.", "Let's see."], VPR = { at: -1e9, busy: false, n: 0 };
+  function vprOk() { return sayOk() && !!vxDef() && !LITE.on && !CXS.lv; }
+  function vprLs(V) { return clamp(V.x[5] * V.vp / V.vr, 0.6, 2.6); }
+  function vprMake(t) { var V = voxNow(), L; if (!V.x || VPR.busy || SAY.on) return false; L = vpCut(t); if (!L.length) return false; VPR.busy = true; var end = function () { VPR.busy = false; }; vpClip(L[0], V.x, vprLs(V)).then(end, end); return true; }
+  function vprTick(now) {
+    if (!(ex.state === "running" || song.playing) || now - VPR.at < (VPR.n < VPO.length ? 4000 : 45000)) return; VPR.at = now; if (!vprOk() || SAY.on || VPR.busy) return;
+    if (!VP.knew) { vpHave().then(function () { VP.knew = true; VPR.at = -1e9; }); return; } var V = voxNow(); if (!V.x) return; VPR.busy = true; var end = function () { VPR.busy = false; };
+    vpJob({ op: "up", u: vpUrl(V.x[3]) }).then(function () { end(); if (VPR.n < VPO.length && vprMake(VPO[VPR.n])) VPR.n++; }, end);
+  }
+  /* the round is nearly over: what will the coach most likely open with? */
+  function vprGuess() {
+    if (!vprOk() || !ex.def || ex.def.ear || ex.def.call || ex.harm || !ex.results.length) return; var R = ex.results.slice(), m = R.reduce(function (a, b) { return a + b; }, 0) / R.length; R.push(ex.totalTime > 250 ? ex.onTime / ex.totalTime : m);
+    var sc = Math.round(R.reduce(function (a, b) { return a + b; }, 0) / R.length * 100); if (VPR.sc === sc) return; if (vprMake(meOn() ? meEx(ex.def.name, sc, true).t : sc + " percent.")) VPR.sc = sc;
+  }
   function vpSay(t, V) {
-    var X = V.x, L = (vpWords(t).match(/[^.!?]+[.!?]*/g) || []).map(function (q) { return q.trim(); }).filter(function (q) { return /[a-z]/i.test(q); }), tok = ++SAY.tok, pit = V.vp, ls = clamp(X[5] * pit / V.vr, 0.6, 2.6), first = VP.wait || VP.late; if (!L.length) return Promise.resolve(); clearInterval(SAY.iv); if (VP.src) try { VP.src.stop(); } catch (e) {} SAY.keep = ignoreUntil; SAY.on = true;
+    var X = V.x, L = vpCut(t), tok = ++SAY.tok, pit = V.vp, ls = clamp(X[5] * pit / V.vr, 0.6, 2.6), first = VP.wait || VP.late; if (!L.length) return Promise.resolve(); clearInterval(SAY.iv); if (VP.src) try { VP.src.stop(); } catch (e) {} SAY.keep = ignoreUntil; SAY.on = true;
     return new Promise(function (res) {
       var fin = function () { if (tok === SAY.tok) { clearInterval(SAY.iv); SAY.on = false; ignoreUntil = Math.max(performance.now() + 250, SAY.keep || 0); } res(); };
       var step = function (i) {
         if (tok !== SAY.tok || i >= L.length) { fin(); return; } var over = false, late = function () { if (over) return; over = true; clearTimeout(to); if (tok !== SAY.tok) { res(); return; } if (i) fin(); else { SAY.on = false; VP.missed = (VP.missed || 0) + 1; sayDev(t).then(res); } }, to = setTimeout(late, i ? Math.max(first, 5000) : first);
-        vpClip(L[i], X, ls).then(function (o) { if (over) return; over = true; clearTimeout(to); if (tok !== SAY.tok) { res(); return; } if (!i) { try { window.speechSynthesis.cancel(); } catch (e) {} SAY.iv = setInterval(function () { ignoreUntil = Math.max(ignoreUntil, performance.now() + 450); }, 150); ignoreUntil = Math.max(ignoreUntil, performance.now() + 450); } if (L[i + 1]) vpClip(L[i + 1], X, ls).catch(function () {}); vpPlay(o, pit, tok).then(function () { step(i + 1); }, fin); }, late);
+        var hold = null, got = false; if (!i && !VP.wait) setTimeout(function () { /* not ready yet: say the opener meanwhile */ if (got || over || tok !== SAY.tok) return; var O = VPO.map(function (w) { return VP.mem[[X[3], X[4], ls.toFixed(2), vpCut(w)[0]].join("|")]; }).filter(Boolean); if (!O.length) return; VPR.said = (VPR.said || 0) + 1; ignoreUntil = Math.max(ignoreUntil, performance.now() + 1200); hold = vpPlay(O[VPR.said % O.length], pit, tok); }, 220);
+        vpClip(L[i], X, ls).then(function (o) { got = true; clearTimeout(to); return hold ? hold.then(function () { return o; }) : o; }).then(function (o) { if (over) return; over = true; clearTimeout(to); if (tok !== SAY.tok) { res(); return; } if (!i) { try { window.speechSynthesis.cancel(); } catch (e) {} SAY.iv = setInterval(function () { ignoreUntil = Math.max(ignoreUntil, performance.now() + 450); }, 150); ignoreUntil = Math.max(ignoreUntil, performance.now() + 450); } if (L[i + 1]) vpClip(L[i + 1], X, ls).catch(function () {}); vpPlay(o, pit, tok).then(function () { step(i + 1); }, fin); }, late);
       }; step(0);
     });
   }
@@ -5836,7 +5858,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return { up: 0, t: a - s >= 3 ? "Not higher this time: " + s + "%, and you usually get about " + a + "%. That happens, and one try doesn't undo the rest." : "About the same as usual: " + s + "% (you average " + a + "%). Holding steady is fine." };
   }
   function meDay0() { var d = new Date(); d.setHours(0, 0, 0, 0); return +d; }
-  function meEx(n, s) { var E = CO.eh.filter(function (e) { return e.n === n && (e.p || "") === (player === "voice" ? "" : player); }).slice(0, -1), d0 = meDay0(); return meDelta(s, E.map(function (e) { return e.s; }), E.filter(function (e) { return e.d >= d0; }).map(function (e) { return e.s; })); }
+  function meEx(n, s, ahead) { var E = CO.eh.filter(function (e) { return e.n === n && (e.p || "") === (player === "voice" ? "" : player); }).slice(0, ahead ? undefined : -1), d0 = meDay0(); return meDelta(s, E.map(function (e) { return e.s; }), E.filter(function (e) { return e.d >= d0; }).map(function (e) { return e.s; })); }
   /* one note that beat last week's number, when the round as a whole didn't go up */
   function meNote(st) { var b = null; st.forEach(function (x) { var w = CO.snap && CO.snap[x.m], v = Math.round(x.acc * 100); if (w != null && x.t >= 500 && v - w >= 8 && (!b || v - w > b.v - b.w)) b = { m: x.m, v: v, w: w }; }); return b ? "Better: " + noteLabel(b.m) + " was " + b.v + "%, up from " + b.w + "% at the start of the week." : null; }
   function meSong(s) { var L = (ssHistAll()[ssKey()] || []).filter(function (x) { return x.id !== SS.sid; }), d0 = meDay0(); return meDelta(s, L.map(function (x) { return x.m; }), L.filter(function (x) { return x.d >= d0; }).map(function (x) { return x.m; })); }
@@ -6669,9 +6691,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return song.duet && !raw ? duetNote(v + song.shift, song.duet) : v + song.shift;
   }
   function songPath() { return mode === "song" && !!song.track; }
+  /* feedback as soon as you stop. A pause that is really a jump or a new speed starts again at once: then it waits, out of the way. */
+  function songAfter() {
+    var say2 = function () { lrAfter(); try { if (SGM.coach && SGM.coach.at) sgmCoach(true); sgmDraw(); } catch (e) {} }; clearTimeout(song.afterT);
+    song.afterT = setTimeout(function () { if (song.playing) song.afterT = setTimeout(say2, 1100); else say2(); }, 120);
+  }
   function songPause() {
     if (!song.playing) return;
-    ssSave(); try { thRecord(); } catch (e) {} if (IREC) irecStop(true); tkStop(); setTimeout(lrAfter, 1200); setTimeout(function () { try { if (SGM.coach && SGM.coach.at) sgmCoach(true); sgmDraw(); } catch (e) {} }, 1300);
+    ssSave(); try { thRecord(); } catch (e) {} if (IREC) irecStop(true); tkStop(); songAfter();
     ghostEnd();
     song.offset = songTime(); song.playing = false; setTimeout(pwEnd, 0);
     try { song.node.onended = null; song.node.stop(); } catch (e) {}
@@ -9974,7 +10001,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
   }
   /* hooks for the automated tests (tests/), only when the page is opened with ?test */
-  if (/[?&]test\b/.test(location.search)) window.PMTEST = { pw: function () { return { PW: PW, RP: RP, WHO: WHO, CO: CO, song: song, hist: function () { return history; }, pwScale: pwScale, pwDiff: pwDiff, pwPeaks: pwPeaks, pwBuild: pwBuild, pwEnd: pwEnd, pwWeek: pwWeek, bkMix: bkMix, clText: clText, rpSpan: rpSpan, whoAdd: whoAdd, coMove: coMove, vpNow: vpNow, vpLines: vpLines, vpMonths: vpMonths, vpChange: vpChange, vpText: vpText, vbUsed: vbUsed, vbCost: vbCost, vbLevel: vbLevel, pdScore: pdScore, pdTalk: pdTalk, PD: PD, ownAt: ownAt, ownAdd: ownAdd, cvStart: cvStart, cvSteps: cvSteps, cvFit: cvFit, pkList: pkList, pwWork: pwWork, coTab: coTab, coSave: coSave, SS: SS, days: function () { return days; } }; }, fin: function () { return { finAuto: finAuto, finTot: finTot, finNum: finNum, finParse: finParse, finDate: finDate, finGroups: finGroups, finMix: finMix, finDone: finDone, finRender: finRender, CO: CO, coSave: coSave, clText: clText, bkMix: bkMix }; }, wd: function () { return { WD: WD, VC: VCM, CO: CO, ex: ex, song: song, vcDo: vcDo, vcRender: vcRender, wdFit: wdFit, wdTick: wdTick, vcPush: vcPush }; }, fb: function () { return { meDelta: meDelta, meVerdict: meVerdict, coAfterSession: coAfterSession, COS: COS, coCard: coCard, dKey: dKey }; }, n5: function () { return { TWN: TWN, twnAll: twnAll, twnSpan: twnSpan, twnSpots: twnSpots, twnMap: twnMap, RNR: RNR, rnrCheck: rnrCheck, rnrPitch: rnrPitch, rnrNext: rnrNext, SHW: SHW, shwReport: shwReport, shwOrder: shwOrder, spkJudge: spkJudge, song: song }; }, me: function () { return { CO: CO, DP: DP, rules: ME_RULES, meRead: meRead, meProg: meProg, meRun: meRun, mePasses: mePasses, meBuild: meBuild, meCheck: meCheck, meCk: meCk, meText: meText, clText: clText, clInstructions: clInstructions, coContext: coContext, dpRender: dpRender, coSave: coSave, bkMix: bkMix }; }, co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { PGC: PGC, CP: CP, pgRun: pgRun, pgWhy: pgWhy, pgRate: pgRate, pgBase: pgBase, VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine, vfBeat: vfBeat, vfMv: vfMv, vfTab: vfTab, vfDuck: vfDuck, vfGates: vfGates, vfChain: vfChain, vfCards: vfCards, PIT: PIT, SGC: SGC, sgcScore: sgcScore, sgcKeep: sgcKeep, recentRemember: recentRemember, sgcTidy: sgcTidy, vfpP: vfpP, vfpAt: vfpAt, vfpWin: vfpWin, vfuGo: vfuGo, vfmSwitch: vfmSwitch, vfxSet: vfxSet, bufToWav: bufToWav, vfGet: vfGet, vfPut: vfPut, vfTidy: vfTidy, vfP: vfP, vfSave: vfSave, MYFX: MYFX }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
+  if (/[?&]test\b/.test(location.search)) window.PMTEST = { pw: function () { return { PW: PW, RP: RP, WHO: WHO, CO: CO, song: song, hist: function () { return history; }, pwScale: pwScale, pwDiff: pwDiff, pwPeaks: pwPeaks, pwBuild: pwBuild, pwEnd: pwEnd, pwWeek: pwWeek, bkMix: bkMix, clText: clText, rpSpan: rpSpan, whoAdd: whoAdd, coMove: coMove, vpNow: vpNow, vpLines: vpLines, vpMonths: vpMonths, vpChange: vpChange, vpText: vpText, vbUsed: vbUsed, vbCost: vbCost, vbLevel: vbLevel, pdScore: pdScore, pdTalk: pdTalk, PD: PD, ownAt: ownAt, ownAdd: ownAdd, cvStart: cvStart, cvSteps: cvSteps, cvFit: cvFit, pkList: pkList, pwWork: pwWork, coTab: coTab, coSave: coSave, SS: SS, days: function () { return days; } }; }, fin: function () { return { finAuto: finAuto, finTot: finTot, finNum: finNum, finParse: finParse, finDate: finDate, finGroups: finGroups, finMix: finMix, finDone: finDone, finRender: finRender, CO: CO, coSave: coSave, clText: clText, bkMix: bkMix }; }, wd: function () { return { WD: WD, VC: VCM, CO: CO, ex: ex, song: song, vcDo: vcDo, vcRender: vcRender, wdFit: wdFit, wdTick: wdTick, vcPush: vcPush }; }, fb: function () { return { meDelta: meDelta, meVerdict: meVerdict, coAfterSession: coAfterSession, COS: COS, coCard: coCard, dKey: dKey }; }, n5: function () { return { TWN: TWN, twnAll: twnAll, twnSpan: twnSpan, twnSpots: twnSpots, twnMap: twnMap, RNR: RNR, rnrCheck: rnrCheck, rnrPitch: rnrPitch, rnrNext: rnrNext, SHW: SHW, shwReport: shwReport, shwOrder: shwOrder, spkJudge: spkJudge, song: song }; }, me: function () { return { CO: CO, DP: DP, rules: ME_RULES, meRead: meRead, meProg: meProg, meRun: meRun, mePasses: mePasses, meBuild: meBuild, meCheck: meCheck, meCk: meCk, meText: meText, clText: clText, clInstructions: clInstructions, coContext: coContext, dpRender: dpRender, coSave: coSave, bkMix: bkMix }; }, co7: function () { return { CO: CO, COS: COS, coSkills: coSkills, coFindings: coFindings, coSpot: coSpot, coSpotToday: coSpotToday, coSpotWhy: coSpotWhy, coSpotGo: coSpotGo, tkVal: tkVal, tkPlan: tkPlan, tkCheck: tkCheck, tkText: tkText, coNext: coNext, coPlan: coPlan, letCheck: letCheck, dKey: dKey, song: song, ex: ex, SAY: SAY, coRender: coRender, VP: VP, VXL: VXL, VXG: VXG, vxId: vxId, vpClip: vpClip, vpGet: vpGet, VPAC: VPAC, vpWords: vpWords, sayNow: sayNow, VPR: VPR, vprTick: vprTick, vprGuess: vprGuess, exDone: exDone, exBegin: exBegin, songAfter: songAfter, LITE: LITE, SS: SS }; }, co6: function () { return { VOX: VOX, voxFind: voxFind, voxWords: voxWords, voxNow: voxNow, say: say, coPlan: coPlan, coPlanNext: coPlanNext, coNext: coNext, CO_POOL: CO_POOL, coEx: coEx, CO: CO, HOLD: HOLD, holdTick: holdTick, setSm: function (m) { curSm = m; }, hiPlan: hiPlan, hiToday: hiToday, CAM: CAM, camMeasure: camMeasure, camFlags: camFlags, camNew: camNew, camAdd: camAdd, camSum: camSum, camStart: camStart, camStop: camStop, camGot: camGot, lyPlace: lyPlace, sylCount: sylCount, RTN: RTN, STYLES: STYLES, FAM_OF: FAM_OF, BL_OWN: BL_OWN, BL_FAM: BL_FAM, BLINES: BLINES, GROUP_ORDER: GROUP_ORDER, SONGMAPS: SONGMAPS, parseChords: parseChords, VR: VR, vrEnter: vrEnter, vrCoachSay: vrCoachSay, prefs: prefs, fdbAll: fdbAll, song: song }; }, co5: function () { return { CO: CO, EG: EG, PF: PF, RCN: RCN, HCT: HCT, LEVELS: LEVELS, lvlTip: lvlTip, lvlSet: lvlSet, curTol: curTol, rcAt: rcAt, rcAfter: rcAfter, earAdd: earAdd, earPick: earPick, earWeak: earWeak, styOf: styOf, styTips: styTips, vwScore: vwScore, vwRank: vwRank, readyOf: readyOf, setOrder: setOrder, wrToday: wrToday, insStore: insStore, insStats: insStats, trackAt: trackAt, songAim: songAim, song: song, prefs: prefs, skRender: skRender, ex: ex }; }, viz: function () { return { VZ: VZ, HM: HM, draw: vzDraw, WU: WU, tick: wuTick, show: scoShow, take: scoTake, C3: VC3, save: lnSave, enc: lnEnc, dec: lnDec, mixLines: lnMix, lines: lnAll, phr: vzPhr, extra: vzExtra, vibSong: vibSong, year: yrData, YR: YR }; }, dv: function () { return { DEV: DEV, days: days, others: OTHERS, all: dAll(), line: dvLine(), merge: dvMerge, pack: dvPack, backup: dvBackup, mix: bkMix, CO: CO, plAdd: plAdd, plOf: plOf, tick: plTick, res: plRes, dayView: coDayRender, topRender: topRender, save: dvSave, report: coReport, check: clText }; }, co3: function () { return { EX: EX, hwNow: hwNow, hwCheck: hwCheck, hwTick: hwTick, cxParse: cxParse, spotStudy: spotStudy, askText: askText, CO: CO, plParse: plParse, rtStudy: rtStudy, rtWord: rtWord, goalStat: goalStat, goalSplit: goalSplit, goalAdd: goalAdd, letWrite: letWrite, letCheck: letCheck, feelRun: feelRun, wkSum: wkSum, sayClean: sayClean, SAY: SAY, say: say, dpPlan: dpPlan, coRender: coRender, clText: clText, tnStats: tnStats, DP: DP, days: days, dKey: dKey, LR: LR, song: song }; }, score: function () { return { take: scoTake, show: scoShow, hist: scoHist, vibNow: vibratoNow, wander: scoWander, log: log }; }, load: loadSamples, boost: function () { return boostNode.gain.value; }, vcCore: vcCore, vcRun: vcRun, master: master, synth: synth, band: function () { return GV; }, begin: ensureContext, toMp3: toMp3, mp3Wasm: mp3Wasm, mp3Frames: mp3Frames, fileOut: fileOut, aisVoiceBuffer: aisVoiceBuffer, analyzeCore: analyzeCore, sm: function () { return { SM: SGM, LR: LR, song: song, smCoach: sgmCoach, smSet: sgmSet, trackAt: trackAt }; }, vf: function () { return { PGC: PGC, CP: CP, pgRun: pgRun, pgWhy: pgWhy, pgRate: pgRate, pgBase: pgBase, VF: VF, FX: VF_FX, vfStrip: vfStrip, vfDesk: vfDesk, vfRender: vfRender, vfAdd: vfAdd, vfReady: vfReady, vfNow: vfNow, vfFromTake: vfFromTake, vfHarm: vfHarm, vfLines: vfLines, vfSplice: vfSplice, vfTrimAuto: vfTrimAuto, vfEnd: vfEnd, vfAt: vfAt, vfRemove: vfRemove, vfMatchTo: vfMatchTo, vfDur: vfDur, vfcBad: vfcBad, vfcLine: vfcLine, vfBeat: vfBeat, vfMv: vfMv, vfTab: vfTab, vfDuck: vfDuck, vfGates: vfGates, vfChain: vfChain, vfCards: vfCards, PIT: PIT, SGC: SGC, sgcScore: sgcScore, sgcKeep: sgcKeep, recentRemember: recentRemember, sgcTidy: sgcTidy, vfpP: vfpP, vfpAt: vfpAt, vfpWin: vfpWin, vfuGo: vfuGo, vfmSwitch: vfmSwitch, vfxSet: vfxSet, bufToWav: bufToWav, vfGet: vfGet, vfPut: vfPut, vfTidy: vfTidy, vfP: vfP, vfSave: vfSave, MYFX: MYFX }; }, up: function () { return { bkRecs: bkRecs, bkRestoreRecs: bkRestoreRecs, LITE: LITE, liteWatch: liteWatch, liteRetry: liteRetry, CXS: CXS, sharpWatch: sharpWatch, PACE: PACE, ease: ease, WAKE: WAKE, wakeTick: wakeTick, soundOn: soundOn, thPass: thPass, thTrend: thTrend, thRecord: thRecord, dpParts: dpParts, dpBuild: dpBuild, dpStreak: dpStreak, DP: DP, SGM: SGM, bkLoad: bkLoad, nbRecAdd: nbRecAdd, lpPersist: lpPersist, LPR: LPR }; }, live: function () { return { log: log, tap: !!TAP.node, at: TAP.at }; } };
   /* fetch the encoder ahead of time, once the page is idle */
   setTimeout(function () { wmeLoad().then(null, function () { lameLoad().then(function () { mp3Worker(); }, function () {}); }); }, 4000);
   function stampName(base) { var d = new Date(), z = function (x) { return ("0" + x).slice(-2); }; return base + "-" + d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()); }

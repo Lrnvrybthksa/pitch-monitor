@@ -36,6 +36,11 @@ recaps are written each week and can be read aloud. In exercises that wait for y
 (Spanish, Portuguese, Greek, Czech, Polish, Swedish and Russian only come from there; dimmed when the device has none). "Extra voices" are optional downloads
 (63-77 MB each, kept in the `pm-models` cache, removable) that run on the device in a worker with onnxruntime-web and phonemizer.
 Sentences already made are kept (`pm-voice`, up to 300). If one isn't ready in about 2.5 seconds, the device's own voice says it.
+While you sing, the voice gets ready (`vprTick`: the engine is loaded, and three short openers like "Okay." are made) and, near the end of a
+round, so does its likely first sentence (`vprGuess`). If the sentence still isn't ready, an opener fills the gap. None of this runs in Lite
+mode or when the chart has been softened to keep up.
+
+**Between rounds** (Exercises, next to Repeat): 1 second, 2 seconds, or wait for you. The coach always finishes talking first.
 
 **On the page you're on.** The coach's round button has *Check this page*. In Compare (also the *Coach me on this* button) it goes through
 the cover line by line: `pgRun` uses the same listening as Match the original, `pgWhy` turns each line into what happened and what to do,
@@ -187,6 +192,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/newfive.test.js`: then and now, the riff trainer, show rehearsal, the speed check, bigger text and contrast.
 - `tests/tabs.test.js`: closed sections aren't drawn, opening them draws them, every tab's drawings show up, the keyboard catches up, small numbers stay calm.
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
+- `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
