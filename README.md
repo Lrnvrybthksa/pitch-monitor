@@ -73,6 +73,9 @@ jump or a speed change doesn't. *Coach › Overview › Daily log* keeps the las
 Compare the keys show where the original (*Orig*) and the cover (*Me*) are. The notes above C6 are real recordings from the same piano
 (`samples/pianohi.json`, Salamander Grand Piano V3, CC BY 3.0), loaded after the first key.
 
+**Coach notes in Compare**: the coach plays the original's melody (or the cover's) along with both recordings, at any speed and in loops (`cnStart`),
+with its own volume, sound and octave. The switch and the volume are also on the pinned keyboard. The Song tab has the same under *Hear the melody*.
+
 **Coach › Coach's voice › Voice commands**: record four short phrases three times each, then say them between takes on the Exercise or Song
 page (again, next, slower, faster). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
 doesn't listen while music, an exercise or the coach's voice is going. The sums are in `pm-words.js`, loaded only when needed; when it
@@ -217,6 +220,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/consonants.test.js`: first and last consonants, the pause before song feedback, and the daily log.
 - `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
 - `tests/keyboard.test.js`: the piano keyboard: touch, holding, gliding, tuning of the high notes, sizes, and Compare.
+- `tests/coachnotes.test.js`: the coach playing the melody with the vocals in Compare.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
