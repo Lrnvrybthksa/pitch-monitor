@@ -1,0 +1,34 @@
+/* Compare: the coach plays the melody along with the vocals: right notes, right time, loops, speed, and a live volume. */
+const test = require("node:test"), assert = require("node:assert"), { serve } = require("./helpers/server");
+let chromium = null; try { ({ chromium } = require("playwright")); } catch (e) {}
+const skip = chromium ? false : "Playwright not installed";
+let close = null; test.afterEach(async () => { if (close) { const x = close; close = null; await x(); } });
+/* two silent recordings with known pitch lines, so whatever is heard is the coach */
+async function open() {
+  const srv = await serve(), b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] }), p = await (await b.newContext({ viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })).newPage(), errors = []; close = async () => { await b.close(); srv.close(); }; p.on("pageerror", (e) => errors.push(e.message)); await p.goto(srv.url + "?test&nosw"); await p.waitForTimeout(600);
+  await p.evaluate(async () => {
+    document.querySelector('[data-mode="compare"]').click(); const K = PMTEST.cn(), C = K.CP; await K.ensure(); await K.load("piano"); const ac = K.ac(), mk = () => ({ buf: ac.createBuffer(1, 44100 * 12, 44100), name: "x" }); C.a = mk(); C.b = mk(); C.hop = 0.01; C.lag = 0; C.ta = []; C.tb = [];
+    for (let i = 0; i < 1200; i++) { const t = i / 100; C.ta.push(t < 2 ? 60 : t < 3 ? null : t < 5 ? 64 : t < 5.5 ? null : 67); C.tb.push(t < 6 ? 57 : null); } document.querySelector("#cp-main").hidden = false; document.querySelector("#cp-loopon").checked = false; C.loop = null; C.pos = 0; const z = document.querySelector("#cp-zoom"); z.value = "0"; if (z.value !== "0") { z.add(new Option("all", "0")); z.value = "0"; }
+    /* every note the coach starts: when (song time) and how high */
+    window.__N = []; const f = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (t) { if (this.buffer !== C.a.buf && this.buffer !== C.b.buf && this.buffer.duration < 3.5) window.__N.push([+t.toFixed(3), this.playbackRate.value, this]); return f.apply(this, arguments); };
+    const an = ac.createAnalyser(); an.fftSize = 4096; K.master().connect(an); window.__lev = () => { const x = new Float32Array(4096); an.getFloatTimeDomainData(x); return Math.sqrt(x.reduce((a, v) => a + v * v, 0) / 4096); };
+  });
+  return { p, at: () => p.evaluate(() => { const C = PMTEST.cn().CP; return window.__N.map((x) => +(x[0] - C.startAt).toFixed(2)); }), lev: () => p.evaluate(() => __lev()), end: async () => { await close(); close = null; assert.deepStrictEqual(errors, []); } };
+}
+const on = (p) => p.click("#cn-box [data-cn-on]"), play = (p) => p.evaluate(() => { window.__N.length = 0; PMTEST.cn().cpPlay(); }), slide = (p, i, v) => p.$eval(i, (e, v) => { e.value = v; e.dispatchEvent(new Event("input")); }, v);
+test("plays the right notes with the vocals, louder and softer while it plays, and stops with them", { skip }, async () => {
+  const A = await open(), p = A.p; assert.deepStrictEqual(await p.evaluate(() => PMTEST.cn().cnNotes().map((n) => [n.m, +n.t0.toFixed(1), +n.t1.toFixed(1)])), [[60, 0, 2], [64, 3, 5], [67, 5.5, 12]]);
+  await play(p); await p.waitForTimeout(500); assert.ok((await A.lev()) < 1e-4, "off: only the vocals"); await on(p); await p.waitForTimeout(350); const mid = await A.lev(); assert.ok(mid > 1e-3, "joins in partway through a note: " + mid);
+  await slide(p, "#cn-box [data-cn-v]", 0); await p.waitForTimeout(350); assert.ok((await A.lev()) < 1e-4, "all the way down is silent"); assert.strictEqual(await p.textContent("#kb-cn [data-cn-vv]"), "muted", "both sliders agree"); await p.evaluate(() => PMTEST.cn().cpStop());
+  await slide(p, "#cn-box [data-cn-v]", 50); await play(p); await p.waitForTimeout(700); const lo = await A.lev(); await p.evaluate(() => PMTEST.cn().cpStop()); await p.waitForTimeout(250); await slide(p, "#cn-box [data-cn-v]", 200); await play(p); await p.waitForTimeout(700); const hi = await A.lev(); assert.ok(hi > lo * 2.5 && hi < lo * 6, "four times the volume: " + lo + " " + hi);
+  await p.waitForTimeout(1500); const t = await A.at(); assert.ok(Math.abs(t[0]) < 0.06 && Math.abs(t[1] - 3) < 0.02, "in time: " + t); await p.evaluate(() => PMTEST.cn().cpStop()); await p.waitForTimeout(300); assert.ok((await A.lev()) < 1e-4); assert.strictEqual(await p.evaluate(() => PMTEST.cn().CN.g), null); await A.end();
+});
+test("loops, my own notes, an octave higher, and the switch on the pinned keyboard", { skip }, async () => {
+  const A = await open(), p = A.p; await on(p); await p.evaluate(() => { PMTEST.cn().CP.loop = { a: 1.5, b: 3.5 }; }); await play(p); await p.waitForTimeout(3400); const t = await A.at(); [0, 1.5, 2, 3.5, 4].forEach((x, i) => assert.ok(Math.abs(t[i] - x) < 0.06, "loop: " + t)); assert.strictEqual(new Set(t).size, t.length, "nothing twice"); await p.evaluate(() => { const C = PMTEST.cn(); C.cpStop(); C.CP.loop = null; });
+  const rate = async () => { await play(p); await p.waitForTimeout(250); const r = await p.evaluate(() => { const x = window.__N[0]; PMTEST.cn().cpStop(); return x[1]; }); await p.waitForTimeout(150); return r; }, a = await rate(); await p.selectOption("#cn-oct", "12"); const b = await rate(); await p.selectOption("#cn-oct", "0"); await p.selectOption("#cn-who", "m"); assert.deepStrictEqual(await p.evaluate(() => PMTEST.cn().cnNotes().map((n) => n.m)), [57]); assert.ok(a > 0 && b > 0); 
+  await p.click("#cp-kb"); const q = await p.evaluate(() => { const r = document.querySelector("#kb-cn").getBoundingClientRect(), k = document.querySelector("#kb-card").getBoundingClientRect(); return [r.height, k.bottom <= document.querySelector("#toggle").getBoundingClientRect().top + 1, document.documentElement.scrollWidth <= innerWidth + 1]; }); assert.ok(q[0] > 30 && q[1] && q[2], JSON.stringify(q)); if (process.env.SHOT) { await p.evaluate(() => { document.querySelector("#cn-box").scrollIntoView(); }); await p.waitForTimeout(300); await p.screenshot({ path: process.env.SHOT + "cn.png" }); }
+  await p.click("#kb-cn [data-cn-on]"); assert.strictEqual(await p.getAttribute("#cn-box [data-cn-on]", "aria-pressed"), "false"); await A.end();
+});
+test("slower speed keeps the notes in time", { skip }, async () => {
+  const A = await open(), p = A.p; await on(p); await p.evaluate(() => { const C = PMTEST.cn().CP; C.loop = { a: 2.5, b: 4.5 }; document.querySelector("#cp-speed").value = "0.5"; }); await play(p); await p.waitForFunction(() => PMTEST.cn().CP.playing, null, { timeout: 20000 }); await p.waitForFunction(() => window.__N.length >= 2, null, { timeout: 9000 }); const t = await A.at(); assert.ok(Math.abs(t[0] - 1) < 0.05 && Math.abs(t[1] - 5) < 0.05, "half speed: " + t); await A.end();
+});
