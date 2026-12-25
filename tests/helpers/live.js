@@ -11,12 +11,12 @@ function liveRun(seed, leak, o) {
   o = Object.assign({ dur: 16, high: false, prefs: {} }, o);
   const E = loadEngine(), src = fs.readFileSync(HTML, "utf8"), clock = { t: 0 };
   const code = cut(src, "  var LV16", "\n\n\n  /* ---------- Tuner");
-  const L = new Function("yin0", "yinConf0", "yinCands", "performance", "prefs", "a4", `
+  const L = new Function("yin0", "yinConf0", "yinCands", "octLow", "performance", "prefs", "a4", `
     var GG = { last: null, pend: [] }, lastF = 0, recent = [], psm = null, yinConf = 0;
     function yin() { var r = yin0.apply(null, arguments); yinConf = yinConf0(); return r; }
     function gateLvl() { return prefs.gate ? Math.max(0.004, prefs.gate) : 0.008; }
     ${code}
-    return { listen: listen, glitchGuard: glitchGuard };`)(E.yin, E.yinConf, E.yinCands, { now: () => clock.t }, o.prefs, 440);
+    return { listen: listen, glitchGuard: glitchGuard };`)(E.yin, E.yinConf, E.yinCands, E.octLow, { now: () => clock.t }, o.prefs, 440);
   const v = makeSong(seed, { voice: 1, band: 0, dur: o.dur, high: o.high }), b = makeSong(seed, { voice: 0, band: 1, dur: o.dur, high: o.high });
   const sr = 44100, N = v.buf.length, V = v.buf.getChannelData(0), B = b.buf.getChannelData(0), mic = new Float32Array(N);
   for (let i = 0; i < N; i++) mic[i] = V[i] + leak * B[i];
