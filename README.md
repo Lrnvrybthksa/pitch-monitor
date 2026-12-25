@@ -44,7 +44,8 @@ mode or when the chart has been softened to keep up.
 
 **On the page you're on.** The coach's round button has *Check this page*. In Compare (also the *Coach me on this* button) it goes through
 the cover line by line: `pgRun` uses the same listening as Match the original, `pgWhy` turns each line into what happened and what to do,
-the lines are marked on the map, and each can be looped as the original, the recording, or the recording corrected. *Guide me* plays them in
+the lines are marked on the map, and each can be looped as the original, the recording, or the recording corrected. While a line
+plays, `pgVoices` moves an arrow for each voice: big and named for the one that's heard, small for the others. *Play both* and Pinpoint show the original's arrow in white next to mine (`cpDuo`). *Guide me* plays them in
 turn, then listens to you sing the line (`pgTry`, `pgRate`; nothing is recorded). Other pages: `pgLook`.
 
 ## Words, and voice commands
