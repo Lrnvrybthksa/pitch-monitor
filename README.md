@@ -60,6 +60,14 @@ vowel for a moment. A word counts as learned after three clear tries in a row an
 3, 7 and 21 days (`wtLog`, `wtDue`; kept in `CO.wd.words`). The words also show in today's plan, get two minutes in guided practice, and
 are mentioned in *Is it working?*, the weekly letter and the Claude check-in.
 
+**Consonants** (same page, *Check my consonants too*): after a long "sss" and "shh" (saved in `CO.wd.c`), a try is also checked for S, SH and CH
+at either end of the word and for T, K and P at the end: not heard, held too long, or S and SH swapped (`wordEnds`, `consJudge` in `pm-words.js`).
+It says nothing about sounds it can't judge (L, R, TH, M, N, voiced endings, T/K/P at the start) or in a noisy room; *Hear how I sang it* plays the
+last try back. That recording is only in memory and is replaced by the next try.
+
+**After a song** the debrief is saved at once, then the coach thinks for a few seconds before it speaks (`coThink`). Stopping partway counts too; a
+jump or a speed change doesn't. *Coach › Overview › Daily log* keeps the last 150 songs by day, apart from the 40 other debriefs (`coKeep`).
+
 **Coach › Coach's voice › Voice commands**: record four short phrases three times each, then say them between takes on the Exercise or Song
 page (again, next, slower, faster). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
 doesn't listen while music, an exercise or the coach's voice is going. The sums are in `pm-words.js`, loaded only when needed; when it
@@ -201,6 +209,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
+- `tests/consonants.test.js`: first and last consonants, the pause before song feedback, and the daily log.
 - `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.

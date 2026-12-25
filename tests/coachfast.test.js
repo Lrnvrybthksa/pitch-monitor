@@ -41,11 +41,11 @@ test("between rounds: quick, normal, or wait for me", { skip }, async () => {
     await p.click("#ex-start"); assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true); await p.reload(); await p.waitForTimeout(600); assert.strictEqual(await p.$eval("#ex-gap", (e) => e.value), "0", "remembered"); assert.deepStrictEqual(errors, []);
   } finally { await b.close(); srv.close(); }
 });
-test("song feedback shows as soon as you stop, but not in the middle of a jump", { skip }, async () => {
+test("song feedback comes a few seconds after you stop, and a jump is not a stop", { skip }, async () => {
   const srv = await serve(), b = await chromium.launch(), p = await b.newPage(), errors = []; p.on("pageerror", (e) => errors.push(e.message));
   try {
     await p.goto(srv.url + "?test&nosw"); await p.waitForTimeout(600);
-    const r = await p.evaluate(async () => { const C = PMTEST.co7(), S = C.song, box = document.querySelector("#lr-trouble"), wait = (ms) => new Promise((q) => setTimeout(q, ms)), f = async (play) => { box.textContent = "old"; S.playing = false; const t = performance.now(); S.dur = 30; C.songAfter(); S.playing = play; while (box.textContent === "old" && performance.now() - t < 4000) await wait(5); S.playing = false; return performance.now() - t; }; C.SS.ct = new Float32Array(C.SS.N); C.SS.cok = new Float32Array(C.SS.N); return [await f(false), await f(true)]; });
-    assert.ok(r[0] < 400, "at once: " + r[0]); assert.ok(r[1] > 1000 && r[1] < 1900, "after a jump: " + r[1]); assert.deepStrictEqual(errors, []);
+    const r = await p.evaluate(async () => { const C = PMTEST.co7(), S = C.song, box = document.querySelector("#lr-trouble"), wait = (ms) => new Promise((q) => setTimeout(q, ms)), f = async (play) => { box.textContent = "old"; S.playing = false; const t = performance.now(); S.dur = 30; C.songAfter(); S.playing = play; while (/^(old|Thinking)/.test(box.textContent) && performance.now() - t < 7000) await wait(5); S.playing = false; return performance.now() - t; }; C.SS.ct = new Float32Array(C.SS.N); C.SS.cok = new Float32Array(C.SS.N); C.SS.n = 5000; return [await f(false), await f(true)]; });
+    assert.ok(r[0] > 3000 && r[0] < 5500, "it thinks first: " + r[0]); assert.ok(r[1] > 1000 && r[1] < 2600, "after a jump: " + r[1]); assert.deepStrictEqual(errors, []);
   } finally { await b.close(); srv.close(); }
 });
