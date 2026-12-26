@@ -74,6 +74,7 @@ test("app in the browser", { skip }, async (t) => {
       await page.waitForFunction(() => !document.getElementById("cp-main").hidden, null, { timeout: 60000 });
       const match = parseInt((await page.$eval("#cp-stats", (e) => e.innerText)).match(/Match \(±\d+¢\)\s*(\d+)%/)[1], 10);
       assert.ok(match >= 70, "same melody should mostly match, got " + match + "%");
+      await page.click("#cp-f-view > summary");
       for (const z of ["15", "0"]) {
         await page.selectOption("#cp-zoom", z); await page.click("#cp-play"); await page.waitForTimeout(300);
         const fps = await page.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); (function f() { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else res(n); })(); }));

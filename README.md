@@ -83,6 +83,10 @@ Compare the keys show where the original (*Orig*) and the cover (*Me*) are. The 
 **Coach notes in Compare**: the coach plays the original's melody (or the cover's) along with both recordings, at any speed and in loops (`cnStart`),
 with its own volume, sound and octave. The switch and the volume are also on the pinned keyboard. The Song tab has the same under *Hear the melody*.
 
+**Compare's layout**: the song map, chart and Play stay on top (`#cp-top`), with four tabs under them: Listen, Fix, Results and Setup (`cpTab`). With both files in, the file part folds and the
+live tuner hides until *Start listening* (`cpChrome`). Results has the short version, each note of the song, where in the note the pitch drifts, and take by take (`caRun`, `caUI`),
+each with *What does this mean?*. Pinpoint also gives a likely reason and one thing to try (`ppWhy`).
+
 **Pinpoint** (Compare, and on each of the coach's lines): lists the notes in a spot that were left out, wrong, or over 25¢ off (`ppFind`), and plays only
 that moment back to back, the original's then mine, with a close-up of both pitch lines. Slow, a wider cut, the note on piano, and going through all of them are options.
 
@@ -244,6 +248,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/consonants.test.js`: first and last consonants, the pause before song feedback, and the daily log.
 - `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
 - `tests/keyboard.test.js`: the piano keyboard: touch, holding, gliding, tuning of the high notes, sizes, and Compare.
+- `tests/comparetabs.test.js`: Compare's tabs, song map, charts and explanations, against a singer whose mistakes are known.
 - `tests/coachnotes.test.js`: the coach playing the melody with the vocals in Compare.
 - `tests/pinpoint.test.js`: Pinpoint finds the notes that differ and plays only those moments.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
