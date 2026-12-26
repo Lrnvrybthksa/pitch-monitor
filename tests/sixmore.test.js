@@ -7,7 +7,8 @@ const SR = 44100, dir = fs.mkdtempSync(path.join(os.tmpdir(), "pm-six2-")), file
 function fakeMic() {
   let C = null, D = null, S = null; const boot = () => { if (!C) { C = new AudioContext(); D = C.createMediaStreamDestination(); const o = C.createConstantSource(); o.offset.value = 0; o.connect(D); o.start(); } return D; };
   navigator.mediaDevices.getUserMedia = async () => { boot(); await C.resume(); return D.stream.clone(); };
-  const play = (tot, fill) => { const sr = C.sampleRate, B = C.createBuffer(1, Math.ceil(tot * sr) + 1, sr); fill(B.getChannelData(0), sr); S = C.createBufferSource(); S.buffer = B; S.connect(D); S.start(); };
+  /* making the sound takes a moment (longer on a slow computer): start that far into it, or the singer is late by a random amount */
+  const play = (tot, fill) => { const t0 = performance.now(), sr = C.sampleRate, B = C.createBuffer(1, Math.ceil(tot * sr) + 1, sr); fill(B.getChannelData(0), sr); S = C.createBufferSource(); S.buffer = B; S.connect(D); S.start(0, (performance.now() - t0) / 1000); };
   window.__hush = () => { try { S.stop(); } catch (e) {} };
   window.__sing = (L) => play(L.reduce((s, x) => s + x.d + (x.w || 0), 0), (y, sr) => { let p = 0, ph = 0; for (const x of L) { p += Math.round((x.w || 0) * sr); const N = Math.round(x.d * sr); for (let i = 0; i < N && p < y.length; i++, p++) { ph += 440 * Math.pow(2, (x.a - 69) / 12) / sr; let s = 0; for (let h = 1; h <= 12; h++) s += Math.pow(h, -(x.r || 1.6)) * Math.sin(2 * Math.PI * h * ph); y[p] = (s * (x.v || 0.2) + (Math.random() * 2 - 1) * (x.n || 0.0005)) * Math.min(1, i / 400, (N - i) / 400); } } });
   /* strums: { t, m: midi notes } */
