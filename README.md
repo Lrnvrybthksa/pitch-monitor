@@ -69,7 +69,10 @@ are mentioned in *Is it working?*, the weekly letter and the Claude check-in.
 
 **Consonants** (same page, *Check my consonants too*): after a long "sss" and "shh" (saved in `CO.wd.c`), a try is also checked for S, SH and CH
 at either end of the word and for T, K and P at the end: not heard, held too long, or S and SH swapped (`wordEnds`, `consJudge` in `pm-words.js`).
-It says nothing about sounds it can't judge (L, R, TH, M, N, voiced endings, T/K/P at the start) or in a noisy room; *Hear how I sang it* plays the
+In English, L, R, TH, M and N are checked by two small nets (`softFeat`, `softRun`, `softJudge`): start and end of the word, trained on synthetic
+voices and on real people saying single words (Google Speech Commands, CC BY 4.0). They speak up only past limits set so that about 2 in 100 good
+ones would be called missing on voices they never heard, so they miss real slips too, more at the end of a word. Speech, not singing, was the training material.
+It says nothing about sounds it can't judge (R and TH at the end, voiced endings, T/K/P at the start) or in a noisy room; *Hear how I sang it* plays the
 last try back. That recording is only in memory and is replaced by the next try.
 
 **After a song** the debrief is saved at once, then the coach thinks for a few seconds before it speaks (`coThink`). Stopping partway counts too; a
@@ -98,6 +101,12 @@ The result goes in the daily log. **Your patterns** (Results): each scored cover
 the coach's plan uses the worst one.
 
 **Coach › By heart** (`bh*`, `CO.bh`): words of a song go away over up to 7 rounds, then the singer, then the music. Also without music (say the next line, or pick it). Progress is kept per line as a number made from its text, never the words. It hears whether you kept singing, not which words.
+
+**Why? and Show me**: after a round or a song, the debrief card (or the voice commands "tell me why" and "show me") explains the main reason with your own
+numbers (`cbWhyText`) and plays the note it's about (`cbShow`). The next round waits. Voice commands recorded earlier keep working; the two new ones can be added alone.
+
+**Rest** (`rw*`, switch in *Skills › Ease up*): suggests a break when two signs come together: scores well under your own usual, shakier held notes, or
+several Ease up nudges in 15 minutes; one big drop, or one sign after 15 minutes of singing, also counts. It's a guess from sound, not a health check.
 
 **Skills**: *Ease up* (`ez*`) nudges you while you sing when high notes get much louder than your easy notes and pressed or rough; *High notes* (`hl*`) sorts top notes by clean holds on 3 different days; *My switch* (`sp*`) is a 4-step plan around the spot the check-up found, with a two-slide re-check; *Mic control* (`mc*`) compares soft and strong at the mic, still and moving; *My own fills* (`fi*`) leaves two bars free and checks them against the chords (kept clips: database `pitchy-fills`, this device only).
 
@@ -269,6 +278,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/fixnow.test.js`: Fix it now with a made-up voice in the mic, and Your patterns.
 - `tests/coachnotes.test.js`: the coach playing the melody with the vocals in Compare.
 - `tests/pinpoint.test.js`: Pinpoint finds the notes that differ and plays only those moments.
+- `tests/coachtalk.test.js`: Why? and Show me, adding the two new voice commands, and when a break is suggested.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
