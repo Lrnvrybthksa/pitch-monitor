@@ -87,6 +87,10 @@ with its own volume, sound and octave. The switch and the volume are also on the
 live tuner hides until *Start listening* (`cpChrome`). Results has the short version, each note of the song, where in the note the pitch drifts, and take by take (`caRun`, `caUI`),
 each with *What does this mean?*. Pinpoint also gives a likely reason and one thing to try (`ppWhy`).
 
+**Fix it now** (in Pinpoint): plays the original's moment and the note on piano, then listens. Half a second held within 35¢, in any octave, counts, and it moves on (`FX`, `fxTick`); three tries give a tip and wait.
+The result goes in the daily log. **Your patterns** (Results): each scored cover keeps a tally of which kinds of notes went wrong (`x.pt` on its song card); `patFind` adds up the newest cover of each song and
+the coach's plan uses the worst one.
+
 **Pinpoint** (Compare, and on each of the coach's lines): lists the notes in a spot that were left out, wrong, or over 25¢ off (`ppFind`), and plays only
 that moment back to back, the original's then mine, with a close-up of both pitch lines. Slow, a wider cut, the note on piano, and going through all of them are options.
 
@@ -249,6 +253,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
 - `tests/keyboard.test.js`: the piano keyboard: touch, holding, gliding, tuning of the high notes, sizes, and Compare.
 - `tests/comparetabs.test.js`: Compare's tabs, song map, charts and explanations, against a singer whose mistakes are known.
+- `tests/fixnow.test.js`: Fix it now with a made-up voice in the mic, and Your patterns.
 - `tests/coachnotes.test.js`: the coach playing the melody with the vocals in Compare.
 - `tests/pinpoint.test.js`: Pinpoint finds the notes that differ and plays only those moments.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
