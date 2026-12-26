@@ -94,6 +94,10 @@ each with *What does this mean?*. Pinpoint also gives a likely reason and one th
 The result goes in the daily log. **Your patterns** (Results): each scored cover keeps a tally of which kinds of notes went wrong (`x.pt` on its song card); `patFind` adds up the newest cover of each song and
 the coach's plan uses the worst one.
 
+**Coach › By heart** (`bh*`, `CO.bh`): words of a song go away over up to 7 rounds, then the singer, then the music. Also without music (say the next line, or pick it). Progress is kept per line as a number made from its text, never the words. It hears whether you kept singing, not which words.
+
+**Skills**: *Ease up* (`ez*`) nudges you while you sing when high notes get much louder than your easy notes and pressed or rough; *High notes* (`hl*`) sorts top notes by clean holds on 3 different days; *My switch* (`sp*`) is a 4-step plan around the spot the check-up found, with a two-slide re-check; *Mic control* (`mc*`) compares soft and strong at the mic, still and moving; *My own fills* (`fi*`) leaves two bars free and checks them against the chords (kept clips: database `pitchy-fills`, this device only).
+
 **Pinpoint** (Compare, and on each of the coach's lines): lists the notes in a spot that were left out, wrong, or over 25¢ off (`ppFind`), and plays only
 that moment back to back, the original's then mine, with a close-up of both pitch lines. Slow, a wider cut, the note on piano, and going through all of them are options.
 
@@ -250,6 +254,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/tabs.test.js`: closed sections aren't drawn, opening them draws them, every tab's drawings show up, the keyboard catches up, small numbers stay calm.
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
 - `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
+- `tests/sixcoach.test.js`: By heart, Ease up, the high note ladder, the switch plan, mic control and own fills.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
 - `tests/consonants.test.js`: first and last consonants, the pause before song feedback, and the daily log.
