@@ -212,5 +212,5 @@
       for (i in T.as) { var v = P[SOFT_C.indexOf(i)]; if (v / (v + me + 1e-9) > T.as[i] && v > 0.6) { q.st = "as"; q.as = i; return; } } if (me > 0.5) q.st = "ok";
     }); return o;
   }
-  return { softFeat: softFeat, softRun: softRun, softJudge: softJudge, TOP: 335, wordVowel: wordVowel, wordEnds: wordEnds, hissRead: hissRead, consJudge: consJudge, consScan: consScan, judge: judge, cmdFeat: cmdFeat, cmdFit: cmdFit, cmdMatch: cmdMatch, dtw: dtw, Words: Words, V: V, fft: fft, bark: bark, vowelRead: vowelRead, vowelRank: vowelRank, voiceSize: voiceSize, dist: dist };
+  return { softFeat: softFeat, softRun: softRun, softJudge: softJudge, softT: SOFT_T, TOP: 335, wordVowel: wordVowel, wordEnds: wordEnds, hissRead: hissRead, consJudge: consJudge, consScan: consScan, judge: judge, cmdFeat: cmdFeat, cmdFit: cmdFit, cmdMatch: cmdMatch, dtw: dtw, Words: Words, V: V, fft: fft, bark: bark, vowelRead: vowelRead, vowelRank: vowelRank, voiceSize: voiceSize, dist: dist };
 });

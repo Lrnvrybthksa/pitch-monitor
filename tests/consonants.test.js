@@ -67,6 +67,6 @@ test("L, R, TH, M, N on the word screen: the right tip for each, and nothing in 
 });
 /* sound pictures (no audio) of single words by people the nets never trained on: Google Speech Commands, CC BY 4.0. [side, sound, 576 numbers x 50] */
 test("L, R, TH, M, N on real people it never heard: mostly right, and hardly ever calls a good one missing", () => {
-  const N = ["", "l", "r", "th", "hum"], R = {}; require("./helpers/soft-consonants.json").forEach(([k, s, d]) => { const f = Float32Array.from(new Int8Array(Uint8Array.from(Buffer.from(d, "base64")).buffer), (v) => v / 50), p = P.softRun(k, f), c = s === "-" ? 0 : N.indexOf(s), r = R[k + s] = R[k + s] || { n: 0, ok: 0, none: 0 }; r.n++; if (p.indexOf(Math.max(...p)) === c) r.ok++; if (c && p[0] / (p[0] + p[c]) > 0.9 && p[0] > 0.5) r.none++; });
-  for (const k in R) { assert.ok(R[k].ok / R[k].n >= 0.55, k + JSON.stringify(R[k])); assert.ok(R[k].none <= Math.max(2, R[k].n * 0.05), k + JSON.stringify(R[k])); }
+  const N = ["", "l", "r", "th", "hum"], R = {}; require("./helpers/soft-consonants.json").forEach(([k, s, d]) => { const f = Float32Array.from(new Int8Array(Uint8Array.from(Buffer.from(d, "base64")).buffer), (v) => v / 50), p = P.softRun(k, f), c = s === "-" ? 0 : N.indexOf(s), r = R[k + s] = R[k + s] || { n: 0, ok: 0, none: 0 }; r.n++; if (p.indexOf(Math.max(...p)) === c) r.ok++; if (c && p[0] / (p[0] + p[c]) > P.softT[k][s].miss && p[0] > 0.5) r.none++; });
+  if (process.env.DBG) console.log(JSON.stringify(R)); for (const k in R) { assert.ok(R[k].ok / R[k].n >= 0.55, k + JSON.stringify(R[k])); assert.ok(R[k].none <= Math.max(2, R[k].n * 0.05), k + JSON.stringify(R[k])); }
 });
