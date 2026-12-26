@@ -81,6 +81,9 @@ with its own volume, sound and octave. The switch and the volume are also on the
 live tuner hides until *Start listening* (`cpChrome`). Results has the short version, each note of the song, where in the note the pitch drifts, and take by take (`caRun`, `caUI`),
 each with *What does this mean?*. Pinpoint also gives a likely reason and one thing to try (`ppWhy`).
 
+**Style match** (Results): vibrato, slides into notes and how long line endings are held, on notes both voices sing (`smFind`, `smSlide`, `smHold`). **Breath map** (Results): pauses of 0.2 s or more in both voices on the original's time
+(`bmFind`); a breath and a rest can't be told apart, so it says pause. Both play their differences through Pinpoint (`say`, `why`, `lbl` on the item).
+
 **Fix it now** (in Pinpoint): plays the original's moment and the note on piano, then listens. Half a second held within 35¢, in any octave, counts, and it moves on (`FX`, `fxTick`); three tries give a tip and wait.
 The result goes in the daily log. **Your patterns** (Results): each scored cover keeps a tally of which kinds of notes went wrong (`x.pt` on its song card); `patFind` adds up the newest cover of each song and
 the coach's plan uses the worst one.
@@ -235,6 +238,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
 - `tests/keyboard.test.js`: the piano keyboard: touch, holding, gliding, tuning of the high notes, sizes, and Compare.
 - `tests/comparetabs.test.js`: Compare's tabs, song map, charts and explanations, against a singer whose mistakes are known.
+- `tests/stylebreath.test.js`: Style match and Breath map, against two made-up singers whose differences are known.
 - `tests/fixnow.test.js`: Fix it now with a made-up voice in the mic, and Your patterns.
 - `tests/coachnotes.test.js`: the coach playing the melody with the vocals in Compare.
 - `tests/pinpoint.test.js`: Pinpoint finds the notes that differ and plays only those moments.
