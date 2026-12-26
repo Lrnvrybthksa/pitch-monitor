@@ -113,8 +113,8 @@ several Ease up nudges in 15 minutes; one big drop, or one sign after 15 minutes
 **Pinpoint** (Compare, and on each of the coach's lines): lists the notes in a spot that were left out, wrong, or over 25¢ off (`ppFind`), and plays only
 that moment back to back, the original's then mine, with a close-up of both pitch lines. Slow, a wider cut, the note on piano, and going through all of them are options.
 
-**Coach › Coach's voice › Voice commands**: record four short phrases three times each, then say them between takes on the Exercise or Song
-page (again, next, slower, faster). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
+**Coach › Coach's voice › Voice commands**: record six short phrases three times each (the last two, "tell me why" and "show me", are optional), then say them between takes on the Exercise or Song
+page (again, next, slower, faster, why, show me). It compares the sound with your recordings on the device (`cmdMatch`), with no speech service, and it
 doesn't listen while music, an exercise or the coach's voice is going. The sums are in `pm-words.js`, loaded only when needed; when it
 changes, raise the `?v=` number in `index.html` and `sw.js`.
 
