@@ -87,6 +87,9 @@ with its own volume, sound and octave. The switch and the volume are also on the
 live tuner hides until *Start listening* (`cpChrome`). Results has the short version, each note of the song, where in the note the pitch drifts, and take by take (`caRun`, `caUI`),
 each with *What does this mean?*. Pinpoint also gives a likely reason and one thing to try (`ppWhy`).
 
+**Best-of take** (Results, two or more covers of a song on the device): scores every line of the original in up to five covers of one key (`boRead`), picks the best per line (`boBest`), and joins them on the original's clock with
+cuts at the quietest spot between lines (`boRender`). Files named "… best-of 1.wav" get no score on the song card (`boFile`).
+
 **Style match** (Results): vibrato, slides into notes and how long line endings are held, on notes both voices sing (`smFind`, `smSlide`, `smHold`). **Breath map** (Results): pauses of 0.2 s or more in both voices on the original's time
 (`bmFind`); a breath and a rest can't be told apart, so it says pause. Both play their differences through Pinpoint (`say`, `why`, `lbl` on the item).
 
@@ -261,6 +264,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/wordcoach.test.js`: the words you struggle with: remembering, practicing, coming back later, and their place in the plan.
 - `tests/keyboard.test.js`: the piano keyboard: touch, holding, gliding, tuning of the high notes, sizes, and Compare.
 - `tests/comparetabs.test.js`: Compare's tabs, song map, charts and explanations, against a singer whose mistakes are known.
+- `tests/bestof.test.js`: Best-of take, against made-up covers whose good lines are known.
 - `tests/stylebreath.test.js`: Style match and Breath map, against two made-up singers whose differences are known.
 - `tests/fixnow.test.js`: Fix it now with a made-up voice in the mic, and Your patterns.
 - `tests/coachnotes.test.js`: the coach playing the melody with the vocals in Compare.
