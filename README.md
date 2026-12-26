@@ -153,6 +153,9 @@ guide track; for a full song, the AI vocal splitter pulls the voice out first.
 matched version running in step, so switching is only a volume change; they can also play together or take turns. Every track also has
 an on / off button under Play. The guide track is never saved in the mix.
 
+**Song speed:** the power glow behind the song line is painted once, two screens wide, and slides (`PWG`, `pwGlowPaint`); it used to be stroked again
+each frame and cost about a quarter of the frames. `nmSegment` keeps its windows sorted (`soAdd`, `soDel`) instead of sorting them at each step.
+
 **Track cards** show the effect, its amount and the volume. The rest opens one section at a time (`VF.tab`): **Pitch** (matching, touch-up, harmony,
 fix one line), **Sound** (movement, voice size, left/right, clean-up, copy effects), **Parts** and **More** (timing, type of track). A dot marks a
 section that's doing something, and a closed card says what's on (`vfSaysOn`). Play stays at the top while you scroll, and adding files folds away
