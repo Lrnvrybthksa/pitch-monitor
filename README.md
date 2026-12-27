@@ -100,6 +100,8 @@ the coach's plan uses the worst one.
 
 **More skills**: *Tell the story* (`st*`, `CO.st`) keeps who you sing to and a feeling per part, reminds you while you sing, and compares loudness, air and edge between parts (your words stay out of the report); *Sing and play* (`gp*`) listens to the guitar for the right chord on time, alone and while singing; *Play with timing* (`tm*`) measures how far each note is from the beat next to your own normal; *Cold start* (`cs*`) compares your first line with the song's key; *Keep going* (`kg*`) causes trouble mid-song and times how fast you're back; *Quiet practice* (`qp*`) is a low-volume session with a level you set.
 
+**Sheet music** (Sing › Song, `smu*`): a MusicXML (.musicxml, .xml, .mxl) or MIDI file becomes a voice line on the chart, with its words timed and the other parts (or chord symbols, or a click) as the backing track, one bar of count-in, repeats and endings played out. A PDF opens above the song to read, scrolls roughly with it, and stays with that song (database `pitchy-sheets`, this device only). PDFs are only shown, not turned into notes. PDF reader: pdf.js 3.11 in `lib/` (Apache 2.0), loaded the first time a PDF is opened.
+
 **Pinpoint** (Compare, and on each of the coach's lines): lists the notes in a spot that were left out, wrong, or over 25¢ off (`ppFind`), and plays only
 that moment back to back, the original's then mine, with a close-up of both pitch lines. Slow, a wider cut, the note on piano, and going through all of them are options.
 
@@ -264,6 +266,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/tabs.test.js`: closed sections aren't drawn, opening them draws them, every tab's drawings show up, the keyboard catches up, small numbers stay calm.
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
 - `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
+- `tests/sheet.test.js`: sheet music from MusicXML, MIDI and PDF.
 - `tests/sixmore.test.js`: Tell the story, Sing and play, Play with timing, Cold start, Keep going, Quiet practice.
 - `tests/sixcoach.test.js`: By heart, Ease up, the high note ladder, the switch plan, mic control and own fills.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
