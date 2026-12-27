@@ -159,6 +159,11 @@ an on / off button under Play. The guide track is never saved in the mix.
 each frame and cost about a quarter of the frames. Small pictures out of sight aren't drawn (`onScreen`) and the song page's hidden parts are skipped by the browser (`content-visibility`):
 before that, each small redraw made it go over the whole page while you sang. `nmSegment` keeps its windows sorted (`soAdd`, `soDel`) instead of sorting them at each step.
 
+**Check singing with a song** (menu, Speed and screen; `spkSong`) plays the open song with the mic on, on the song page and then in Sing it, and tells
+whether the music keeps time (sound clock against real time) and how smooth the picture is. Nothing in it counts as practice. When over half of the
+pictures come late for 6 seconds while you sing on the song page, the app offers a lighter Sing it (`sgoWatch`, `SGV.light`: softer chart, no glow).
+Pictures where nothing is playing are drawn ten times a second (`restNow`).
+
 **Track cards** show the effect, its amount and the volume. The rest opens one section at a time (`VF.tab`): **Pitch** (matching, touch-up, harmony,
 fix one line), **Sound** (movement, voice size, left/right, clean-up, copy effects), **Parts** and **More** (timing, type of track). A dot marks a
 section that's doing something, and a closed card says what's on (`vfSaysOn`). Play stays at the top while you scroll, and adding files folds away
