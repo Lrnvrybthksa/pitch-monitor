@@ -196,6 +196,20 @@ to paste on another track or in another song; **Use on all voices** does it at o
 **From a cover to its effects**: a song card's **Listen … and edit its effects** opens the cover in the studio with the original and the backing
 lined up. The mix remembers its cover (`cov`), so the next time the same mix opens again, with every change still there.
 
+## Your sound
+
+**Compare › Sound** listens to you and the original where you both sing, and shows both on one line each: warmth, brightness, sparkle, breath, soft to loud, vibrato, and echo. Then:
+
+* **Hear it:** Original, Me, Me + effect. The same line, looping in step and at the same loudness.
+* **What an effect can do:** it builds an effect for your voice, measures the result, and corrects it four times until it sits near the original. Use it in Vocal studio, or save it as “Like <song>”.
+* **What your voice can do:** one or two tips with an exercise.
+
+**Coach › My sound › Measure my sound** is a 20-second test (or pick a file): clear tone, even volume, steady pitch, soft to loud, ring. The thin mark is the time before, and a small line shows the change over time. Use the same spot and the same mic each time.
+
+**🎧 Try effects on one line** in Vocal studio plays one line through each effect, one after another. Tap the one you like, then Use.
+
+The numbers are estimates: the mic, the room and leftover music in a file change them.
+
 ## The score
 
 Each take gets a score out of 100 from up to four parts: pitch, right notes, timing and steadiness (`scoreTake`). It's judged note by
