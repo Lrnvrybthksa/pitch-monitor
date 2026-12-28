@@ -204,6 +204,15 @@ on its own instead of counting as wobble. Parts that can't be judged (no song, n
 extra. While singing it covers the last 45 seconds; after a take it's compared with the last one of the same song (kept on this device
 only). The old "On pitch" percentage still follows the tolerance setting. Tests: `tests/score.test.js`.
 
+## Dashboard (Coach › Dashboard)
+
+One page over days, weeks, months or years (`ds*`): rings for the latest stretch next to the one before it, a chart of the sing-along score, cover score,
+time on pitch or practice time, the four skills, the trickiest notes and each song's best cover. It only uses my own past: another singer's version
+never counts, and there are no streaks. `pm.notes` and `pm.noteday` keep how long each note was sung and was on pitch, per day (the last 400 days with
+singing, this device); it starts filling with new singing. The page draws only while it's open. Tests: `tests/dashboard.test.js`.
+
+The coach's summary after a song or exercise pops up and also stays on the page (`coLast`), up to 7 days, until the next one.
+
 ## See your singing (Progress)
 
 Twelve charts under Menu › Progress, each in one color with a tap (or arrow keys) to read a mark and **Show the numbers** for the table.
