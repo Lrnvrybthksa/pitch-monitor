@@ -239,6 +239,14 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 **The coach's summary** (Compare › Fix) says what went well, where the misses come from, how the song goes from start to end, how the takes compare, and up to three things to do next. A short copy stays on the cover (`x.cs`) for the coach's report and chat; another singer's version isn't kept. Tests: `tests/coachsum.test.js`.
 
+**My missed notes** (Compare › Songs and covers). The exact spots from the newest cover of each song (`x.ms`, up to 40). Tap one to hear it and sing it back in Fix it now; it's checked off (`C.md`) once it's held in tune, and comes back if a newer cover misses it again.
+
+**Skip a harmony part** (under the Compare chart). Drag over a part where backing singers take over. It's left out of the score, the coach's lines and the charts, and kept with the original (`pm.harm`).
+
+**Update my old scores** (My songs). Scores covers from before the timing fix again, from the files still on the device, without opening them in Compare (`rscRun`).
+
+**Vibrato trainer** (Compare › Fix). The singer's wave on each long note next to yours, with speed and width, and **Match it** listens live until yours is close for 0.8 s. Style only, never part of the score. Tests: `tests/missednotes.test.js`.
+
 ## Dashboard (Coach › Dashboard)
 
 One page over days, weeks, months or years (`ds*`): rings for the latest stretch next to the one before it, a chart of the sing-along score, cover score,
