@@ -165,6 +165,9 @@ pictures come late for 6 seconds while you sing on the song page, the app offers
 Pictures where nothing is playing are drawn ten times a second (`restNow`).
 **Steady 30** (menu, Speed and screen; `PACE.s30`, `skip30`) draws the moving chart 30 times a second, evenly spaced. Listening and scores are not affected.
 
+**Bluetooth headphones** keep their music sound: `micOpen` asks for the device's own mic by name when they are connected. (Chrome on Android takes
+the headset's mic for "Default", which turns the headphones to phone-call sound.) A mic picked in the menu is always respected.
+
 **Track cards** show the effect, its amount and the volume. The rest opens one section at a time (`VF.tab`): **Pitch** (matching, touch-up, harmony,
 fix one line), **Sound** (movement, voice size, left/right, clean-up, copy effects), **Parts** and **More** (timing, type of track). A dot marks a
 section that's doing something, and a closed card says what's on (`vfSaysOn`). Play stays at the top while you scroll, and adding files folds away
