@@ -163,6 +163,7 @@ before that, each small redraw made it go over the whole page while you sang. `n
 whether the music keeps time (sound clock against real time) and how smooth the picture is. Nothing in it counts as practice. When over half of the
 pictures come late for 6 seconds while you sing on the song page, the app offers a lighter Sing it (`sgoWatch`, `SGV.light`: softer chart, no glow).
 Pictures where nothing is playing are drawn ten times a second (`restNow`).
+**Steady 30** (menu, Speed and screen; `PACE.s30`, `skip30`) draws the moving chart 30 times a second, evenly spaced. Listening and scores are not affected.
 
 **Track cards** show the effect, its amount and the volume. The rest opens one section at a time (`VF.tab`): **Pitch** (matching, touch-up, harmony,
 fix one line), **Sound** (movement, voice size, left/right, clean-up, copy effects), **Parts** and **More** (timing, type of track). A dot marks a
