@@ -4191,10 +4191,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     coThink.t = setTimeout(function () { var c = $("co-card"); if (song.playing || ex.state === "running") { if (c) c.remove(); coLast(); return; } coShow(D); }, CO_THINK);
   }
   /* the same summary on the page: it stays there after the pop-up is gone, until the next one, and comes back after a restart */
+  function coHere(D) { return D.k !== "song" || !!song.buf && D.sg === (song.gname || "Song"); }
   function coLast() {
     var h = $("co-last"), D = null, i; for (i = CO.db.length - 1; i >= 0 && !D; i--) if (CO.db[i].md === mode && Date.now() - CO.db[i].d < 7 * 864e5) D = CO.db[i]; h.innerHTML = ""; h.hidden = !D || !CO.set.db || mode === "coach"; if (h.hidden) return;
-    var d = document.createElement("details"), u = document.createElement("summary"), b = mk("div", "display:flex;flex-direction:column;gap:8px;margin-top:8px"), here = D.k !== "song" || song.buf && D.sg === (song.gname || "Song"), ok = function (a) { return a && !(a.back && !EXB) && !((a.loop || a.from) && !here) ? a : null; }; d.className = "builder"; d.open = Date.now() - D.d < 432e5; u.appendChild(mk("b", "", "🎓 What " + CO.p.name + " said")); u.appendChild(mk("span", "display:block;font-weight:400;font-size:13px;opacity:.8;overflow-wrap:anywhere", D.title.replace(/^Debrief · /, "") + " · " + new Date(D.d).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))); d.appendChild(u);
-    coLines(b, { good: D.good, fix: D.fix, next: D.next, bars: D.bars, act: ok(D.act), act2: ok(D.act2) }, true); b.appendChild(sgcBtn("Read my earlier summaries", function () { goTab("coach"); coTab("over"); $("co-dbs").scrollIntoView({ block: "center", behavior: "smooth" }); }, "align-self:flex-start")); d.appendChild(b); h.appendChild(d);
+    var d = document.createElement("details"), u = document.createElement("summary"), b = mk("div", "display:flex;flex-direction:column;gap:8px;margin-top:8px"), here = coHere(D), ok = function (a) { return a && !(a.back && !EXB) && !((a.loop || a.from) && !here) ? a : null; }; d.className = "builder"; d.open = Date.now() - D.d < 432e5; u.appendChild(mk("b", "", "🎓 What " + CO.p.name + " said")); u.appendChild(mk("span", "display:block;font-weight:400;font-size:13px;opacity:.8;overflow-wrap:anywhere", D.title.replace(/^Debrief · /, "") + " · " + new Date(D.d).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))); d.appendChild(u);
+    coLines(b, { k: D.k, sg: D.sg, good: D.good, fix: D.fix, next: D.next, bars: D.bars, parts: D.parts, act: ok(D.act), act2: ok(D.act2) }, true); b.appendChild(sgcBtn("Read my earlier summaries", function () { goTab("coach"); coTab("over"); $("co-dbs").scrollIntoView({ block: "center", behavior: "smooth" }); }, "align-self:flex-start")); d.appendChild(b); h.appendChild(d);
   }
   function coShow(D) {
     coLast();
@@ -4202,7 +4203,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (!CO.set.db) return;
     var old = $("co-card"); if (old) old.remove();
     var el = document.createElement("div"); el.id = "co-card";
-    el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:60;width:min(460px,calc(100vw - 20px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:6px";
+    el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:60;width:min(460px,calc(100vw - 20px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 110px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box"; el.addEventListener("pointerdown", function () { clearTimeout(coCard.t); });
     var top = document.createElement("div"); top.style.cssText = "display:flex;gap:10px;align-items:center"; top.appendChild(coAvatarSmall());
     var tt = document.createElement("div"); tt.innerHTML = "<b></b><div class='small'></div>"; tt.querySelector("b").textContent = CO.p.name; tt.querySelector("div").textContent = D.title; top.appendChild(tt);
     var x = document.createElement("button"); x.type = "button"; x.className = "ghost"; x.textContent = "✕"; x.style.cssText = "margin-left:auto;width:auto;min-height:0;padding:4px 10px"; x.addEventListener("click", function () { el.remove(); }); top.appendChild(x);
@@ -4219,6 +4220,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   /* what went right, by kind of note: [[name, how many right, how many]] */
   function coBars(host, B) { if (!B || !B.length) return; var w = mk("div", "display:flex;flex-direction:column;gap:5px;margin:2px 0"); w.className = "co-bars"; smallP(w, "Notes you got right:"); B.forEach(function (x) { lvBar(w, x[0], x[1] / x[2] * 100, null, x[1] + " of " + x[2]); }); host.appendChild(w); }
+  /* the parts of the song, like the list on the Compare page: tap one to repeat it slower */
+  function coParts(host, L, can) {
+    if (!L) return; var w = mk("div", "display:flex;flex-direction:column;gap:4px;margin:2px 0"); w.className = "co-parts"; [["best", "Best ★", "var(--good)"], ["good", "Good ✓", "color-mix(in srgb,var(--good) 55%,var(--text))"], ["bad", "Bad ✗ (worst first)", "var(--warn)"]].forEach(function (g) {
+      if (!L[g[0]] || !L[g[0]].length) return; w.appendChild(mk("b", "font-size:13px;margin-top:2px;color:" + g[2], g[1])); L[g[0]].forEach(function (x) {
+        var b = mk("button", "display:block;width:100%;min-height:34px;padding:5px 10px;text-align:left;border-radius:10px;opacity:1"), n = fmt(x[0]) + "–" + fmt(x[1]); b.type = "button"; b.className = "ghost"; b.disabled = !can; b.setAttribute("aria-label", n + ", " + x[2] + "% on pitch" + (can ? ". Repeat it slower." : "")); lvBar(b, (can ? "🔁 " : "") + n, x[2], null, x[2] + "%", { c: g[2] });
+        b.addEventListener("click", function () { var c = $("co-card"); if (c) c.remove(); coLoopSpot(x[0] - 0.5, x[1] + 0.5); }); w.appendChild(b); });
+    }); host.appendChild(w);
+  }
   function coLines(host, D, live) {
     [["✅", D.good], ["🔧", D.fix], ["➡️", D.next]].forEach(function (r) { if (!r[1]) return; var p = document.createElement("div"); p.className = "small"; p.style.lineHeight = "1.4"; p.textContent = r[0] + " " + r[1]; host.appendChild(p); if (r[0] === "🔧" || !D.fix && r[0] === "✅") coBars(host, D.bars); });
     [D.act, D.act2].forEach(function (act) {
@@ -4226,6 +4235,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       b.addEventListener("click", function () { var c = $("co-card"); if (c) c.remove(); if (act.back) exBackGo(); else if (act.fn) coActFn(act.fn); else if (act.tab) { goTab("coach"); coTab(act.tab); window.scrollTo(0, 0); } else if (act.ex) { if (act.from) { EXB = { k: ssKey(), n: song.gname || "the song", at: act.at || null }; } coGo(act.ex, act.root, true); exBack(); } else if (act.loop) coLoopSpot(act.loop[0], act.loop[1]); });
       host.appendChild(b);
     });
+    if (live && D.parts) coParts(host, D.parts, coHere(D));
   }
   /* why the misses happened in the song just sung (the latest time each part was sung): the kind of note that goes wrong, or the one note
      that's off most, and an exercise for it. Lines that weren't sung at all are left out. null when there's too little, or nothing stands out */
@@ -4285,6 +4295,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       var N = SS.N, win = Math.max(3, Math.round(N * 8 / Math.max(10, song.dur || 60))), worst = null, bestS = null;
       for (var k = 0; k + win <= N; k += Math.max(1, Math.floor(win / 2))) { var t = 0, o = 0; for (var q = k; q < k + win; q++) { t += SS.ct[q]; o += SS.cok[q]; } if (t < 2.5) continue; var r = o / t; if (!worst || r < worst.r) worst = { r: r, k: k }; if (!bestS || r > bestS.r) bestS = { r: r, k: k }; }
       var tAt = function (k) { return k / N * song.dur; };
+      /* every part once, for the full list: the best ones, the bad ones (under 70%, worst first) and the good ones in between */
+      var PL = []; for (var k2 = 0; k2 < N; k2 += win) { var t2 = 0, o2 = 0, e2 = Math.min(N, k2 + win); for (var q2 = k2; q2 < e2; q2++) { t2 += SS.ct[q2]; o2 += SS.cok[q2]; } if (t2 >= 2.5) PL.push([Math.round(tAt(k2) * 10) / 10, Math.round(tAt(e2) * 10) / 10, Math.round(o2 / t2 * 100)]); }
+      if (PL.length >= 2) { PL.sort(function (a, b) { return b[2] - a[2]; }); var bd = PL.filter(function (x) { return x[2] < 70; }), up = PL.filter(function (x) { return x[2] >= 70; }); if (!up.length) up = [bd.shift()]; var nb = Math.min(3, Math.ceil(up.length / 2)); D.parts = { best: up.slice(0, nb), good: up.slice(nb, nb + 3), bad: bd.slice(-3).reverse() }; }
       D.title = "Debrief · " + (song.gname || "Song") + " · " + Math.round(SS.ok / SS.n * 100) + "% on pitch";
       D.good = coSay("good") + " " + (bestS ? fmt(tAt(bestS.k)) + "–" + fmt(tAt(bestS.k + win)) + " was your best part (" + Math.round(bestS.r * 100) + "%)." : "you sang it through.");
       if (worst && worst.r < 0.65) { D.fix = coSay("fix") + " " + fmt(tAt(worst.k)) + "–" + fmt(tAt(worst.k + win)) + " was " + Math.round(worst.r * 100) + "% on pitch."; D.act = { label: "🔁 Loop " + fmt(tAt(worst.k)) + "–" + fmt(tAt(worst.k + win)) + " slower", loop: [tAt(worst.k) - 0.5, tAt(worst.k + win) + 0.5] }; D.next = coSay("next") + " loop that part at 75% speed until it's 70%+, then back to full speed."; }

@@ -212,6 +212,7 @@ never counts, and there are no streaks. `pm.notes` and `pm.noteday` keep how lon
 singing, this device); it starts filling with new singing. The page draws only while it's open. Tests: `tests/dashboard.test.js`.
 
 The coach's summary after a song or exercise pops up and also stays on the page (`coLast`), up to 7 days, until the next one.
+After a song it lists the best, good and bad parts (`coParts`); tap one to repeat it slower.
 
 ## See your singing (Progress)
 
