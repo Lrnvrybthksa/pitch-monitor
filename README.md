@@ -21,6 +21,17 @@ to the original every five seconds. Cards can be searched and sorted once there 
 unused files, ready-made studio sound, saved comparisons); scores, originals, backings, the best cover, the last three, and files another singer's
 cards use are never offered.
 
+**The way to the next score** (`lvPath`): the score is the weighted average of its four parts (75%) plus the weakest part (25%). The app raises
+whichever part gains the most for the least work until the next 5-point step is reached, and reads each part back into cents, seconds or a share of
+notes. "Every step from here to 95" shows the whole way, and what 80, 85, 90 and 95 sound like.
+
+**Learning from other singers**: someone else's version can go on a song card (`by` on the cover). It's scored by the same ruler, but never counts in
+your best, history, patterns or weak notes. Next to one of yours, it shows vibrato, soft to loud, longest stretch, slides and melody changes, and up to
+three things to try. Nobody is scored without a recording.
+
+**After a song** the coach names the kind of note (or the single note) that went wrong most, with one exercise and a button back to that part of the
+song. Single weak notes of your newest cover of each song also reach the coach (`nt` on the cover). Tests: `tests/learn.test.js`.
+
 ## Song map and coach
 In Sing › Song, after a song is charted: **Song map and coach** shows the song as a strip of parts. Tap a part to jump
 there, drag the handles between parts to move them, add a marker where the song is now, rename parts. The map is saved
