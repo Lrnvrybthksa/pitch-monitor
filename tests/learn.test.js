@@ -51,7 +51,7 @@ const wait = (p, id, re) => p.waitForFunction(([i, x]) => new RegExp(x).test(doc
 test("the way to the next score uses the score's own rules", async () => {
   const { p, errs } = await open();
   const r = await p.evaluate(() => { const T = PMTEST.pw(), P = { pitch: 82, notes: 61, timing: 74, steady: 88 }, s = Math.round(T.lvRaw(P)), of = s - T.lvRaw(P), L = T.lvList(s); return { s, L, Q: L.map((x) => T.lvPath(P, x, of)), got: L.map((x) => Math.round(T.lvRaw(T.lvPath(P, x, of)) + of)), P, inv: [T.lvInv("pitch", 80), T.lvInv("notes", 84), T.lvInv("timing", 85), T.lvInv("steady", 100)], one: T.lvRaw({ pitch: 90 }), hi: T.lvList(94), top: T.lvList(95) }; });
-  assert.deepStrictEqual(r.L, [75, 80, 85, 90, 95]); assert.deepStrictEqual(r.got, r.L); assert.deepStrictEqual([r.hi, r.top], [[95], []]); assert.ok(Math.abs(r.one - 90) < 0.01);
+  assert.deepStrictEqual(r.L, [75, 80, 85, 90, 95]); assert.deepStrictEqual(r.got, r.L); assert.deepStrictEqual([r.hi, r.top], [[95], []]); assert.deepStrictEqual(await p.evaluate(() => PMTEST.pw().lvList(56)), [60, 65, 70, 75, 80, 85, 90, 95]); assert.ok(Math.abs(r.one - 90) < 0.01);
   r.inv.forEach((x, i) => assert.ok(Math.abs(x - [20, 0.1, 0.1, 5][i]) < 1e-6, String(x)));
   let was = r.P; r.Q.forEach((q) => { Object.keys(q).forEach((k) => assert.ok(q[k] >= was[k] && q[k] <= 100)); was = q; }); assert.ok(r.Q[0].notes > r.P.notes, "the weakest part goes up first"); assert.deepStrictEqual(errs, []);
 });
