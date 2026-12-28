@@ -206,7 +206,7 @@ lined up. The mix remembers its cover (`cov`), so the next time the same mix ope
 
 **Coach › My sound › Measure my sound** is a 20-second test (or pick a file): clear tone, even volume, steady pitch, soft to loud, ring. The thin mark is the time before, and a small line shows the change over time. Use the same spot and the same mic each time.
 
-**🎧 Try effects on one line** in Vocal studio plays one line through each effect, one after another. Tap the one you like, then Use.
+**🎧 Try effects on one line** in Vocal studio (under a voice's 🎛 Sound) plays one line through each effect, one after another. Tap the one you like, then Use.
 
 The numbers are estimates: the mic, the room and leftover music in a file change them.
 
@@ -228,6 +228,10 @@ note with partial credit, always by the same ruler whatever tolerance is set. Sl
 on its own instead of counting as wobble. Parts that can't be judged (no song, no key) are left out, and the weakest part counts a bit
 extra. While singing it covers the last 45 seconds; after a take it's compared with the last one of the same song (kept on this device
 only). The old "On pitch" percentage still follows the tolerance setting. Tests: `tests/score.test.js`.
+
+**Vibrato in Compare.** Match, the good and bad spots, the line colors, Pinpoint and the coach's “right note” number all judge the middle of a held note, with the vibrato averaged out in both voices (`cpMid`). A note held straight and in tune isn't marked down because the singer lets it wave. The coach shows vibrato on its own under each line, and it never changes the score.
+
+**Breaths and tiny bits.** Compare leaves out breaths and very short specks in both pitch lines (`cpTidy`), so they aren't drawn or counted. The line under the chart says how many, and **Show** brings them back (also in Setup). Tests: `tests/vibratomarks.test.js`.
 
 ## Dashboard (Coach › Dashboard)
 
