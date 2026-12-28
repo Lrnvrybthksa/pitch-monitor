@@ -233,6 +233,12 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 **Breaths and tiny bits.** Compare leaves out breaths and very short specks in both pitch lines (`cpTidy`), so they aren't drawn or counted. The line under the chart says how many, and **Show** brings them back (also in Setup). Tests: `tests/vibratomarks.test.js`.
 
+**Backing voices.** When a pitch line leaps away and comes back to the same note within a second, Compare listens to the sound itself (`cpHarm`). If the lead note kept ringing, the leap was a harmony or an octave slip, and the lead's note is put back. A real quick note stays. A harmony sung while the lead rests, or one that lasts longer, can't be told apart this way.
+
+**One score.** The coach box, the coach's summary and the song card all show the same cover score (`sgcScore`, the whole song). Single lines are judged on their own, after lining each one up, so they can look higher.
+
+**The coach's summary** (Compare › Fix) says what went well, where the misses come from, how the song goes from start to end, how the takes compare, and up to three things to do next. A short copy stays on the cover (`x.cs`) for the coach's report and chat; another singer's version isn't kept. Tests: `tests/coachsum.test.js`.
+
 ## Dashboard (Coach › Dashboard)
 
 One page over days, weeks, months or years (`ds*`): rings for the latest stretch next to the one before it, a chart of the sing-along score, cover score,
