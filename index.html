@@ -8282,7 +8282,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
   }
   function vbtGo() {
-    ppStop(); cpStop(); if (PGC.P || PGC.T) pgStop(); vbtStop(); var mic = !running, me = ++VBT.tok; VBT.on = true; VBT.mic = mic; VBT.st = "hear"; VBT.msg = "Getting your mic ready…"; vbtUI();
+    ppStop(); cpStop(); if (PGC.P || PGC.T) pgStop(); vbtStop(); var mic = !running, me = ++VBT.tok; VBT.on = true; VBT.mic = mic; VBT.st = "hear"; VBT.msg = "Getting your mic ready…"; vbtUI(); var wv = $("vbt-wave"), pn = $("cp-top"); if (wv) { wv.style.scrollMarginTop = (pn && getComputedStyle(pn).position === "sticky" ? pn.offsetHeight + 8 : 8) + "px"; wv.scrollIntoView({ block: "start", behavior: "smooth" }); }
     (running ? Promise.resolve(true) : startMic()).then(function (ok) { if (me !== VBT.tok || !VBT.on) { if (ok && mic && running && !VBT.on && !FX.on && !PGC.T) fxMicOff(); return; } if (!ok) { vbtStop(); VBT.msg = "I can't hear your mic. Allow it in the browser, then try again."; vbtUI(); return; } VBT.msg = "Listen to their wave…"; vbtUI(); vbtPlay(false, function () { VBT.to = setTimeout(function () { if (!VBT.on) return; VBT.st = "sing"; VBT.W = []; VBT.hold = 0; VBT.best = null; VBT.at = VBT.last = performance.now(); VBT.dr = 0; VBT.msg = "🎤 Your turn: hold any comfortable note and let it wave."; vbtUI(); vbtGone(VBT.tok); }, 250); }); });
   }
   function vbtGone(me) { if (me !== VBT.tok || !VBT.on) return; if (!running || mode !== "compare") { if (!running) VBT.mic = false; vbtStop(); VBT.msg = ""; vbtUI(); return; } setTimeout(function () { vbtGone(me); }, 400); }
