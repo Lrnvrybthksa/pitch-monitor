@@ -71,3 +71,13 @@ test("one score everywhere, a summary with charts and tips, and the coach rememb
   /* in the report the coach reads, and still there after opening the app again */
   assert.match(await p.evaluate(() => PMTEST.vf().coReport()), /My covers[^\n]*\n.*out of 100.*My tips/); await p.reload(); assert.match((await p.evaluate(() => PMTEST.vf().cvsTell()))[0], /My tips/); assert.deepStrictEqual(errs, []);
 });
+
+test("timing doesn't depend on where the files start, and really late lines still count", async () => {
+  const o = await open(), { p, errs } = o, late = wavFile("late lines", sing(LONG.map((w, i) => { const e = w.gap ? [0.3, -0.25, 0.35, -0.3][(i / 6) | 0] : 0; return { ...w, gap: w.gap ? w.gap + e : 0, d: i % 6 === 5 ? w.d - [0.3, -0.25, 0.35, 0][(i / 6) | 0] : w.d }; }), { fs: 1.06, vib: 0.2 }).y);
+  await o.load("#cp-f1", plain); await wait(p, "cp-msg", /Original ready/); await o.load("#cp-f2", better); await o.now("Cover 1");
+  const at = () => p.evaluate(() => { const X = PMTEST.vf(), C = X.CP, l = C.lag, R = [-0.4, -0.2, 0, 0.2, 0.4].map((d) => { C.lag = l + d; const r = X.sgcScore(); return [r.parts.timing, r.score]; }); C.lag = l; const A = C.ta, B = C.tb, big = (T) => [].concat(...Array(12).fill(T)); C.ta = big(A); C.tb = big(B); const t0 = performance.now(); X.sgcScore(); const ms = performance.now() - t0, sec = C.ta.length * C.hop; C.ta = A; C.tb = B; return { R, ms: Math.round(ms), sec: Math.round(sec) }; });
+  const a = await at(); console.log("a " + a.sec + " s song scored in " + a.ms + " ms"); assert.ok(a.R.every((r) => r[0] >= 95 && Math.abs(r[1] - a.R[2][1]) <= 2), JSON.stringify(a)); assert.ok(a.ms < 2500, a.ms + " ms");
+  await o.load("#cp-f2", late); await o.now("Cover 2"); const b = await at(); assert.ok(b.R[2][0] <= a.R[2][0] - 12, JSON.stringify(b)); assert.deepStrictEqual(errs, []);
+  /* a take from before is flagged, not compared as if it were the same */
+  assert.strictEqual(await p.$("#sg-oldv"), null); await p.evaluate(() => { delete Object.values(PMTEST.vf().SGC.d)[0].c[0].v; }); await p.evaluate(() => { document.getElementById("cp-key-u").click(); document.getElementById("cp-key-d").click(); }); await p.waitForSelector("#sg-oldv", { state: "attached" });
+});

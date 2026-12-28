@@ -8472,7 +8472,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var n = function (k) { return X.filter(function (x) { return x.kind === k; }).length; }, W = [["A little low", n("flat"), "flat"], ["A little high", n("sharp"), "sharp"], ["A different note", n("note"), "note"], ["Left out", n("miss"), "miss"]], ok = n("ok"), P = R.parts, K = Object.keys(P).filter(function (k) { return P[k] != null; }).sort(function (a, b) { return P[b] - P[a]; }), hi = K[0], lo = K[K.length - 1], T = patTally(CA.ph), pt = T ? patRank(T)[0] : null, L = CA.ph.filter(function (q) { return q.X.length >= 2; }).slice().sort(function (a, b) { return a.r - b.r; }), M = { s: R.score, p: P, n: X.length, ok: ok, W: W, say: [], tips: [] };
     var top = W.slice().sort(function (a, b) { return b[1] - a[1]; })[0], cu = cvsCur(), was = cu && !cu.x.by && !cu.x.j ? sgcMine(cu.C).filter(function (y) { return y !== cu.x && y.s != null && (y.d || 0) < (cu.x.d || 0); }).slice(-1)[0] : null;
     M.say.push("You got " + ok + " of " + X.length + " notes in tune, and " + (K.length && P[hi] >= 60 ? "your best part is " + CVS_G[hi] + "." : "there's a clear way up from here."));
-    if (was) { var d = M.s - was.s; M.say.push(d > 0 ? "That's " + d + (d === 1 ? " point" : " points") + " up from " + was.n + "." : d < 0 ? "That's " + -d + (d === -1 ? " point" : " points") + " under " + was.n + ", which is normal from day to day." : "That's the same score as " + was.n + "."); }
+    if (was && was.v) { var d = M.s - was.s; M.say.push(d > 0 ? "That's " + d + (d === 1 ? " point" : " points") + " up from " + was.n + "." : d < 0 ? "That's " + -d + (d === -1 ? " point" : " points") + " under " + was.n + ", which is normal from day to day." : "That's the same score as " + was.n + "."); }
     if (K.length > 1 && P[lo] < 90) M.say.push("What holds the score back most is " + CVS_G[lo] + "."); if (top[1] >= 3 && ok < X.length * 0.9) M.say.push({ flat: "When you miss, it's mostly by singing a little low.", sharp: "When you miss, it's mostly by singing a little high.", note: "Most misses are a different note from theirs.", miss: "Most misses are notes you left out." }[top[2]]);
     /* the tips, the one that helps most first; one per subject */
     var tip = function (t, w, ex, go) { if (M.tips.length < 3) M.tips.push({ t: t, w: w, ex: ex && coEx(ex) >= 0 ? ex : null, go: go || null }); }, line = L[0] && L[0].r < 0.75 ? L[0] : null;
@@ -8708,7 +8708,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function pgLines(me, r, sr, lag, split) {
     if (me !== PGC.tok) return; PGC.busy = false; var I = r && r.info, S = { k: 0, who: "raw", slow: false, L: [], sco: null, fit: null, at: 0, split: split };
     if (I && !I.no && I.secs && I.secs.length) {
-      var o = ac.createBuffer(1, r.v.length, sr); o.copyToChannel(r.v, 0); S.fit = o; S.at = (r.lag || 0) - lag; S.sco = I.sco && cvsScore(); S.lone = I.sco && I.sco.score; S.miss = I.miss;
+      var o = ac.createBuffer(1, r.v.length, sr); o.copyToChannel(r.v, 0); S.fit = o; S.at = (r.lag || 0) - lag; S.sco = I.sco && cvsScore(); S.lone = I.sco && I.sco.score; S.lp = I.sco && I.sco.parts; S.lp = I.sco && I.sco.parts; S.miss = I.miss;
       I.secs.forEach(function (x) { if (x.rb - x.ra < 0.4) return; S.L.push({ ra: Math.max(0, x.ra), rb: Math.min(cpDur(), x.rb), a: x.a, b: x.b, late: x.late, key: I.key, sc: vfcScore(x), st: x.sco && x.sco.parts.steady }); });
     }
     if (!S.L.length) { S.fit = null; S.rough = true; (CP.worst || []).forEach(function (w) { var b = Math.min(cpDur(), w.t + w.len); S.L.push({ ra: w.t, rb: b, a: cpMap(w.t), b: cpMap(b), late: null, key: null, sc: Math.round(w.r * 100) }); }); }
@@ -20772,10 +20772,27 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function sgcFile(id) { var r = sgcRec(id); return r ? r.label || r.name.replace(/\.[^.]+$/, "") : (id || "").replace(/\|\d+$/, "").replace(/\.[^.]+$/, ""); }
   function sgcMake(o, n) { var id = "s" + o, C = SGC.d[id]; if (C && C.o === o) return C; if (C) id += "|" + Date.now().toString(36); var nm = n || sgcTidy(sgcFile(o)), i = 2, has = function (q) { return sgcAll().some(function (c) { return c.n === q; }); }, q = nm; while (has(q)) q = nm + " " + i++; return (SGC.d[id] = { id: id, n: q, o: o, b: "", c: [], at: Date.now() }); }
   /* the same yardstick for every cover, whatever the settings on the page: the app's song score, following the original's time */
+  /* how well the two lines agree when the cover is moved by k steps, over [i0, i1): the same note counts, and so does being silent together */
+  function sgcFit(A, B, k, i0, i1, st) {
+    var g = 0, n = 0, i, j, a, b, d; for (i = i0; i < i1; i += st) { j = i + k; a = A[i]; b = j >= 0 && j < B.length ? B[j] : null; if (a == null && b == null) continue; n++; if (a == null || b == null) continue; d = b - CP.key - a; d = Math.abs(d - 12 * Math.round(d / 12)); g += d < 0.4 ? 1 : d < 1.2 ? (1.2 - d) / 0.8 : 0; } return n ? g / n : 0;
+  }
+  /* timing, line-up first. Where a file starts isn't singing, so the whole cover is moved to where it fits best (G). Then each moment of the song is
+     compared a little earlier and later: how far it has to move to fit is how early or late I was there. L: [[seconds late, weight]] */
+  function sgcTime(A, B, L0) {
+    var h = CP.hop, R = Math.round(0.6 / h), best = -1, G = L0, k, i, L = [], W = Math.round(0.8 / h), M = Math.round(0.5 / h), st = 2; for (k = -R; k <= R; k += 2) { var f = sgcFit(A, B, L0 + k, 0, A.length, 6) - Math.abs(k) * h * 0.01; if (f > best) { best = f; G = L0 + k; } }
+    var hop = Math.round(0.25 / h); for (i = 0; i < A.length; i += hop) {
+      if (A[i] == null) continue; var a = Math.max(0, i - W), b = Math.min(A.length, i + W), mv = 0, q, z0 = null, zb = -1, zk = 0; /* a long note on its own fits anywhere: only a moment with a change in it says something about time */
+      for (q = a + 4; q < b; q += 4) if ((A[q] == null) !== (A[q - 4] == null) || A[q] != null && Math.abs(A[q] - A[q - 4]) > 0.7) mv++; if (!mv) continue;
+      for (k = -M; k <= M; k += st) { var z = sgcFit(A, B, G + k, a, b, 3); if (!k) z0 = z; if (z > zb + 1e-9 || Math.abs(z - zb) < 1e-9 && Math.abs(k) < Math.abs(zk)) { zb = z; zk = k; } } if (z0 == null) z0 = sgcFit(A, B, G, a, b, 3);
+      if (zb < 0.45) continue; if (zb - z0 < 0.045) zk = 0; L.push([zk * h, 1]);
+    }
+    /* one moment that jumps out between two that agree is a wobble or a turn, not timing */ L = L.map(function (x, q) { var u = L[q - 1], v = L[q + 1]; return [u && v ? Math.max(Math.min(u[0], x[0]), Math.min(Math.max(u[0], x[0]), v[0])) : x[0], 1]; });
+    if (L.length > 4) { var S = L.map(function (x) { return x[0]; }).sort(function (x, y) { return x - y; }), m = S[S.length >> 1]; L.forEach(function (x) { x[0] -= m; }); } return { G: G, L: L };
+  }
   function sgcScore() {
-    var A = CP.ta, B = CP.tb, h = CP.hop, L = Math.round(CP.lag / h), P = [], i, j; if (!A || !B) return null;
+    var A = CP.ta, B = CP.tb, h = CP.hop, P = [], i, j; if (!A || !B) return null; var T = sgcTime(A, B, Math.round(CP.lag / h)), L = T.G;
     for (i = 0; i < A.length; i++) { j = i + L; P.push({ t: i * h, x: j >= 0 && j < B.length && B[j] != null ? B[j] - CP.key : null, r: A[i], s: i * h }); }
-    return scoreTake(P, { kind: "song", oct: true, ref: function (t) { var q = A[Math.round(t / h)]; return q == null ? null : q; } });
+    return scoreTake(P, { kind: "song", oct: true, late: T.L.length >= 5 ? T.L : null, ref: function (t) { var q = A[Math.round(t / h)]; return q == null ? null : q; } });
   }
   function sgcLater() { clearTimeout(SGC.t); SGC.t = setTimeout(sgcNote, 450); }
   /* after a comparison, or a change to its timing or key: write the score on the song's card */
@@ -20786,7 +20803,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* a new original with the last song's cover still loaded, or the wrong file: ask first */
     if (!old && force !== true && (R.right || 0) < 0.4) { SGC.odd = true; SGC.cur = null; sgcNow(); return; }
     SGC.odd = false; C = C || sgcMake(a); var x = old; if (!x) { x = { id: b, n: "Cover " + (C.c.reduce(function (m, y) { var q = /^Cover (\d+)$/.exec(y.n); return Math.max(m, q ? +q[1] : 0); }, 0) + 1), d: Date.now() }; if (SGC.by && SGC.by.id === b) x.by = x.n = SGC.by.n; C.c.push(x); } SGC.by = null;
-    x.s = R.score; x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; x.k = CP.key; x.l = +CP.lag.toFixed(2); x.oc = $("cp-oct").checked ? 1 : 0; x.u = C.at = Date.now(); SGC.cur = [C.id, x.id]; sgcSave(); sgcNow(); if (CA.ph) { patSave(); caUI(); } sgcRender(); tgCheck(); splUI();
+    x.s = R.score; x.v = 2; /* 2: timing measured after lining up, moment by moment */ x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; x.k = CP.key; x.l = +CP.lag.toFixed(2); x.oc = $("cp-oct").checked ? 1 : 0; x.u = C.at = Date.now(); SGC.cur = [C.id, x.id]; sgcSave(); sgcNow(); if (CA.ph) { patSave(); caUI(); } sgcRender(); tgCheck(); splUI();
     /* a saved comparison or an old file: keep the sound with the others */
     [CP.a.file, CP.b.file].forEach(function (f) { fdbGet("recent", fileId(f)).then(function (h) { if (!h) recentRemember(f); }, function () {}); });
   }
@@ -20813,7 +20830,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     var P = sgcPrev(C, x), B = sgcBest(C), d = P ? x.s - P.s : 0, n = sgcMine(C).filter(function (y) { return y.s != null; }).length, D = P ? sgcDiff(x, P) : [[], []];
     h.appendChild(mk("b", "overflow-wrap:anywhere", C.n + " · " + x.n)); var sc = mk("div"); sc.innerHTML = scoHTML({ score: x.s, parts: x.p || {} }, "This cover"); h.appendChild(sc);
-    smallP(h, !P ? "Your first scored cover of this song. The next one shows up next to it." : (d > 0 ? "Up " + d + " from " + P.n + "." : d < 0 ? "Down " + -d + " from " + P.n + "." : "The same as " + P.n + ".") + (B === x && n > 1 && d ? " Your best one yet! 🎉" : B !== x ? " Your best is " + B.n + " with " + B.s + "." : ""), "margin:0");
+    smallP(h, !P ? "Your first scored cover of this song. The next one shows up next to it." : (d > 0 ? "Up " + d + " from " + P.n + "." : d < 0 ? "Down " + -d + " from " + P.n + "." : "The same as " + P.n + ".") + (B === x && n > 1 && d ? " Your best one yet! 🎉" : B !== x ? " Your best is " + B.n + " with " + B.s + "." : ""), "margin:0"); if (P && !P.v) smallP(h, P.n + " was scored before I fixed how timing is measured. Compare it again once, and the two are fair to put side by side.", "margin:0").id = "sg-oldv";
     [["Better than last time:", D[0], "var(--good)"], ["Slipped a bit:", D[1], "var(--warn)"]].forEach(function (k) { if (!k[1].length) return; var w = mk("div", "display:flex;flex-wrap:wrap;gap:6px;align-items:center"); smallP(w, k[0], "margin:0;flex:1 1 100%"); k[1].slice(0, 3).forEach(function (z) { var b = sgcBtn(fmt(z.a * 5) + "–" + fmt(z.b * 5), function () { cpGoSpot({ t: z.a * 5, len: (z.b - z.a) * 5, note: k[2] === "var(--good)" ? "better than last time" : "slipped since last time" }); $("cp-main").scrollIntoView({ block: "start", behavior: "smooth" }); }); b.style.borderLeft = "4px solid " + k[2]; w.appendChild(b); }); h.appendChild(w); });
     lvStep(h, x.s, x.p || {}, { cover: true });
     if (sgcRec(x.id)) h.appendChild(sgcBtn("🎧 Listen to it and edit the effects", function () { sgcStudio(C, x); }, "width:100%"));
