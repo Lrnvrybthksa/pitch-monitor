@@ -210,6 +210,17 @@ lined up. The mix remembers its cover (`cov`), so the next time the same mix ope
 
 The numbers are estimates: the mic, the room and leftover music in a file change them.
 
+## Best-of cover, goals, song plan, reminders
+
+* **🧩 Best-of cover:** with two or more covers of a song on this device, the song card can join the best take of each line into one cover. Tap another take to use it instead. Joined covers have their own row and never count as your best score.
+* **🎯 My goals** (Coach › Dashboard): pick a score, a note, a skill, a sound measure or days a week, and the bar fills up.
+* **📅 Plan one song** (Coach › Plans): 3 to 14 days, from the hard parts slowly to recording it, made from your last compared cover.
+* **⏰ Practice reminders** (Coach › Plans): a repeating Google Calendar event or an .ics file, so your calendar does the reminding. The app itself can only nudge you while it's open.
+
+## AI coach in the app (optional)
+
+On the website, Coach › Chat can talk to Claude with your own API key. It is off until you add one, and it's billed by use to your Claude Console account. The key is kept on the device under `pmx-ai`, never goes into backups or reports, and is only sent to `api.anthropic.com`. Each message carries your coach notes, plans, goals, song details and pasted lyrics, not recordings. `lib/anthropic-sdk.min.js` loads the first time it's needed. To rebuild it: bundle `export { default } from "@anthropic-ai/sdk"` with esbuild (`--format=iife --global-name=AnthropicSDK --platform=browser --minify`).
+
 ## The score
 
 Each take gets a score out of 100 from up to four parts: pitch, right notes, timing and steadiness (`scoreTake`). It's judged note by
@@ -347,3 +358,4 @@ The browser test needs Playwright (`npm install --no-save playwright && npx play
 
 - **AI vocal splitter** (optional, Song → "Finding the singer in a full song"): [Spleeter](https://github.com/deezer/spleeter) 2-stem vocals model by Deezer (MIT licence), converted to ONNX by the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project and downloaded from Hugging Face on first use; runs in the browser with [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT licence), loaded from jsDelivr.
 - **MP3 encoder**: wasm-media-encoders (MIT licence), see `lib/`.
+- **AI coach**: [@anthropic-ai/sdk](https://github.com/anthropics/anthropic-sdk-typescript) 1.25.0 (Apache 2.0), see `lib/`.
