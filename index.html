@@ -2170,7 +2170,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     setItem: function (k, v) { WHO.real.setItem(whoKey(k), v); }, removeItem: function (k) { WHO.real.removeItem(whoKey(k)); }, key: function (i) { return WHO.real.key(i); }, get length() { return WHO.real.length; }
   };
   var store = {
-    get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    /* something damaged (nothing at all, or a list where settings belong) counts as not saved, so the app always opens */
+    get: function (k, d) { try { var v = localStorage.getItem(k); if (v == null) return d; v = JSON.parse(v); return v == null || d && typeof d === "object" && (typeof v !== "object" || Array.isArray(v) !== Array.isArray(d)) ? d : v; } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
   var prefs = store.get("pm.prefs", {});
@@ -6996,7 +6997,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (!song.playing) return;
     ssSave(); try { thRecord(); } catch (e) {} if (IREC) irecStop(true); tkStop(); songAfter();
     ghostEnd();
-    song.offset = songTime(); song.playing = false; setTimeout(pwEnd, 0);
+    countStop(); if (!ac || ac.currentTime >= song.startAt) song.offset = songTime();   /* still counting in: stay where it was going to start */
+    song.playing = false; setTimeout(pwEnd, 0);
     try { song.node.onended = null; song.node.stop(); } catch (e) {}
     bkStop();
     nmStopNotes();
@@ -7008,7 +7010,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     try { if (ac && ac.state !== "running") ac.resume(); } catch (e) {}
     setTimeout(function () { if (song.playing && ac && ac.state !== "running") $("song-status").textContent = "Sound is blocked. Tap Pause, then Play again. On iPhone, also check the silent switch."; }, 800);
     ensureContext().then(function () {
-      if (song.offset >= song.dur - 0.1) song.offset = 0;
+      if (song.playing || !song.buf) return;   /* tapped twice before the sound was ready: one song is enough */
+      if (!(song.offset >= 0) || song.offset >= song.dur - 0.1) song.offset = 0;
       var n = ac.createBufferSource(), stf = song.stretch || 1; n.buffer = song.playBuf || song.buf; n.playbackRate.value = song.rate; n.connect(mxIn());
       if (song.loopOn && song.loopB > song.loopA) { if (song.offset >= song.loopB || song.offset < song.loopA - 0.05) song.offset = song.loopA; n.loop = true; n.loopStart = song.loopA * stf; n.loopEnd = song.loopB * stf; }
       n.onended = function () { if (song.node === n && song.playing) { ssSave(); if (!KG.on && !bhBusy()) stEnd(); try { thRecord(); } catch (e) {} setTimeout(function () { if (!SHW.on && !bhBusy() && !KG.on) coAfterSession("song"); }, 50); if (IREC) irecStop(true); ghostEnd(); song.playing = false; song.offset = 0; setTimeout(pwEnd, 0); $("song-play").textContent = "Play"; } };
@@ -9712,7 +9715,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function metClick(when, accent) {
     var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = accent ? 1600 : 1100; o.type = "square";
     g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(accent ? 0.25 : 0.15, when + 0.002); g.gain.exponentialRampToValueAtTime(0.0008, when + 0.05);
-    o.connect(g); g.connect(master()); o.start(when); o.stop(when + 0.06);
+    o.connect(g); g.connect(master()); o.start(when); o.stop(when + 0.06); return o;
   }
   function metStart() {
     if (MET.iv) return;
@@ -9803,11 +9806,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (song.playing) songPause();
     if (!running) startMic().then(function (ok) { if (ok) setTimeout(go, 400); }); else go();
   });
+  /* the clicks still to come, so Pause can take them back */
+  var CINQ = [];
+  function countStop() { CINQ.splice(0).forEach(function (o) { try { o.stop(); } catch (e) {} }); }
   function countIn() {
     var n = +(prefs.swCin || 0), go = SWCIN; SWCIN = false;
     if (!go || !n || !song.buf) return 0;
     metEnsureBeat("song"); var bpm = song.beat && song.beat.bpm ? song.beat.bpm : 100, P = 60 / bpm / (song.speed || 1), st = ac.currentTime + 0.1;
-    for (var k = 0; k < n * 4; k++) metClick(st + k * P, k % 4 === 0);
+    countStop(); for (var k = 0; k < n * 4; k++) CINQ.push(metClick(st + k * P, k % 4 === 0));
     return 0.07 + n * 4 * P;
   }
   function swGuideFill() {
@@ -11148,6 +11154,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     setTimeout(function () { try { rvRowsNow(); } finally { setTimeout(function () { btn.disabled = false; btn.textContent = old; }, 300); } }, 40);
   }
   function rvRowsNow() {
+    if (!rv) return;
     var cv = rvRowsCanvas(0, rv.dur, 0);
     if (!cv) { $("rv-foot").textContent = RV_FAIL; return; }
     $("rv-img").style.width = "100%"; $("rv-img").style.height = "auto"; $("rv-img").style.maxWidth = "100%";
@@ -13277,7 +13284,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     b.classList.toggle("lay-big", window.innerWidth >= 760);
     if (L === "wide") {
       if (!duo) { duo = document.createElement("div"); duo.id = "duo"; }
-      if (card.parentNode !== duo || tc.parentNode !== duo) { card.parentNode.insertBefore(duo, card); duo.appendChild(card); duo.appendChild(tc); }
+      if (card.parentNode !== duo || tc.parentNode !== duo) { if (card.parentNode !== duo) card.parentNode.insertBefore(duo, card); duo.appendChild(card); duo.appendChild(tc); }
       if (duo.nextElementSibling !== tg) duo.parentNode.insertBefore(tg, duo.nextSibling);
       if (sw("charttop") && kb.previousElementSibling !== tg) tg.parentNode.insertBefore(kb, tg.nextSibling);
     } else if (duo && duo.parentNode) {
@@ -18051,6 +18058,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     audioMode("play-and-record");
     return ensureContext().then(micOpen).then(function (s) {
       stream = s; srcNode = ac.createMediaStreamSource(s); srcNode.connect(analyser);
+      /* the mic went away (unplugged, or another app took it): stop and say so, and keep what was sung */
+      s.getAudioTracks().forEach(function (k) { k.addEventListener("ended", function () { if (stream !== s || !running) return; if (song.playing) songPause(); stopAll(); toast("The microphone stopped, so I stopped listening. Check it's plugged in and no other app is using it, then tap Start listening."); }); });
       begin(); recStart(s); return true;
     }).then(null, function (e) { micError(e); return false; });
   }
@@ -22844,6 +22853,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       if (wk) { node = new AudioWorkletNode(ac, "pm-tap", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { hop: 2048 } }); node.port.onmessage = function (e) { got(e.data.x, e.data.f); }; }
       else { node = ac.createScriptProcessor(4096, 1, 1); node.onaudioprocess = function (e) { got(e.inputBuffer.getChannelData(0).slice(), Math.round(ac.currentTime * ac.sampleRate)); }; }
       R2.node = node; R2.mute = mute; src.connect(node); node.connect(mute); mute.connect(ac.destination);
+      str.getAudioTracks().forEach(function (k) { k.addEventListener("ended", function () { if (VF.rec !== R2) return; vfRecStop(); toast("The microphone stopped, so I stopped recording. What you sang until then is kept."); }); });
       VF.busy = false; VF.rec = R2; R2.J = J; R2.from = J ? Math.max(0, J.a - 3) : L.length ? (VF.pos >= vfDur() - 0.5 ? 0 : VF.pos) : 0; if (wk) node.port.postMessage({ on: true });
       R2.t0 = L.length ? vfStart(R2.from, L, J ? 0.25 + Math.max(0, 3 - J.a) : 0.25, J ? { raw: true, hush: [[J.fix].concat(vfKids(J.fix)), J.a, J.b] } : { raw: true }) : ac.currentTime; R2.over = L.length > 0; vfUI();
       if (!J) vfMsg(L.length ? "Recording. Sing along; tap Stop recording when you're done." : "Recording. Tap Stop recording when you're done.");
