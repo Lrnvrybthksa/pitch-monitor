@@ -113,6 +113,8 @@ the coach's plan uses the worst one.
 
 **Sheet music** (Sing › Song, `smu*`): a MusicXML (.musicxml, .xml, .mxl) or MIDI file becomes a voice line on the chart, with its words timed and the other parts (or chord symbols, or a click) as the backing track, one bar of count-in, repeats and endings played out. A PDF opens above the song to read, scrolls roughly with it, and stays with that song (database `pitchy-sheets`, this device only). PDFs are only shown, not turned into notes. PDF reader: pdf.js 3.11 in `lib/` (Apache 2.0), loaded the first time a PDF is opened.
 
+**Session strain** (`ssn*`, `CO.ss`): 1 to 10 for a whole sitting (a 30 minute break starts a new one), in the debrief card after 2 minutes of singing and in full on Coach › Overview. Up to 4.5 points for how long, high and loud, 1.5 for a big share of high notes, 3.5 for signs of strain from Ease up. You can add your own 1 to 10; after 3 rated sessions the app's number shifts toward yours by up to 2. A guess from sound, not medical.
+
 **Pinpoint** (Compare, and on each of the coach's lines): lists the notes in a spot that were left out, wrong, or over 25¢ off (`ppFind`), and plays only
 that moment back to back, the original's then mine, with a close-up of both pitch lines. Slow, a wider cut, the note on piano, and going through all of them are options.
 
@@ -341,6 +343,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
 - `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
 - `tests/sheet.test.js`: sheet music from MusicXML, MIDI and PDF.
+- `tests/strain.test.js`: session strain, 1 to 10.
 - `tests/sixmore.test.js`: Tell the story, Sing and play, Play with timing, Cold start, Keep going, Quiet practice.
 - `tests/sixcoach.test.js`: By heart, Ease up, the high note ladder, the switch plan, mic control and own fills.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
