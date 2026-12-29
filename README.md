@@ -247,7 +247,7 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 **Why this score?** (Compare › Results, under the score). Where the missing points went, part by part, and the lines that cost the most. Each line's points come from scoring the cover again as if that line matched the original (`whyRun`). Tests: `tests/whyscore.test.js`.
 
-**Scoring rules, version 3** (`SGV`, `x.v`). Parts marked as my own version don't count (`sgcRef`), and a late reading only counts when it lasts about a second or covers a whole short line, so echo isn't lateness (`sgcTime`). `x.m` remembers which parts a score left out; covers with older rules or other marks can be updated under My songs.
+**Scoring rules, version 3** (`SCRV`, `x.v`). Parts marked as my own version don't count (`sgcRef`), and a late reading only counts when it lasts about a second or covers a whole short line, so echo isn't lateness (`sgcTime`). `x.m` remembers which parts a score left out; covers with older rules or other marks can be updated under My songs.
 
 **Vibrato trainer** (Compare › Fix). The singer's wave on each long note next to yours, with speed and width, and **Match it** listens live until yours is close for 0.8 s. Style only, never part of the score. Tests: `tests/missednotes.test.js`.
 
