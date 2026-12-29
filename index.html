@@ -784,6 +784,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button type="button" class="ghost" id="sgm-auto">Find the sections for me</button><button type="button" class="ghost" id="sgm-add">Add a marker here</button><button type="button" class="ghost" id="sgm-coach" style="font-weight:700;border-color:var(--accent, var(--good))">Coach me</button></div>
       <datalist id="sgm-names"><option value="Intro"><option value="Verse"><option value="Pre-chorus"><option value="Chorus"><option value="Bridge"><option value="Solo"><option value="Tag"><option value="Outro"><option value="Part"></datalist>
       <div id="sgm-sel" class="small"></div>
+      <div id="lad-box" hidden role="status" style="border:1px solid var(--accent);border-radius:12px;padding:10px;margin-top:8px"></div>
       <p class="small" id="sgm-msg" style="margin:6px 0 0"></p>
       <div id="sgm-out"></div>
       <div id="sgm-hist"></div>
@@ -796,6 +797,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         <p class="small" id="ask-msg" role="status" style="margin:0"></p>
       </div></details>
     </div></details>
+    <details class="builder fold" id="rdy-box" hidden style="margin:0"><summary><b>Ready to record?</b></summary><div id="rdy-in" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div></details>
     <details class="builder fold" id="lr-box" hidden style="margin:0"><summary><b>Learn the song</b></summary><div style="margin-top:8px">
       <label class="check" style="margin:0"><input type="checkbox" id="lr-cr"> Call and response: listen to a line, then sing it back while the song goes silent</label>
       <label class="check" style="margin:0"><input type="checkbox" id="lr-fade"> Fade the singer out a little more each loop</label>
@@ -3836,11 +3838,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function exBegin(auto) {
     if (RNR && RNR.on) rnrStop("");
     var def = curDef(), rootM = +rootSel.value;
-    if (auto !== true) { ex.repDir = 1; ex.repN = 0; if ($("ex-rep").value === "coach" && CO.set.ad && !def.abs && !def.custom && !def.ear) { var cr = coRoot(def); if ([].some.call(rootSel.options, function (o) { return +o.value === cr; })) { rootSel.value = String(cr); rootM = cr; } } }
+    if (auto !== true) { ex.repDir = 1; ex.repN = 0; if ($("ex-rep").value === "coach" && CO.set.ad && !def.abs && !def.custom && !def.ear) { var cr = coRoot(def) + rcpUp(def); if ([].some.call(rootSel.options, function (o) { return +o.value === cr; })) { rootSel.value = String(cr); rootM = cr; } } }
     COS.run = {}; ex.heard = 0; if (auto !== true) ex.micSaid = 0;
     clearTimeout(ex.repT); ex.repT = 0; ex.wait = null;
     ex.def = def; ex.kind = def.glide ? "glide" : "steps"; ex.root = rootM; ex.past = [];
-    ex.hold = (def.hold || 0.7) * ((player === "guitar" || player === "bass") && def.hold > 0.45 ? 0.55 : 1);
+    ex.hold = (def.hold || 0.7) * ((player === "guitar" || player === "bass") && def.hold > 0.45 ? 0.55 : 1) * (DP.on && ex.pace || 1);
     var em = $("ex-mode").value; prefs.exMode = em; prefs.exRep = $("ex-rep").value; savePrefs();
     ex.beatsMul = 1;
     if (em === "long") { ex.hold *= 2; ex.beatsMul = 2; }
@@ -7774,7 +7776,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     songPause();   /* first, so the last take's scores are saved under the song that was playing */
     if (file && file.name) { song.gname = file.name.replace(/\.[^.]+$/, ""); song.file = file; setTimeout(lyLoad, 0); recentRemember(file); ghostLoad(); ssReset(); }
     var st = $("song-status");
-    songPause(); song.buf = null; song.track = null; song.beat = null; PW.S = PW.res = null; $("pw-box").hidden = $("own-box").hidden = true; $("song-player").hidden = true; $("song-prac").hidden = true; $("sw-box").hidden = true; $("lr-box").hidden = true; $("nm-box").hidden = true; song.mainTrack = song.alt = song.altStem = null; lrReset(); bkClear();
+    songPause(); song.buf = null; song.track = null; song.beat = null; PW.S = PW.res = null; $("pw-box").hidden = $("own-box").hidden = true; $("song-player").hidden = true; $("song-prac").hidden = true; $("sw-box").hidden = true; $("lr-box").hidden = $("rdy-box").hidden = true; ladStop(); $("nm-box").hidden = true; song.mainTrack = song.alt = song.altStem = null; lrReset(); bkClear();
     song.job++; song.busy = song.want = false; song.part = null; if (STR.nd) strHush(); STR.S = null; $("str-song").hidden = true; song.shift = 0; song.playBuf = null; song.rate = 1; song.speed = 1; song.stretch = 1; song.loopOn = false; song.loopA = 0; song.loopB = 0; if ($("lp-speed")) { $("lp-speed").value = "1"; $("lp-on").checked = false; lpShow(); } $("song-shift").hidden = true; $("shift-lbl").textContent = "Original key";
     st.textContent = "Reading the file…";
     ensureContext().then(function () { return file.arrayBuffer(); })
@@ -7785,7 +7787,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
           var sid = fileId(file), sl = sid ? strFind(cpTidy(r.track, r.hop).t, r.hop) : []; STR.S = { id: sid, T: r.track, L: sl, h: r.hop, buf: b, name: label || file.name }; song.buf = b; song.track = strCut(r.track, sid, r.hop, sl, null); song.hop = r.hop; song.conf = r.conf; $("pm-box").hidden = false; $("pm-out").hidden = true; song.dur = b.duration; song.offset = 0;
           var pts = [], voicedN = 0;
           song.track.forEach(function (m, i) { pts.push({ t: i * r.hop * 1000 + 40, m: m, g: true, r: null }); if (m != null) voicedN++; });
-          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("lr-box").hidden = false; try { sgmLoad(); } catch (e) {} smuLoaded(); $("own-box").hidden = false; ownRender(); setTimeout(pwLoad, 0); $("ap-box").hidden = false; $("song-oct").hidden = false; SOCT.n = 0; SOCT.cnt = []; SOCT.asked = false; $("soct-lbl").textContent = "As found"; $("ly-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
+          $("song-seek").max = b.duration; $("song-seek").value = 0; $("song-player").hidden = false; $("song-prac").hidden = false; $("sw-box").hidden = false; $("lr-box").hidden = $("rdy-box").hidden = false; if ($("rdy-box").open) setTimeout(rdyUI, 0); try { sgmLoad(); } catch (e) {} smuLoaded(); $("own-box").hidden = false; ownRender(); setTimeout(pwLoad, 0); $("ap-box").hidden = false; $("song-oct").hidden = false; SOCT.n = 0; SOCT.cnt = []; SOCT.asked = false; $("soct-lbl").textContent = "As found"; $("ly-box").hidden = false; $("sp-msg").hidden = false; $("song-shift").hidden = false; $("lp-box").hidden = false; $("mx-box").hidden = false; $("bt-box").hidden = false; $("song-guide").hidden = false; mxStereo(b); cvReset(); CV.name = label || file.name;
           if (!voicedN) { st.textContent = "I couldn't find a clear single voice in that file. If it's an instrument or chords, use Notes and chords below."; song.track = null; }
           else {
             st.textContent = "Charted " + (label || file.name) + ". The note map below shows the notes it found. Tap 🎤 Sing it to sing along with headphones, or Play just to listen." + (AIS.fell ? " (The AI vocal splitter couldn't load, maybe no internet, so the quick vocal focus was used.)" : ""); AIS.fell = false;
@@ -10092,7 +10094,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
 
   /* Stretch audio in time without changing its pitch (WSOLA). Played back faster or slower by the same
      factor, the result keeps the original length and comes out transposed. */
-  function stretchMono(x, a, onProgress) {
+  /* o.soft: small turns with rests between them, for work done ahead while something else is going on. o.drop: nobody needs it any more */
+  function stretchMono(x, a, onProgress, o) {
     var N = 2048, Hs = 1024, D = 384, len = x.length, outLen = Math.floor(len * a), y = new Float32Array(outLen + N), win = new Float32Array(N), i;
     for (i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
     for (i = 0; i < N && i < len; i++) y[i] = x[i] * win[i];
@@ -10101,7 +10104,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       (function chunk() {
         var t0 = performance.now();
         for (; k < frames; k++) {
-          if (!(k & 7) && performance.now() - t0 > 16) break;   /* short turns, so the page stays smooth meanwhile */
+          if (!(k & 7) && performance.now() - t0 > (o && o.soft ? 5 : 16)) break;   /* short turns, so the page stays smooth meanwhile */
           var ideal = Math.round(k * Hs / a), ts = prev + Hs, best = 0, bestV = -Infinity;
           if (ts + N / 2 < len) {
             for (var d = -D; d <= D; d += 4) {
@@ -10117,11 +10120,25 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
           for (i = 0; i < N && prev + i < len; i++) y[o + i] += x[prev + i] * win[i];
         }
         onProgress(frames ? k / frames : 1);
-        if (k < frames) setTimeout(chunk, 0); else resolve(y.subarray(0, outLen));
+        if (o && o.drop && o.drop()) return; if (k < frames) setTimeout(chunk, o && o.soft ? 12 : 0); else resolve(y.subarray(0, outLen));
       })();
     });
   }
   function songFits() { return !song.part || song.loopOn && song.loopB > song.loopA && song.loopA >= song.part[0] && song.loopB <= song.part[1]; }
+  /* the part of the song that gets worked on for a loop: the loop and 2 seconds around it. Null: the loop is most of the song */
+  function songPart(a, b) { return b > a && b - a < song.dur * 0.6 ? [Math.max(0, a - 2), Math.min(song.dur, b + 2)] : null; }
+  function songCut(b, off, part) { var m = Math.abs(off), i0 = clamp(Math.floor((part[0] - off - m) * b.sampleRate), 0, b.length), i1 = clamp(Math.ceil((part[1] - off + m) * b.sampleRate), i0, b.length), x = new Float32Array(i1 - i0), c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : c0; for (var i = i0; i < i1; i++) x[i - i0] = (c0[i] + c1[i]) * 0.5; return { b: b, x: x, i: i0 }; }
+  /* slowed or shifted parts, the newest 4: { k: which, b: the song, tr: backing sounds, L: finished pieces, soft, on: progress, p: promise }. Only the pieces are kept, so they stay small */
+  var SPRE = [];
+  function songMade(n, spd, part, soft) {
+    var b = song.buf, tr = BKT.tracks.map(function (t) { return t.buf; }), off = (prefs.bkOff || 0) / 1000, k = [n, spd, part[0].toFixed(2), part[1].toFixed(2), off].join(), r = Math.pow(2, n / 12);
+    SPRE = SPRE.filter(function (x) { return x.b === b; }); var E = SPRE.filter(function (x) { return x.k === k && x.tr.length === tr.length && x.tr.every(function (q, i) { return q === tr[i]; }); })[0]; if (E) { if (!soft) E.soft = false; return E; }
+    E = { k: k, b: b, tr: tr, L: [], q: r / spd, soft: !!soft, on: null, ok: false, drop: function () { return song.buf !== b || SPRE.indexOf(E) < 0; } }; SPRE.push(E); if (SPRE.length > 4) SPRE.shift();
+    E.p = [b].concat(tr).reduce(function (P, bb, j) { return P.then(function () { var c = songCut(bb, j ? off : 0, part); return stretchMono(c.x, E.q, function (f) { if (E.on) E.on((j + f) / (tr.length + 1)); }, E).then(function (y) { E.L.push({ b: bb, y: y, i: c.i }); }); }); }, Promise.resolve()).then(function () { E.ok = true; }); return E;
+  }
+  function songBack(o, q) { var B = ac.createBuffer(1, Math.max(1, Math.floor(o.b.length * q)), o.b.sampleRate), at = Math.min(B.length, Math.round(o.i * q)); B.getChannelData(0).set(o.y.subarray(0, B.length - at), at); return B; }
+  /* get a part ready before it's needed, quietly */
+  function songPrep(a, b, spd) { if (!song.buf || !song.track || spd === 1 && !song.shift) return null; var P = songPart(Math.max(0, a), Math.min(song.dur, b)); return P ? songMade(song.shift || 0, spd, P, true) : null; }
   function songShift(n) {
     if (!song.buf) return;
     n = clamp(n, -12, 12);
@@ -10134,24 +10151,26 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       if (song.want) { song.want = false; songPlay(); }
     }
     var spd = song.speed || 1;
-    /* a short loop: only that part (and 2 seconds around it) is worked on, so practice starts sooner */
-    if (song.loopOn && song.loopB > song.loopA && song.loopB - song.loopA < song.dur * 0.6) part = [Math.max(0, song.loopA - 2), Math.min(song.dur, song.loopB + 2)];
+    if (song.loopOn && song.loopB > song.loopA) part = songPart(song.loopA, song.loopB);
     if (n === 0 && spd === 1) { song.playBuf = song.buf; song.rate = 1; song.stretch = 1; BKT.tracks.forEach(function (t) { t.playBuf = t.buf; }); done(); return; }
     var b = song.buf, r = Math.pow(2, n / 12);
-    var cut = function (b, off) { var m = part ? Math.abs(off) : 0, i0 = part ? clamp(Math.floor((part[0] - off - m) * b.sampleRate), 0, b.length) : 0, i1 = part ? clamp(Math.ceil((part[1] - off + m) * b.sampleRate), i0, b.length) : b.length, x = new Float32Array(i1 - i0), c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : c0; for (var i = i0; i < i1; i++) x[i - i0] = (c0[i] + c1[i]) * 0.5; return { x: x, i: i0 }; };
-    var back = function (b, y, i0) { var B = ac.createBuffer(1, Math.max(1, Math.floor(b.length * r / spd)), b.sampleRate), at = Math.min(B.length, Math.round(i0 * r / spd)); B.getChannelData(0).set(y.subarray(0, B.length - at), at); return B; }, mono = cut(b, 0);
+    if (part) {
+      var E = songMade(n, spd, part, false); if (!E.ok) { lbl.textContent = "Working…"; E.on = function (f) { if (job === song.job) progSay(st, spd !== 1 && n === 0 ? "Slowing it down…" : "Shifting the pitch…", f); }; }
+      E.p.then(function () { if (job !== song.job) return; song.playBuf = songBack(E.L[0], E.q); song.rate = r; song.stretch = E.q; BKT.tracks.forEach(function (t, i) { if (E.L[i + 1]) t.playBuf = songBack(E.L[i + 1], E.q); }); done(); }); return;
+    }
+    var mix = function (b) { var c0 = b.getChannelData(0), c1 = b.numberOfChannels > 1 ? b.getChannelData(1) : c0, x = new Float32Array(b.length); for (var i = 0; i < x.length; i++) x[i] = (c0[i] + c1[i]) * 0.5; return { b: b, x: x, i: 0 }; }, back = function (b, y) { return songBack({ b: b, y: y, i: 0 }, r / spd); }, mono = mix(b);
     lbl.textContent = "Working…";
     stretchMono(mono.x, r / spd, function (p) { if (job === song.job) progSay(st, spd !== 1 && n === 0 ? "Slowing it down…" : "Shifting the pitch…", p); }).then(function (y) {
       if (job !== song.job) return;
-      song.playBuf = back(b, y, mono.i); song.rate = r; song.stretch = r / spd;
+      song.playBuf = back(b, y); song.rate = r; song.stretch = r / spd;
       var tl = BKT.tracks.slice();
       (function nextT(j) {
         if (job !== song.job) return;
         if (j >= tl.length) { done(); return; }
-        var bb = tl[j].buf, bm = cut(bb, (prefs.bkOff || 0) / 1000);
+        var bb = tl[j].buf, bm = mix(bb);
         stretchMono(bm.x, r / spd, function (p) { if (job === song.job) progSay(st, "Doing the same to backing track " + (j + 1) + (tl.length > 1 ? " of " + tl.length : "") + "…", p); }).then(function (y2) {
           if (job !== song.job) return;
-          tl[j].playBuf = back(bb, y2, bm.i); nextT(j + 1);
+          tl[j].playBuf = back(bb, y2); nextT(j + 1);
         });
       })(0);
     });
@@ -19108,13 +19127,12 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (!song.buf) return;
     var t = songTime(), C = LR.cr;
     if (C.on) {
-      if (!song.playing) { if (C.mute) { C.mute = false; } }
-      else {
-        var ph = songPhrases(), P = ph[C.k];
+      if (song.playing) {
+        var ph = C.L || songPhrases(), P = ph[C.k]; C.mute = C.phase === "sing";
         while (P && C.phase === "listen" && t > P.b + 2) { C.k++; P = ph[C.k]; }
         if (P) {
-          if (C.phase === "listen" && t >= P.b + 0.15) { C.phase = "sing"; C.mute = true; songPause(); song.offset = Math.max(0, P.a - 0.4); songPlay(); lrMsg("🎤 Your turn: sing line " + (C.k + 1) + " back (the song is silent)."); }
-          else if (C.phase === "sing" && t >= P.b + 0.2) { C.phase = "listen"; C.mute = false; C.k++; lrMsg("👂 Listen to line " + (C.k + 1) + "…"); }
+          if (C.phase === "listen" && t >= P.b + 0.15) { C.phase = "sing"; C.mute = true; C.since = Date.now(); songPause(); song.offset = Math.max(0, P.a - 0.4); songPlay(); lrMsg("🎤 Your turn: sing line " + (C.k + 1) + " back (the song is silent)."); if (C.L) ecSay("🎤 Your turn: sing line " + (C.k + 1) + " of " + ph.length); }
+          else if (C.phase === "sing" && t >= P.b + 0.2 + songLag()) { C.phase = "listen"; C.mute = false; if (C.L) { ecLine(P); return; } C.k++; lrMsg("👂 Listen to line " + (C.k + 1) + "…"); }
         }
       }
     }
@@ -19124,7 +19142,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       F.lastT = t;
     }
   }
-  function lrCrOff() { var C = LR.cr; C.on = false; C.mute = false; if ($("lr-cr")) $("lr-cr").checked = false; }
+  function lrCrOff() { var C = LR.cr; C.on = false; C.mute = false; C.L = null; if ($("lr-cr")) $("lr-cr").checked = false; }
   /* fast runs from the note map: 4+ quick notes in a row */
   function songRuns() {
     var N = NM.notes || [], out = [], cur = [];
@@ -19298,6 +19316,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     chip(row, "▶ Play", function () { sgmSeek(s.a, true); });
     chip(row, "Loop it", function () { lrLoop(s.a, s.b, 0, sgmLabel(i)); sgmDraw(); });
     chip(row, "Loop at 75%", function () { lrLoop(s.a, s.b, 0.75, sgmLabel(i)); sgmDraw(); });
+    chip(row, "🪜 Speed ladder", function () { ladGo(s.a, s.b, sgmLabel(i)); sgmDraw(); }); chip(row, "🔁 Echo it", function () { ecGo(s.a, s.b, sgmLabel(i)); });
     if (i > 0) chip(row, "Remove the marker before it", function () { SGM.secs[i - 1].b = s.b; SGM.secs.splice(i, 1); SGM.sel = i - 1; SGM.coach = null; sgmSet(SGM.secs, true); });
     sgmCompact(row); box.appendChild(row);
   }
@@ -19586,7 +19605,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   (function () {
     $("lr-cr").addEventListener("change", function () {
-      var C = LR.cr; C.on = this.checked; C.mute = false; C.phase = "listen";
+      ladStop(); var C = LR.cr; C.on = this.checked; C.mute = false; C.L = null; C.phase = "listen";
       if (!C.on) { lrMsg("Call and response off."); return; }
       if (!song.track) { lrMsg("Load a song first."); this.checked = C.on = false; return; }
       var ph = songPhrases(), t = songTime(); C.k = 0; while (ph[C.k] && ph[C.k].b < t) C.k++;
@@ -23247,9 +23266,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     else if (k === "pm.earBest") both(function (n) { A[n] = Math.max(+A[n] || 0, +B[n] || 0); }); else if (/^pm\.heat/.test(k)) both(function (n) { if (B[n] && A[n] && B[n][0] > A[n][0]) A[n] = B[n]; }); else if (k === "pm.daily") both(function (n) { if (B[n] && A[n] && (B[n].min || 0) > (A[n].min || 0)) A[n] = B[n]; });
     else if (k === "pm-lyrics" || k === "pm.maps" || guest && k === "pm.days") both(); else if (k === "pm.people") A = join(A, B, function (x) { return x && x.id; });
     else if (k === "pm.coach" && obj(A) && obj(B)) {
-      if (!(A.eh || []).length && !(A.db || []).length && !Object.keys(A.n || {}).length && !(A.fin || []).length && !A.finb && !(A.rcl || []).length && !Object.keys(A.rcr || {}).length) return b;
+      if (!(A.eh || []).length && !(A.db || []).length && !Object.keys(A.n || {}).length && !(A.fin || []).length && !A.finb && !(A.rcl || []).length && !Object.keys(A.rcr || {}).length && !Object.keys(A.rcu || {}).length) return b;
       plMix(A, plClean(plOf(B, who || "old-backup")), DEV.id);
-      /* how much I like each recipe: the newest answer counts */ if (obj(B.rcr)) { A.rcr = obj(A.rcr) ? A.rcr : {}; Object.keys(B.rcr).forEach(function (q) { if (!A.rcr[q] || (B.rcr[q].at || 0) > (A.rcr[q].at || 0)) A.rcr[q] = B.rcr[q]; }); }
+      /* how much I like each recipe, and my own recipes: the newest one counts */ ["rcr", "rcu"].forEach(function (f) { if (!obj(B[f])) return; if (!obj(A[f])) A[f] = {}; Object.keys(B[f]).forEach(function (q) { if (obj(B[f][q]) && (!A[f][q] || (B[f][q].at || 0) > (A[f][q].at || 0))) A[f][q] = B[f][q]; }); }); if (obj(B.wkm) && (!obj(A.wkm) || B.wkm.w > A.wkm.w || B.wkm.w === A.wkm.w && B.wkm.at > A.wkm.at)) A.wkm = B.wkm;
       [["db", 20], ["rt", 20], ["tn", 1e3], ["notes", 60], ["wr", 300], ["pf", 60], ["sf", 300], ["cam", 60], ["pb", 60], ["lt", 60], ["rcl", 300]].forEach(function (q) { A[q[0]] = join(A[q[0]] || [], B[q[0]] || []).slice(-q[1]); });
       A.letters = join(A.letters || [], B.letters || [], function (x) { return x.wk; }).slice(-12); A.goals = join(A.goals || [], B.goals || [], function (x) { return x.key; }); 
       finMix(A, B); A.pw = A.pw || {}; Object.keys(B.pw || {}).forEach(function (n) { A.pw[n] = join(A.pw[n] || [], B.pw[n] || []).slice(-20); });
@@ -23426,10 +23445,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (CO.pbo && CO.pbo.dp && !S.pb && !S.some(function (x) { return x.qp; })) { S.pb = 1; rtnRun("Posture first", pbSteps(["head"]), function () { pbLog("Posture first"); dpStart(S); }); return; }
     /* iPads only let a page talk if it first spoke during a tap */
     try { if (CO.set.say !== "off" && window.speechSynthesis) { var u0 = new SpeechSynthesisUtterance(" "); u0.volume = 0; window.speechSynthesis.speak(u0); } } catch (e) {}
-    var go = function () { if (!S.rc) meStart(S); rcpStart(S); DP.on = true; DP.t0 = Date.now(); DP.steps = S.map(function (x) { return Object.assign({ used: 0 }, x); }); DP.rep = $("ex-rep").value; dpBar(); clearInterval(DP.iv); DP.iv = setInterval(dpTick, 250); dpGo(0); };
+    var go = function () { if (!S.rc) meStart(S); rcpStart(S); DP.on = true; DP.t0 = Date.now(); DP.steps = pgvInto(S).map(function (x) { return Object.assign({ used: 0 }, x); }); DP.pg = null; DP.ahead = null; DP.rep = $("ex-rep").value; dpBar(); clearInterval(DP.iv); DP.iv = setInterval(dpTick, 250); dpGo(0); };
     if (running) go(); else startMic().then(function (ok) { if (ok) go(); else toast(msg.textContent || "I need the microphone to hear you practise."); });
   }
-  function stopPlaying() { try { vsStop(); bstStop(); sdxStop(); etyStop(); if (WT.run) wdStop(); sayStop(); if (BR.on) brStop(false); exStop(); songPause(); if (GV.on) gvStop(); } catch (e) {} }
+  function stopPlaying() { try { vsStop(); bstStop(); sdxStop(); etyStop(); if (WT.run) wdStop(); sayStop(); if (BR.on) brStop(false); exStop(); songPause(); if (GV.on) gvStop(); ladStop(); if (LR.cr.L) lrCrOff(); pgvDrop(); } catch (e) {} }
   function dpBar() {
     var el = $("dp-bar"); if (el) el.remove(); el = document.createElement("div"); el.id = "dp-bar";
     el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:58;width:min(560px,calc(100vw - 16px));background:var(--bg);color:var(--text);border:2px solid var(--accent);border-radius:14px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.45)";
@@ -23442,11 +23461,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     $("dp-stop").addEventListener("click", function () { dpEnd(false); });
   }
   function dpGo(i) {
-    var st = DP.steps[i], tok = ++DP.run; stopPlaying(); DP.live = false; if (!st) { dpEnd(true); return; }
+    var st = DP.steps[i], tok = ++DP.run; stopPlaying(); DP.live = false; ex.pace = st && st.pace || 1; ex.up = st && st.up || 0; if (!st) { dpEnd(true); return; }
     DP.i = i; DP.half = st.used >= st.s / 2; $("dp-pause").textContent = "Pause"; $("dp-t").textContent = (i + 1) + "/" + DP.steps.length + " · " + st.n; dpPaint(); $("dp-tw").textContent = st.tw ? "🎲 " + st.tw : ""; $("dp-tw").hidden = !st.tw;
     var ok = function () { return DP.on && tok === DP.run; };
     /* the coach says what's next, then it starts */
-    var intro = st.said ? Promise.resolve() : say((i ? "Next: " : "Let's go. First: ") + st.n.replace(/ \(.*?\)/g, "").replace(/ · .*/, "") + ". " + (st.k === "song" ? st.tw || "Slow first, then full speed." : (st.why || "") + (st.tw ? " " + st.tw : ""))); st.said = true;
+    var intro = st.said ? Promise.resolve() : say((i ? "Next: " : "Let's go. First: ") + st.n.replace(/ \(.*?\)/g, "").replace(/ · .*/, "") + ". " + (st.k === "rec" ? st.why : st.k === "song" ? st.tw || (st.sm ? st.why : "Slow first, then full speed.") : (st.why || "") + (st.tw ? " " + st.tw : ""))); st.said = true;
     if (st.k === "ex" || st.k === "br" || st.k === "tab") {
       $("dp-s").textContent = "Get ready…"; if (st.k === "br") brOpen(st.id); else if (st.k === "tab") { goTab(st.m); if (st.sk) SK.cur = st.sk; if (st.cot) coTab(st.cot); }
       intro.then(function () {
@@ -23460,7 +23479,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     goTab("song"); $("dp-s").textContent = "Opening the song…";
     var ready2 = function () { return song.track && SGM.key === st.key && !$("song-player").hidden; }, t0 = performance.now();
     if (st.full) DP.half = true;
-    var play = function () { intro.then(function () { if (!ok()) return; lrLoop(st.a, st.b, DP.half ? 1 : 0.75, st.n); DP.at = performance.now(); DP.live = true; }); };
+    var play = function () { intro.then(function () { if (!ok()) return; if (st.k === "rec") pgvGo(st); else if (st.sm === "lad") ladGo(st.a, st.b, st.n, st.sp); else if (st.sm === "echo") ecGo(st.a, st.b, st.n); else lrLoop(st.a, st.b, DP.half ? 1 : st.sp || 0.75, st.n); DP.at = performance.now(); DP.live = true; }); };
     if (ready2()) { play(); return; }
     recentFile(st.key).then(function (f) {
       if (!ok()) return; songLoadFile(f);
@@ -23472,21 +23491,24 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function dpPaint() {
     var st = DP.steps[DP.i], left = Math.max(0, Math.ceil(st.s - st.used)), next = DP.steps[DP.i + 1];
     $("dp-f").style.width = Math.min(100, st.used / st.s * 100) + "%";
-    $("dp-s").textContent = fmt(left) + " left" + (st.k === "song" ? (DP.half ? " · full speed" : " · slow (75%)") : "") + (next && left <= 10 ? " · next: " + next.n : "");
+    $("dp-s").textContent = fmt(left) + " left" + (st.k === "rec" ? " · 🔴 recording you" : st.sm === "lad" ? " · 🪜 " + Math.round((LAD ? LAD.sp : st.sp || 0.7) * 100) + "%" : st.sm === "echo" ? LR.cr.phase === "sing" ? " · 🎤 your turn" : " · 👂 listen" : st.k === "song" ? (DP.half ? " · full speed" : " · slow (" + Math.round((st.sp || 0.75) * 100) + "%)") : "") + (next && left <= 10 ? " · next: " + next.n : "");
   }
   function dpTick() {
     if (!DP.on || !DP.live) return; var st = DP.steps[DP.i], now = performance.now(), dt = Math.min(1, (now - DP.at) / 1000); DP.at = now;
     if (document.hidden) return;
-    if (st.k === "song" && !song.playing && (song.want || song.busy)) { setTxt($("dp-s"), "Getting this part ready…"); return; }
+    if ((st.k === "song" || st.k === "rec") && !song.playing && (song.want || song.busy)) { setTxt($("dp-s"), "Getting this part ready…"); return; }
     if (!running) { DP.live = false; stopPlaying(); $("dp-pause").textContent = "Resume"; $("dp-s").textContent = "Paused (listening is off)"; return; }
-    st.used += dt; dpPaint();
+    st.used += dt; dpPaint(); if (st.used > 1.5 && DP.ahead !== DP.i) dpAhead();
+    if (st.k === "rec") { if (pgvTick(st)) return; }
     if (st.k === "br" && !BR.on && now > st.brAt) { st.rounds++; if (st.used >= st.s * 0.7 || st.rounds >= 4) { dpGo(DP.i + 1); return; } if (!SAY.on) { brStart(); st.brAt = now + 900; } else { st.rounds--; } }
     /* time's up: finish the round you're in (up to 12 s more) instead of cutting you off */
     if (st.used >= st.s) { if (st.used < st.s + 12 && ((st.k === "ex" && ex.state === "running") || (st.k === "br" && BR.on))) return; dpGo(DP.i + 1); return; }
-    if (st.k === "song" && !DP.half && st.used >= st.s / 2) { DP.half = true; lrLoop(st.a, st.b, 1, st.n); }
+    if (st.k === "song" && !st.sm && !DP.half && st.used >= st.s / 2) { DP.half = true; lrLoop(st.a, st.b, 1, st.n); }
   }
+  /* the next song part, slowed, gets ready while this step is going on */
+  function dpAhead() { DP.ahead = DP.i; var x = DP.steps.slice(DP.i + 1).filter(function (y) { return y.k === "song"; })[0]; if (x && !x.full && x.sm !== "echo" && x.key === SGM.key && song.track) songPrep(x.a, x.b, x.sp || (x.sm === "lad" ? 0.7 : 0.75)); }
   function dpEnd(done) {
-    DP.run++; stopPlaying(); var wrap = done ? dpWrap() : null; spEnd(DP.steps, done); DP.on = DP.live = false; clearInterval(DP.iv); var b = $("dp-bar"); if (b) b.remove(); if (DP.rep) $("ex-rep").value = DP.rep;
+    ex.pace = 1; ex.up = 0; DP.run++; stopPlaying(); var wrap = done ? dpWrap() : null; spEnd(DP.steps, done); DP.on = DP.live = false; clearInterval(DP.iv); var b = $("dp-bar"); if (b) b.remove(); if (DP.rep) $("ex-rep").value = DP.rep;
     if (DP.steps.some(function (x) { return x.k === "song"; }) && song.buf) { $("sp-speed").value = "1"; $("sp-speed").dispatchEvent(new Event("change")); song.loopOn = false; if ($("lp-on")) $("lp-on").checked = false; lpShow(); }
     var used = DP.steps.reduce(function (a, x) { return a + x.used; }, 0), D, k, res = "", M = sgmAll();
     DP.steps.forEach(function (x) { if (x.k !== "song" || x.used < x.s / 2 || !M[x.key]) return; var L = thList(M[x.key].hist, x), v = L[L.length - 1]; if (v && Date.now() - v.d < 36e5) res += (res ? ", " : "") + x.n.split(" · ")[0] + " " + (x.score != null ? x.score + "% → " : "") + v.v + "%"; });
@@ -23495,7 +23517,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* tick off what you did on today's plan */
     var tk = 0; DP.steps.forEach(function (x) { if (x.it && x.used >= x.s * 0.6) { plTick(x.it, true); tk++; } }); if (tk) coSave();
     goTab("coach"); window.scrollTo(0, 0); if (wrap && used >= 60) { DP.on = true; coCard(wrap); DP.on = false; }
-    toast(done && used >= 60 ? "Practice done: " + Math.round(used / 60) + " min. " + (res ? res + "." : "Nice work!") : "Practice stopped."); if (!DP.rc) meEnd(done && used >= 60); rcpEnd(done, used);
+    toast(done && used >= 60 ? "Practice done: " + Math.round(used / 60) + " min. " + (res ? res + "." : "Nice work!") : "Practice stopped."); if (!DP.rc) meEnd(done && used >= 60); rcpEnd(done, used); pgvSave();
   }
 
   /* the wrap-up: best and hardest thing of the whole session, and one thing for next time */
@@ -26253,11 +26275,15 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     { id: "high", e: "🏔", n: "Reach higher", d: "High notes, step by step, without squeezing.", V: [["The climb", "range", "flat"], ["The slide", "brk", "range"], ["The top note", "flat", "brk"]], T: ["Long neck, chin level. Think down while the notes go up.", "Small mouth, like telling a secret.", "Sing it on “goo” first, then the words.", "Half the volume you think you need.", "Loose jaw. Drop it, then sing."] },
     { id: "light", e: "🪶", n: "Light and easy", d: "Posture, breath and a softer touch.", V: [["Air first", "steady", "brk"], ["Small and sweet", "brk", "steady"], ["Float down", "sharp", "steady"]], T: ["As quiet as you can, still in tune.", "Back against a wall, head tall, shoulders loose.", "Breathe low: belly and sides, not the chest.", "Sing it like someone's asleep next door.", "Let a little air into the voice."] },
     { id: "spot", e: "🎯", n: "Spot on", d: "Hear the note, land the note.", V: [["Ear, then voice", "notes", "steady", ["ear", "Ear training", "No singing: just listen."]], ["Quick and clean", "move", "notes"], ["Hold it still", "steady", "low"]], T: ["Hear the first note in your head, then start.", "Hold the last note of each line one beat longer.", "No slides: land straight on each note.", "One round without looking at the screen.", "Hum it once, then sing it."] },
-    { id: "song", e: "🎵", n: "Song builder", d: "The hardest parts of your own songs.", V: [["Zoom in", "notes", "steady"], ["Two spots", "time", "flat"], ["Run it", "steady", "notes"]], T: ["Sing it like you're telling one person.", "Say the words in rhythm once, then sing them.", "Pick one word per line to lean on.", "First round humming, then the words.", "Make the last round the softest one."] },
+    { id: "song", e: "🎵", n: "Song builder", d: "The hardest parts of your own songs.", V: [["Zoom in", "notes", "steady"], ["Two spots", "time", "flat"], ["Run it", "steady", "notes"], ["Speed ladder", "notes", "time"], ["Echo", "steady", "flat"]], T: ["Sing it like you're telling one person.", "Say the words in rhythm once, then sing them.", "Pick one word per line to lean on.", "First round humming, then the words.", "Make the last round the softest one."] },
     { id: "play", e: "🎲", n: "Play around", d: "Rhythm, harmony and trying things out. Nothing to get right.", V: [["Groove", "time", "move", ["rhy", "Rhythm", "Feel the beat first."]], ["Harmony", "notes", "time", ["harm", "Harmony", "Sing a second voice."]], ["Style", "move", "time", ["style", "Style", "Try on a different sound."]]], T: ["Change one note on purpose.", "Like a lullaby first, then like a stadium.", "Sing a little behind the beat.", "Smile through one round. Hear the difference?", "Swap in your own words.", "Tap the beat on your leg while you sing."] }
   ];
-  function rcpGet(id) { return RCP.filter(function (x) { return x.id === id; })[0]; }
-  function rcpName(id) { return id === "plan" ? "Guided practice" : id.split("+").map(function (q) { var x = rcpGet(q); return x ? x.n : q; }).join(" + "); }
+  /* my own recipes: CO.rcu[id] = { n: name, it: [{ t: "ex", n } | { t: "br", id } | { t: "song", key, a, b, label, song } | { t: "hard" }], min, at, del }. CO.wkm: this week's mix { w: Monday, D: { day: recipe }, s: the surprise day, at } */
+  CO.rcu = CO.rcu || {};
+  function rcpOwn() { return Object.keys(CO.rcu).filter(function (k) { return !CO.rcu[k].del; }).sort().map(function (k) { var u = CO.rcu[k]; return { id: k, e: "⭐", n: u.n, own: 1, it: u.it, min: u.min, d: "Yours: " + u.it.length + (u.it.length === 1 ? " thing, " : " things, ") + u.min + " min.", V: [["Your recipe"]], T: ["Sing it like you're telling one person.", "Half the volume you think you need.", "Hum it once, then sing it.", "Hold the last note of each line one beat longer.", "Loose jaw. Drop it, then sing."] }; }); }
+  function rcpAll() { return RCP.concat(rcpOwn()); }
+  function rcpGet(id) { return rcpAll().filter(function (x) { return x.id === id; })[0]; }
+  function rcpName(id) { return id === "plan" ? "Guided practice" : id.split("+").map(function (q) { var x = rcpGet(q); return x ? x.n : CO.rcu[q] ? CO.rcu[q].n : q; }).join(" + "); }
   function rcpLog(o) { o.d = Math.max(Date.now(), CO.rcl.length ? CO.rcl[CO.rcl.length - 1].d + 1 : 0); CO.rcl.push(o); if (CO.rcl.length > 300) CO.rcl.splice(0, CO.rcl.length - 300); coSave(); }
   /* what the last sessions had in them, so the next one is different */
   function rcpSeen(n) { var o = {}; (CO.rcl || []).filter(function (x) { return x.e === "s"; }).slice(-n).forEach(function (x) { (x.N || []).forEach(function (q) { o[q] = 1; }); }); return o; }
@@ -26267,29 +26293,68 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function rcpVer(id) { var n = CO.rcl.filter(function (x) { return x.e === "s" && x.r.split("+").indexOf(id) >= 0; }).length; return n % rcpGet(id).V.length; }
   /* the middle of a session, most important first */
   function rcpMain(id, parts, used, n) {
-    var V = rcpGet(id).V[rcpVer(id)], M = [], ex = function (pool, tw) { var q = rcpEx(pool, used); if (q) M.push({ k: "ex", n: q, why: V[0] + ".", s: 120, tw: tw ? rcpTwist(id) : "" }); }, sg = function (i, full) { var p = parts[i]; if (!p || used[p.key + p.a]) return false; used[p.key + p.a] = 1; M.push({ k: "song", n: p.label + " · " + p.song, why: "You were at " + p.score + "%." + (full ? " All of it at full speed." : " Slow first, then full speed."), s: 150, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score, full: !!full, tw: rcpTwist(id) }); return true; }, tab = function (t) { M.push({ k: "tab", m: "coach", cot: "skills", sk: t[0], n: t[1], why: t[2], s: 120 }); };
-    if (id === "song") { var v = rcpVer(id); if (!sg(0, v === 2)) M.push({ k: "tab", m: "song", n: "Sing along to a song you like", why: "After that, I know its hard parts and put them in here.", s: 180, tw: rcpTwist(id) }); if (v === 1) sg(1); ex(V[1], true); if (v !== 1) sg(1); ex(V[2]); sg(2); }
+    var X = rcpGet(id), lv = Math.floor(rcpLv(id)), sp = [0.7, 0.75, 0.8, 0.8, 0.9, 0.9][lv + 1], fit = function (L) { L.forEach(function (x) { if (x.k === "ex") { if (id === "high") x.up = lv < 0 ? -2 : lv ? 1 : 0; else if (id === "spot" || id === "play") x.pace = [1.15, 1, 0.92, 0.85, 0.8, 0.75][lv + 1]; else x.pace = [0.9, 1, 1.08, 1.16, 1.24, 1.32][lv + 1]; } else if (x.k === "song" && !x.full && !x.sm) x.sp = sp; }); return L; };
+    if (X.own) { var O = []; X.it.forEach(function (q) { if (q.t === "ex" && coEx(q.n) >= 0) O.push({ k: "ex", n: q.n, why: "From your recipe.", s: 120 }); else if (q.t === "br" && BR_NAMES[q.id]) O.push({ k: "br", id: q.id, n: "Breathing: " + BR_NAMES[q.id], why: "From your recipe.", s: 60 }); else { var p = q.t === "song" ? q : q.t === "hard" ? parts[0] : null; if (p) O.push({ k: "song", n: p.label + " · " + p.song, why: "From your recipe.", s: 150, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score == null ? null : p.score, tw: rcpTwist(id) }); } }); return fit(O.slice(0, n)); }
+    var V = X.V[rcpVer(id)], M = [], ex = function (pool, tw) { var q = rcpEx(pool, used); if (q) M.push({ k: "ex", n: q, why: V[0] + ".", s: 120, tw: tw ? rcpTwist(id) : "" }); }, sg = function (i, full, sm) { var p = parts[i]; if (!p || used[p.key + p.a]) return false; used[p.key + p.a] = 1; M.push({ k: "song", n: p.label + " · " + p.song, why: "You were at " + p.score + "%." + (sm === "lad" ? " It gets faster each time you sing it well." : sm === "echo" ? " Hear a line, then sing it back." : full ? " All of it at full speed." : " Slow first, then full speed."), s: 150, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score, full: !!full, sm: sm || "", tw: rcpTwist(id) }); return true; }, tab = function (t) { M.push({ k: "tab", m: "coach", cot: "skills", sk: t[0], n: t[1], why: t[2], s: 120 }); };
+    if (id === "song") { var v = rcpVer(id); if (!sg(0, v === 2, v === 3 ? "lad" : v === 4 ? "echo" : "")) M.push({ k: "tab", m: "song", n: "Sing along to a song you like", why: "After that, I know its hard parts and put them in here.", s: 180, tw: rcpTwist(id) }); if (v === 1) sg(1); ex(V[1], true); if (v !== 1) sg(1); ex(V[2]); sg(2); }
     else { if (V[3]) tab(V[3]); ex(V[1]); ex(V[2], true); if (id === "light") M.splice(1, 0, { k: "br", id: rcpVer(id) % 2 ? "tone" : "hiss", n: "Breathing: " + BR_NAMES[rcpVer(id) % 2 ? "tone" : "hiss"], why: "Slow, even air.", s: 60 }); if (id !== "spot" || !V[3]) sg(0); ex(V[1], true); ex(V[2]); }
-    return M.slice(0, n);
+    return fit(M.slice(0, n));
   }
   function rcpMake(id, min, parts, o) {
     var I = id.split("+"), used = {}, S = [], n = min <= 5 ? 2 : min <= 10 ? 3 : 5, left, w, sum; o = o || {}; RCPS.tw = []; parts = parts || []; w = rcpEx("warm", used); if (w) S.push({ k: "ex", n: w, why: "Warm up, nice and easy.", s: 60 });
-    var M = I.length > 1 ? (function () { var A = rcpMain(I[0], parts, used, 2), B = rcpMain(I[1], parts, used, 2), z = []; if (n < 3) return [A[0], B[0]]; for (var i = 0; i < 2; i++) { if (A[i]) z.push(A[i]); if (B[i]) z.push(B[i]); } return z; })() : rcpMain(I[0], parts, used, n);
+    var M = I.length > 1 ? (function () { var A = rcpMain(I[0], parts, used, 2), B = rcpMain(I[1], parts, used, 2), z = []; if (n < 3) return [A[0], B[0]]; for (var i = 0; i < 2; i++) { if (A[i]) z.push(A[i]); if (B[i]) z.push(B[i]); } return z; })() : rcpMain(I[0], parts, used, rcpGet(I[0]).own ? 8 : n);
+    M = M.filter(Boolean); if (!M.length) M.push({ k: "tab", m: "song", n: "Sing along to a song you like", why: "After that, I know its hard parts and put them in here.", s: 180 });
     left = min * 60 - 105; sum = M.reduce(function (a, x) { return a + x.s; }, 0); M.forEach(function (x) { x.s = Math.max(30, Math.round(x.s * left / sum / 15) * 15); if (o.soft && x.k === "ex") x.low = 2; S.push(x); });
     var c = coNext(["Siren through the break (oo / ng)", "5-4-3-2-1 drop", "Lip trill fifth slide", "Descending five"].filter(function (q) { return !rcpSeen(1)[q]; }), used, String(CO.rcl.length)); if (c) S.push({ k: "ex", n: c, why: "Cool down: light and easy.", s: 45, low: 2 }); S.rc = id; S.ver = I.map(function (q) { return rcpGet(q).V[rcpVer(q)][0]; }).join(" + "); return S;
   }
   /* the normal guided practice changes too: a part I just practiced goes to the back, and warm-up and cool-down take turns. While today's target is still open, its part stays */
   function rcpParts(P) { if (!RCP || meOn() && CO.ck && CO.ck.T && !CO.ck.T.hit) return P; var S = rcpSeen(2); P.map(function (p, i) { return [p, i + (S[p.label + " · " + p.song] ? 1e3 : 0)]; }).sort(function (a, b) { return a[1] - b[1]; }).forEach(function (q, i) { P[i] = q[0]; }); return P; }
   function rcpFresh(S) { if (!RCP || feelNow()) return S; var seen = rcpSeen(1), used = {}; S.forEach(function (x) { used[x.n] = 1; }); S.forEach(function (x, i) { var w = /^(Warm|Cool)/.exec(x.why || ""); if (x.k !== "ex" || !w || !seen[x.n] || x.focus) return; var L = (w[1] === "Warm" ? CO_POOL.warm : ["Lip trill fifth slide", "5-4-3-2-1 drop", "Descending five", "Siren slide", "Siren through the break (oo / ng)"]).filter(function (n) { return !seen[n]; }), n = coNext(L, used, dKey(new Date()) + CO.rcl.length); if (n) { used[n] = 1; S[i] = Object.assign({}, x, { n: n }); } }); return S; }
-  function rcpStart(S) { DP.rc = S.rc || ""; rcpLog({ e: "s", r: S.rc || "plan", w: S.ver || "", N: S.map(function (x) { return x.n; }), T: S.map(function (x) { return x.tw; }).filter(Boolean) }); DP.rcd = CO.rcl[CO.rcl.length - 1].d; }
-  function rcpEnd(done, used) { var id = DP.rc || "plan", total = DP.steps.reduce(function (a, x) { return a + x.s; }, 0), ok = done && used >= total / 2; if (COS.cot !== "over") coTab("over"); if (used < 20) { CO.rcl = CO.rcl.filter(function (x) { return x.d !== DP.rcd; }); coSave(); DP.rc = ""; rcpUI(); return; } rcpLog({ e: ok ? "d" : "x", r: id, m: Math.max(1, Math.round(used / 60)) }); DP.rc = ""; rcpUI(); rcpAsk(); }
+  function rcpStart(S) { DP.rc = S.rc || ""; rcpLog({ e: "s", r: S.rc || "plan", w: S.ver || "", N: S.map(function (x) { return x.n; }), T: S.map(function (x) { return x.tw; }).filter(Boolean), lv: S.rc ? S.rc.split("+").reduce(function (o, q) { o[q] = rcpLv(q); return o; }, {}) : undefined }); DP.rcd = CO.rcl[CO.rcl.length - 1].d; }
+  function rcpEnd(done, used) { var id = DP.rc || "plan", total = DP.steps.reduce(function (a, x) { return a + x.s; }, 0), ok = done && used >= total / 2; if (COS.cot !== "over") coTab("over"); if (used < 20) { CO.rcl = CO.rcl.filter(function (x) { return x.d !== DP.rcd; }); coSave(); DP.rc = ""; rcpUI(); return; } var sc = CO.eh.filter(function (e) { return e.d >= DP.t0; }).map(function (e) { return e.s; }), o = { e: ok ? "d" : "x", r: id, m: Math.max(1, Math.round(used / 60)) }; if (sc.length > 1) o.sc = Math.round(sc.reduce(function (a, b) { return a + b; }, 0) / sc.length); if (DP.pg && DP.pg.sb != null && DP.pg.sa != null) o.pg = [DP.pg.sa, DP.pg.sb]; rcpLog(o); DP.rc = ""; rcpUI(); rcpAsk(); }
   /* the question after a session. It stays on the page until I answer or close it */
   function rcpAsk() {
     var h = $("rc-ask"), L = CO.rcl[CO.rcl.length - 1]; h.hidden = true; h.innerHTML = ""; if (!L || L.e !== "d" && L.e !== "x" || L.no || Date.now() - L.d > 12 * 36e5) return; h.hidden = false; h.style.cssText = CO_BOX + ";margin-top:10px;border-color:var(--accent)"; h.appendChild(mk("b", "", "How was " + rcpName(L.r) + "?")); smallP(h, "One tap. It helps me pick sessions you'll want to come back to.", "margin:2px 0 6px");
-    rcpFaces(h, null, "rca", ["Not fun", "Meh", "Okay", "Good", "Loved it"], function (v) { rcpLog({ e: "f", r: L.r, v: v }); rcpAsk(); rcpUI(); toast(v >= 4 ? "Good to know. More like that." : v <= 2 ? "Thanks. I'll suggest something different next." : "Got it."); }); var x = mkBtn("Skip", function () { L.no = 1; coSave(); rcpAsk(); }); x.style.marginTop = "6px"; h.appendChild(x);
+    rcpFaces(h, null, "rca", ["Not fun", "Meh", "Okay", "Good", "Loved it"], function (v) { var ids = L.r === "plan" ? [] : L.r.split("+"), w0 = ids.map(function (q) { var S = CO.rcl.filter(function (y) { return y.e === "s" && y.lv && y.lv[q] != null; }).pop(); return S ? Math.floor(S.lv[q]) : 0; }); rcpLog({ e: "f", r: L.r, v: v }); rcpAsk(); rcpUI(); var ch = ids.map(function (q, i) { var n1 = Math.floor(rcpLv(q)); return n1 > w0[i] ? rcpName(q) + " goes up a level next time." : n1 < w0[i] ? rcpName(q) + " gets a bit easier next time." : ""; }).filter(Boolean).join(" "); toast(ch ? ch : v >= 4 ? "Good to know. More like that." : v <= 2 ? "Thanks. I'll suggest something different next." : "Got it."); }); var x = mkBtn("Skip", function () { L.no = 1; coSave(); rcpAsk(); }); x.style.marginTop = "6px"; h.appendChild(x);
   }
   function rcpFaces(host, now, id, W, fn) { var g = mk("div", "display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px"); g.setAttribute("role", "group"); RCP_E.forEach(function (e, i) { var b = mkBtn("", function () { fn(i + 1); }), on = now === i + 1; b.setAttribute("data-rc", id + "-" + (i + 1)); b.setAttribute("aria-pressed", String(on)); b.style.cssText = "width:auto;min-height:52px;padding:4px 2px;font-size:11px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px" + (on ? ";background:var(--accent);color:var(--accent-ink)" : ""); b.appendChild(mk("span", "font-size:19px", e)); b.appendChild(mk("span", "", W[i])); g.appendChild(b); }); host.appendChild(g); }
   /* one recipe's numbers: interest, sessions, how often finished, how it felt, and how many days until I practiced again */
+  /* how far a recipe has grown, -1 to 4. The level is written down when a session starts; what happened after it counts on top: two good sessions (80% or more) go up one, a rough one goes down one. Only stopping early changes nothing */
+  function rcpLv(id) { var i = CO.rcl.length - 1, S, v, sc = null, f = null, d = false; while (i >= 0 && !(CO.rcl[i].e === "s" && CO.rcl[i].lv && CO.rcl[i].lv[id] != null)) i--; if (i < 0) return 0; S = CO.rcl[i]; v = S.lv[id]; for (i++; i < CO.rcl.length && CO.rcl[i].e !== "s"; i++) { var x = CO.rcl[i]; if (x.r !== S.r) continue; if (x.sc != null) sc = x.sc; if (x.e === "d") d = true; if (x.e === "f") f = x.v; } return clamp(v + (f != null && f <= 2 || sc != null && sc < 50 ? -1 : d && sc >= 80 ? 0.5 : 0), -1, 4); }
+  function rcpLvT(id) { var v = Math.floor(rcpLv(id)); return v < 0 ? "Easier for now" : "Level " + (v + 1) + (v ? id === "high" ? ": starts a little higher" : id === "spot" || id === "play" ? ": quicker notes" : ": longer notes, faster songs" : ""); }
+  /* a half step up (or two down) from where the coach would start, inside my range */
+  function rcpUp(def) { var u = DP.on && ex.up || 0, R = coRange(); if (u > 0 && R && coRoot(def) + u + coSpan(def) > R.hi) u = 0; return u; }
+  /* the week: as many days as I usually practice (3 to 5), my favorites most, and one surprise: the one I've done least */
+  function rcpMon(now) { var d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; }
+  function rcpDays(now) { return [0, 1, 2, 3, 4, 5, 6].map(function (i) { var d = rcpMon(now); d.setDate(d.getDate() + i); return dKey(d); }); }
+  function rcpWeek(now, fresh) {
+    var W = rcpDays(now), today = dKey(new Date(now)), w = CO.wkm; if (!fresh && w && w.w === W[0]) return w; var L = dpLog(), from = +rcpMon(now) - 28 * 864e5, c = Object.keys(L).filter(function (k) { var q = k.split("-"), t = +new Date(+q[0], +q[1] - 1, +q[2], 12); return t >= from && t < +rcpMon(now) - 1e4; }).length, left = W.filter(function (k) { return k >= today; }), n = Math.max(1, Math.round((c ? clamp(Math.round(c / 4), 3, 5) : 4) * left.length / 7)), R = rcpRank(now), D = {}, U = {}, prev = "", days = []; if (!R.length) return null;
+    for (var i = 0; i < n; i++) days.push(left[Math.floor(i * left.length / n)]);
+    var least = R.slice().sort(function (a, b) { return a.n - b.n || rcpScore(b, now) - rcpScore(a, now); }).filter(function (q) { return q.id !== R[0].id; })[0], s = n > 2 && least ? days[Math.floor(n / 2)] : "";
+    days.forEach(function (k) { var id = k === s ? least.id : R.slice().sort(function (a, b) { var v = function (q) { return rcpScore(q, now) - 1.2 * (U[q.id] || 0) - (q.id === prev ? 1 : 0) + (fresh ? (q.id.charCodeAt(0) * 7 + new Date(now).getMinutes() * 13) % 10 / 12 : 0); }; return v(b) - v(a); })[0].id; D[k] = id; U[id] = (U[id] || 0) + 1; prev = id; });
+    CO.wkm = { w: W[0], D: D, s: s, at: now }; coSave(); return CO.wkm;
+  }
+  function rcpWeekUI(h) {
+    var now = Date.now(), W = rcpWeek(now), K = rcpDays(now), today = dKey(new Date(now)); if (!W) return; var b = mk("div", CO_BOX + ";display:flex;flex-direction:column;gap:8px"), g = mk("div", "display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px"); b.id = "rc-week"; b.appendChild(mk("b", "", "📅 Your week")); h.appendChild(b); b.appendChild(g);
+    K.forEach(function (k, i) { var id = W.D[k], x = id && rcpGet(id), did = CO.rcl.some(function (q) { return (q.e === "d" || q.e === "x") && dKey(new Date(q.d)) === k; }), c = mk("div", "text-align:center;border-radius:10px;padding:6px 2px;font-size:12px;border:" + (k === today ? "2px solid var(--accent)" : "1px solid var(--line)") + (k < today && !did ? ";opacity:.55" : "")); c.appendChild(mk("div", "", ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i])); c.appendChild(mk("div", "font-size:19px;line-height:1.4", did ? "✓" : x ? x.e : "·")); c.setAttribute("role", "img"); c.setAttribute("aria-label", k + ": " + (did ? "practiced" : x ? x.n : "rest")); g.appendChild(c); });
+    var T = W.D[today] && rcpGet(W.D[today]), dn = CO.rcl.some(function (q) { return q.e === "d" && dKey(new Date(q.d)) === today; }), nx = K.filter(function (k) { return k > today && W.D[k] && rcpGet(W.D[k]); })[0]; if (T && T.id === "high" && feelNow() === "ok") T = rcpGet("light");
+    smallP(b, dn ? "Done for today. " + (nx ? "Next up: " + rcpName(W.D[nx]) + "." : "That was the last one this week.") : T ? "Today: " + T.n + "." + (W.s === today ? " That's your surprise this week: something you don't do much." : "") : "Nothing planned today." + (nx ? " Next up: " + rcpName(W.D[nx]) + "." : ""), "margin:0");
+    var rw = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), a = T && !dn ? mkBtn("▶ Start today's", function () { rcpGo(T.id); }, true) : null, z = mkBtn("Shuffle the week", function () { rcpWeek(Date.now(), true); rcpUI(); }); if (a) { a.id = "rc-today"; a.style.cssText += ";flex:1 1 140px;width:auto"; rw.appendChild(a); } z.id = "rc-shuf"; z.style.cssText = "flex:1 1 120px;width:auto;min-height:44px"; rw.appendChild(z); b.appendChild(rw);
+  }
+  /* make or change my own recipe */
+  function rcpEdit(h) {
+    var E = RCPS.ed; if (!E) { var n0 = mkBtn("＋ Make your own recipe", function () { RCPS.ed = { id: "", n: "", it: [], min: 10 }; rcpUI(); }); n0.id = "rc-new"; n0.style.cssText = "width:100%;min-height:44px"; h.appendChild(n0); return; }
+    var b = mk("div", CO_BOX + ";display:flex;flex-direction:column;gap:8px;border-color:var(--accent)"), nl = mk("label", "margin:0;font-size:13px", "Name"), ni = mk("input", "width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;border-radius:10px;padding:8px 12px;font:inherit;font-size:16px;background:var(--bg);color:var(--text);border:1px solid var(--line)"); b.id = "rc-ed"; ni.type = "text"; ni.id = "rc-name"; ni.maxLength = 40; ni.value = E.n; ni.placeholder = "Morning high notes"; ni.addEventListener("input", function () { E.n = this.value; }); nl.appendChild(ni); b.appendChild(nl);
+    E.it.forEach(function (q, i) { var rw = mk("div", "display:flex;gap:6px;align-items:center;font-size:14px"), up = mkBtn("↑", function () { E.it.splice(i - 1, 0, E.it.splice(i, 1)[0]); rcpUI(); }), x = mkBtn("✕", function () { E.it.splice(i, 1); rcpUI(); }), t = q.t === "ex" ? q.n : q.t === "br" ? "Breathing: " + BR_NAMES[q.id] : q.t === "hard" ? "My hardest song part that day" : q.label + " · " + q.song; rw.className = "rc-it"; rw.appendChild(mk("span", "flex:1;min-width:0;overflow-wrap:anywhere", (i + 1) + ". " + t)); up.setAttribute("aria-label", "Move " + t + " up"); x.setAttribute("aria-label", "Take out " + t); [up, x].forEach(function (y) { y.style.cssText = "width:44px;min-height:44px;flex:none"; }); if (i) rw.appendChild(up); rw.appendChild(x); b.appendChild(rw); });
+    if (!E.it.length) smallP(b, "Add exercises, breathing or parts of your songs. I put a short warm-up before it and a cool-down after it.", "margin:0");
+    var al = mk("label", "margin:0;font-size:13px", "Add"), as = mk("select", "width:100%"), OP = [null], grp = function (n, L) { if (!L.length) return; var g = document.createElement("optgroup"); g.label = n; L.forEach(function (q) { var o = mk("option", "", q[0]); o.value = OP.length; OP.push(q[1]); g.appendChild(o); }); as.appendChild(g); }; as.id = "rc-add"; var o0 = mk("option", "", "Pick something to add…"); o0.value = "0"; as.appendChild(o0);
+    var G = {}; EX.forEach(function (e) { if (e.ear || e.call || e.inst) return; (G[e.group] = G[e.group] || []).push([e.name, { t: "ex", n: e.name }]); }); grp("Songs", [["My hardest song part that day", { t: "hard" }]].concat((RCPS.parts || []).map(function (q) { return [q.label + " · " + q.song, q]; }))); grp("Breathing", Object.keys(BR_NAMES).map(function (k) { return [BR_NAMES[k], { t: "br", id: k }]; })); Object.keys(G).forEach(function (k) { grp(k, G[k]); });
+    as.disabled = E.it.length >= 8; as.addEventListener("change", function () { var q = OP[+this.value]; if (q) { E.it.push(Object.assign({}, q)); rcpUI(); } }); al.appendChild(as); b.appendChild(al); if (E.it.length >= 8) smallP(b, "8 is the most for one recipe.", "margin:0");
+    var ml = mk("label", "margin:0;font-size:13px;display:flex;gap:6px;align-items:center", "Length "), ms = mk("select", "width:auto"); ms.id = "rc-edmin"; [5, 10, 15, 20, 30].forEach(function (m) { var o = mk("option", "", m + " min"); o.value = m; ms.appendChild(o); }); ms.value = String(E.min); ms.addEventListener("change", function () { E.min = +this.value; }); ml.appendChild(ms); b.appendChild(ml);
+    var rw2 = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), sv = mkBtn("Save recipe", function () { var n = E.n.trim(); if (!n) { toast("Give it a name first."); ni.focus(); return; } if (!E.it.length) { toast("Add at least one thing first."); return; } var id = E.id || "u" + Date.now().toString(36); CO.rcu[id] = { n: n, it: E.it, min: E.min, at: Date.now() }; coSave(); RCPS.ed = null; rcpUI(); toast("Saved " + n + "."); }, true), cn = mkBtn("Cancel", function () { RCPS.ed = null; rcpUI(); }); sv.id = "rc-save"; sv.style.cssText += ";flex:1 1 130px;width:auto"; cn.style.cssText = "flex:1 1 90px;width:auto;min-height:44px"; rw2.appendChild(sv); rw2.appendChild(cn);
+    if (E.id) { var dl = mkBtn("Delete", function () { if (!confirm("Delete your recipe “" + CO.rcu[E.id].n + "”? What you practiced with it stays in your history.")) return; CO.rcu[E.id] = { n: CO.rcu[E.id].n, it: [], min: 10, del: 1, at: Date.now() }; coSave(); RCPS.ed = null; rcpUI(); }); dl.id = "rc-del"; dl.style.cssText = "flex:1 1 90px;width:auto;min-height:44px"; rw2.appendChild(dl); } b.appendChild(rw2); h.appendChild(b);
+    if (!RCPS.parts) { RCPS.parts = []; fdbAll("recent").then(function (all) { var M = sgmAll(), P = []; all.forEach(function (q) { var m = M[q.id]; if (!m || !m.secs) return; var sg = (q.label || q.name.replace(/\.[^.]+$/, "")).slice(0, 40); m.secs.forEach(function (x, i) { if (x.b - x.a >= 2) P.push({ t: "song", key: q.id, a: x.a, b: x.b, label: sgmSecLabel(m.secs, i), song: sg }); }); }); RCPS.parts = P.slice(0, 80); if (P.length && RCPS.ed && document.activeElement !== $("rc-name")) rcpUI(); }, function () {}); }
+  }
   function rcpStat(id) {
     var has = function (x) { return x.r.split("+").indexOf(id) >= 0; }, L = CO.rcl.filter(has), S = L.filter(function (x) { return x.e === "s"; }), D = L.filter(function (x) { return x.e === "d"; }).length, X = L.filter(function (x) { return x.e === "x"; }).length, F = L.filter(function (x) { return x.e === "f"; }).slice(-6), all = CO.rcl.filter(function (x) { return x.e === "s"; }), G = [];
     S.forEach(function (x) { var n = all.filter(function (y) { return y.d > x.d && dKey(new Date(y.d)) !== dKey(new Date(x.d)); })[0]; if (n) G.push((n.d - x.d) / 864e5); });
@@ -26297,30 +26362,102 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   /* who's next: how much I like it and how it felt count most, then how long it's been. The one I just did steps back */
   function rcpScore(q, now) { var v = q.r == null ? 3 : q.r; if (q.f != null) v = (v + q.f) / 2; var d = q.last ? (now - q.last) / 864e5 : 4; return v + Math.min(4, d) * 0.15 - (q.last && d < 0.75 ? 1 : 0) + (q.n ? 0 : 0.2) - (q.fin != null && q.n >= 3 && q.fin < 0.4 ? 0.4 : 0); }
-  function rcpRank(now) { now = now || Date.now(); var soft = feelNow() === "ok"; return RCP.map(function (x) { return rcpStat(x.id); }).filter(function (q) { return !(q.r === 1) && !(soft && q.id === "high"); }).sort(function (a, b) { return rcpScore(b, now) - rcpScore(a, now); }); }
+  function rcpRank(now) { now = now || Date.now(); var soft = feelNow() === "ok"; return rcpAll().map(function (x) { return rcpStat(x.id); }).filter(function (q) { return !(q.r === 1) && !(soft && q.id === "high"); }).sort(function (a, b) { return rcpScore(b, now) - rcpScore(a, now); }); }
   /* two I like just the same (4 or 5): a mix, or taking turns */
-  function rcpTie() { var L = RCP.map(function (x) { return rcpStat(x.id); }).filter(function (q) { return q.r >= 4 && !(feelNow() === "ok" && q.id === "high"); }).sort(function (a, b) { return b.r - a.r || a.last - b.last; }); return L.length > 1 && L[0].r === L[1].r ? [L[0], L[1]] : null; }
+  function rcpTie() { var L = rcpAll().map(function (x) { return rcpStat(x.id); }).filter(function (q) { return q.r >= 4 && !(feelNow() === "ok" && q.id === "high"); }).sort(function (a, b) { return b.r - a.r || a.last - b.last; }); return L.length > 1 && L[0].r === L[1].r ? [L[0], L[1]] : null; }
   /* what the numbers say, in words. Each needs enough sessions */
   function rcpTalk(now) {
-    now = now || Date.now(); var Q = RCP.map(function (x) { return rcpStat(x.id); }), O = [], best = Q.filter(function (q) { return q.f != null && q.n >= 2; }).sort(function (a, b) { return b.f - a.f; })[0], B = Q.filter(function (q) { return q.back != null; }).sort(function (a, b) { return a.back - b.back; });
+    now = now || Date.now(); var Q = rcpAll().map(function (x) { return rcpStat(x.id); }), O = [], best = Q.filter(function (q) { return q.f != null && q.n >= 2; }).sort(function (a, b) { return b.f - a.f; })[0], B = Q.filter(function (q) { return q.back != null; }).sort(function (a, b) { return a.back - b.back; });
     if (best && best.f >= 4) O.push(rcpName(best.id) + " leaves you feeling best (" + best.f.toFixed(1) + " of 5). Good pick for a day you don't feel like starting."); if (B.length > 1 && B[B.length - 1].back - B[0].back >= 0.75) O.push("You come back soonest after " + rcpName(B[0].id) + ": about " + (B[0].back < 1.5 ? "a day" : Math.round(B[0].back) + " days") + " later.");
     Q.forEach(function (q) { var at = CO.rcr[q.id] && CO.rcr[q.id].at; if (q.r >= 4 && !q.n && now - at > 5 * 864e5) O.push("You like the look of " + rcpName(q.id) + " but haven't tried it. The 5-minute version is an easy way in."); if (q.r != null && q.r <= 2 && q.f >= 4) O.push(rcpName(q.id) + " surprised you: you weren't sure about it, but it felt good when you did it."); if (q.r >= 4 && q.f != null && q.f <= 2.5 && q.n >= 2) O.push("You like the idea of " + rcpName(q.id) + ", but the sessions haven't felt great. Try it shorter, or mixed with another one."); if (q.n >= 3 && q.fin < 0.5) O.push("You often stop " + rcpName(q.id) + " early. 5 minutes you finish beats 20 you don't."); }); return O.slice(0, 3);
   }
-  function rcpGo(id, min) { if (DP.on) { toast("Practice is running. Stop it first."); return; } dpPlan.have().then(function (P) { dpStart(rcpMake(id, min || CO.rcp.min, P, { soft: feelNow() === "ok" })); }); }
+  function rcpGo(id, min) { if (DP.on) { toast("Practice is running. Stop it first."); return; } dpPlan.have().then(function (P) { var X = rcpGet(id); dpStart(rcpMake(id, min || X && X.own && X.min || CO.rcp.min, P, { soft: feelNow() === "ok" })); }); }
   function rcpUI() {
     var h = $("rc-card"); if (!h || !RCP) return; h.innerHTML = ""; rcpAsk(); if (feelNow() === "sore") { smallP(h, "Your voice is sore, so recipes rest today too.", "margin:0"); return; } if (meOn() && CO.ck && meCk().priv === "no") { smallP(h, "Not today, since you said you have no privacy. The quiet session above fits better.", "margin:0"); return; }
-    var rated = RCP.filter(function (x) { return CO.rcr[x.id]; }).length, tie = rcpTie(), top = rcpRank()[0], now = Date.now(); smallP(h, "Five directions you could go in. Rate each one, even if you never do it. I keep track of what you like and what you finish, and I change what's inside every time.", "margin:0");
+    var rated = rcpAll().filter(function (x) { return CO.rcr[x.id]; }).length, tie = rcpTie(), top = rcpRank()[0], now = Date.now(); pgvUI(h); smallP(h, "Five directions you could go in. Rate each one, even if you never do it. I keep track of what you like and what you finish, and I change what's inside every time.", "margin:0");
     var lr = mk("label", "margin:0;font-size:13px;display:flex;gap:6px;align-items:center", "Length "), ls = mk("select", "width:auto"); ls.id = "rc-min"; [5, 10, 20].forEach(function (m) { var o = mk("option", "", m + " min"); o.value = m; ls.appendChild(o); }); ls.value = String(CO.rcp.min); ls.addEventListener("change", function () { CO.rcp.min = +this.value; coSave(); }); lr.appendChild(ls); h.appendChild(lr);
     if (rated >= 2 || CO.rcl.some(function (x) { return x.e === "f"; })) { var b = mk("div", CO_BOX + ";display:flex;flex-direction:column;gap:8px;border-color:var(--accent)"); b.id = "rc-next"; h.appendChild(b);
       if (tie) { var A = tie[0].id, C = tie[1].id; b.appendChild(mk("b", "", "You like " + rcpName(A) + " and " + rcpName(C) + " the same")); smallP(b, "No need to choose. Do half of each, or take turns: " + rcpName(A) + " today, " + rcpName(C) + " next time.", "margin:0"); var r1 = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), m1 = mkBtn("🔀 Mix both", function () { rcpGo(A + "+" + C); }, true), m2 = mkBtn("▶ " + rcpName(A), function () { rcpGo(A); }); m1.id = "rc-mix"; m2.id = "rc-turn"; m1.style.cssText += ";flex:1 1 130px;width:auto"; m2.style.cssText = "flex:1 1 130px;width:auto;min-height:44px"; r1.appendChild(m1); r1.appendChild(m2); b.appendChild(r1); }
       else if (top) { b.appendChild(mk("b", "", "👉 My pick for you: " + rcpName(top.id))); smallP(b, (top.r >= 4 ? "You like this one" : top.f >= 4 ? "It felt good last time" : "It's a fresh one") + (top.last ? now - top.last > 2 * 864e5 ? ", and it's been " + Math.round((now - top.last) / 864e5) + " days." : "." : ", and you haven't tried it yet."), "margin:0"); var g1 = mkBtn("▶ Start " + rcpName(top.id), function () { rcpGo(top.id); }, true); g1.id = "rc-pick"; b.appendChild(g1); } }
-    var one = function (x, host) { var q = rcpStat(x.id), w = mk("div", "border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px"), t = mk("div", "display:flex;gap:8px;align-items:center"), tx = mk("div", "flex:1;min-width:0"), go = mkBtn("▶ Start", function () { rcpGo(x.id); }); w.className = "rc-one"; tx.appendChild(mk("b", "font-size:15px", x.e + " " + x.n)); smallP(tx, x.d + " Next version: " + x.V[rcpVer(x.id)][0] + "." + (q.n ? " Done " + q.n + (q.n === 1 ? " time." : " times.") : ""), "margin:0"); go.style.cssText = "width:auto;min-height:44px;flex:none"; go.setAttribute("data-rcgo", x.id); go.setAttribute("aria-label", "Start " + x.n); t.appendChild(tx); t.appendChild(go); w.appendChild(t); rcpFaces(w, q.r, x.id, RCP_F, function (v) { CO.rcr[x.id] = { r: v, at: Date.now() }; coSave(); rcpUI(); }); host.appendChild(w); };
-    RCP.filter(function (x) { return !CO.rcr[x.id] || CO.rcr[x.id].r > 1; }).forEach(function (x) { one(x, h); }); var N = RCP.filter(function (x) { return CO.rcr[x.id] && CO.rcr[x.id].r === 1; });
+    if (rated >= 2 || CO.wkm) rcpWeekUI(h);
+    var one = function (x, host) { var q = rcpStat(x.id), w = mk("div", "border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px"), t = mk("div", "display:flex;gap:8px;align-items:center"), tx = mk("div", "flex:1;min-width:0"), go = mkBtn("▶ Start", function () { rcpGo(x.id); }); w.className = "rc-one"; tx.appendChild(mk("b", "font-size:15px", x.e + " " + x.n)); smallP(tx, x.d + (x.own ? "" : " Next version: " + x.V[rcpVer(x.id)][0] + ".") + (q.n ? " Done " + q.n + (q.n === 1 ? " time. " : " times. ") + rcpLvT(x.id) + "." : ""), "margin:0"); if (x.own) { var ed = mkBtn("Change", function () { RCPS.ed = JSON.parse(JSON.stringify(Object.assign({ id: x.id }, CO.rcu[x.id]))); rcpUI(); $("rc-ed").scrollIntoView({ block: "center" }); }); ed.setAttribute("data-rced", x.id); ed.setAttribute("aria-label", "Change " + x.n); ed.style.cssText = "width:auto;min-height:36px;margin-top:4px"; tx.appendChild(ed); } go.style.cssText = "width:auto;min-height:44px;flex:none"; go.setAttribute("data-rcgo", x.id); go.setAttribute("aria-label", "Start " + x.n); t.appendChild(tx); t.appendChild(go); w.appendChild(t); rcpFaces(w, q.r, x.id, RCP_F, function (v) { CO.rcr[x.id] = { r: v, at: Date.now() }; coSave(); rcpUI(); }); host.appendChild(w); };
+    rcpAll().filter(function (x) { return !CO.rcr[x.id] || CO.rcr[x.id].r > 1; }).forEach(function (x) { one(x, h); }); rcpEdit(h); var N = rcpAll().filter(function (x) { return CO.rcr[x.id] && CO.rcr[x.id].r === 1; });
     if (N.length) { var d = mk("details"), su = mk("summary", "cursor:pointer;font-size:14px", "Not for me (" + N.length + ")"); d.className = "mini"; d.id = "rc-no"; d.open = RCPS.fold; d.addEventListener("toggle", function () { RCPS.fold = d.open; }); d.appendChild(su); smallP(d, "I won't suggest these. Change your mind any time.", "margin:4px 0"); N.forEach(function (x) { one(x, d); }); h.appendChild(d); }
-    var Q = RCP.map(function (x) { return rcpStat(x.id); }).filter(function (q) { return q.n; }); if (Q.length) { var c = mk("div", "border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px"); c.id = "rc-data"; h.appendChild(c); c.appendChild(mk("b", "", "📊 What keeps you going")); var mx = Math.max.apply(null, Q.map(function (q) { return q.n; })); Q.sort(function (a, b) { return b.n - a.n; }).forEach(function (q) { lvBar(c, rcpName(q.id), q.n / mx * 100, null, q.n + "×"); smallP(c, "Finished " + Math.round(q.fin * 100) + "%" + (q.f != null ? " · felt " + q.f.toFixed(1) + " of 5" : "") + (q.r ? " · you rated it " + q.r + " of 5" : ""), "margin:0 0 4px"); }); var T = rcpTalk(); T.forEach(function (t) { smallP(c, "💡 " + t, "margin:0;color:var(--text)"); }); if (!T.length) smallP(c, "After a few more sessions I can tell you which ones bring you back.", "margin:0"); }
+    var Q = rcpAll().map(function (x) { return rcpStat(x.id); }).filter(function (q) { return q.n; }); if (Q.length) { var c = mk("div", "border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px"); c.id = "rc-data"; h.appendChild(c); c.appendChild(mk("b", "", "📊 What keeps you going")); var mx = Math.max.apply(null, Q.map(function (q) { return q.n; })); Q.sort(function (a, b) { return b.n - a.n; }).forEach(function (q) { lvBar(c, rcpName(q.id), q.n / mx * 100, null, q.n + "×"); smallP(c, "Finished " + Math.round(q.fin * 100) + "%" + (q.f != null ? " · felt " + q.f.toFixed(1) + " of 5" : "") + (q.r ? " · you rated it " + q.r + " of 5" : ""), "margin:0 0 4px"); }); var T = rcpTalk(); T.forEach(function (t) { smallP(c, "💡 " + t, "margin:0;color:var(--text)"); }); if (!T.length) smallP(c, "After a few more sessions I can tell you which ones bring you back.", "margin:0"); }
   }
-  function rcpReport() { var R = RCP.filter(function (x) { return CO.rcr[x.id] || rcpStat(x.id).n; }); return R.length ? ["- Practice recipes, how interested I am (1 to 5) and what I did: " + R.map(function (x) { var q = rcpStat(x.id); return x.n + " " + (q.r ? q.r + "/5" : "not rated") + ", " + q.n + (q.n === 1 ? " session" : " sessions") + (q.n ? ", finished " + Math.round(q.fin * 100) + "%" : "") + (q.f != null ? ", felt " + q.f.toFixed(1) + "/5" : ""); }).join("; ") + ".", ].concat(rcpTalk().map(function (t) { return "- " + t; })) : []; }
+  function rcpReport() { var R = rcpAll().filter(function (x) { return CO.rcr[x.id] || rcpStat(x.id).n; }); return R.length ? ["- Practice recipes, how interested I am (1 to 5) and what I did: " + R.map(function (x) { var q = rcpStat(x.id); return x.n + " " + (q.r ? q.r + "/5" : "not rated") + ", " + q.n + (q.n === 1 ? " session" : " sessions") + (q.n ? ", finished " + Math.round(q.fin * 100) + "%" : "") + (q.f != null ? ", felt " + q.f.toFixed(1) + "/5" : "") + (q.n ? ", " + rcpLvT(x.id).toLowerCase() : "") + (x.own ? " (my own recipe)" : ""); }).join("; ") + ".", ].concat(pgvReport()).concat(rcpTalk().map(function (t) { return "- " + t; })) : []; }
   if (window.PMTEST) (function () { var pw0 = PMTEST.pw; PMTEST.pw = function () { return Object.assign({ RCP: RCP, rcpMake: rcpMake, rcpStat: rcpStat, rcpRank: rcpRank, rcpTie: rcpTie, rcpTalk: rcpTalk, rcpUI: rcpUI, rcpAsk: rcpAsk, rcpFresh: rcpFresh, rcpParts: rcpParts, rcpReport: rcpReport, rcpLog: rcpLog, dpEnd: dpEnd, dpRender: dpRender, bkMix: bkMix }, pw0()); }; })();
+  /* ================= One pass through a part, scored: the share of it on pitch. Null when I sang less than half of it ================= */
+  function passScore(pts, a, b, guide, since) { var n = 0, ok = 0, got = {}, need = Object.keys(guide).length; if (!need) return null; pts.forEach(function (p) { if (!(p.w > since) || p.st < a || p.st >= b) return; n++; if (p.ok) ok++; var k = Math.floor(p.st * 10); if (guide[k]) got[k] = 1; }); return n >= Math.min(15, need * 1.5) && Object.keys(got).length >= need * 0.5 ? Math.round(ok / n * 100) : null; }
+  /* everything here needs the mic */
+  function withMic(fn) { if (running) { fn(); return; } startMic().then(function (ok) { if (ok) fn(); else toast(msg.textContent || "I need the microphone to hear you."); }); }
+
+  /* ---------- the speed ladder: a part starts slow and gets faster each time it's sung well ---------- */
+  var LAD = null, LAD_R = [0.7, 0.8, 0.9, 1], LAD_UP = 75, LAD_LOW = 50;
+  function ladGo(a, b, label, sp) { withMic(function () { if (!song.track) return; if (LR.cr.on) lrCrOff(); ladStop(); a = Math.max(0, a); b = Math.min(song.dur, b); var i = 0; LAD_R.forEach(function (q, j) { if (sp && q <= sp + 0.001) i = j; }); LAD = { a: a, b: b, n: label, i: i, sp: LAD_R[i], bad: 0, last: null, since: Date.now(), g: thGuide({ a: a, b: b }), done: false, buf: song.buf, say: "Sing along. 75% on pitch gets you to the next step." }; ladPlay(); LAD.iv = setInterval(ladTick, 150); }); }
+  function ladPlay() { LAD.since = Date.now(); LAD.t = null; lrLoop(LAD.a, LAD.b, LAD.sp, LAD.n); if (LAD.i < 3) songPrep(LAD.a, LAD.b, LAD_R[LAD.i + 1]); ladUI(); }
+  function ladStop() { if (!LAD) return; clearInterval(LAD.iv); LAD = null; ladUI(); }
+  /* what a pass does to the ladder. Returns the new step */
+  function ladNext(L, v) { if (v == null) { L.say = "I didn't hear enough singing that time. Sing along and I'll score it."; return L.i; } L.last = v; if (v >= LAD_UP) { L.bad = 0; if (L.i === 3) { L.done = true; L.say = v + "%. You did it at full speed! 🎉"; return 3; } L.say = v + "%. Nice, now " + Math.round(LAD_R[L.i + 1] * 100) + "% speed."; return L.i + 1; } if (v < LAD_LOW && L.i > 0) { L.bad++; if (L.bad > 1) { L.bad = 0; L.say = v + "%. One step slower, so it sits better."; return L.i - 1; } } else L.bad = 0; L.say = v + "%. Same speed again. " + LAD_UP + "% moves you up."; return L.i; }
+  function ladTick() {
+    var L = LAD; if (!L) return; if (song.buf !== L.buf || song.loopOn && (Math.abs(song.loopA - L.a) > 0.05 || Math.abs(song.loopB - L.b) > 0.05) || !song.loopOn || Math.abs((song.speed || 1) - L.sp) > 0.001) { ladStop(); return; } if (!song.playing) { L.t = null; return; }
+    var t = songSung(), was = L.t; L.t = t; if (was == null || t > was - (L.b - L.a) / 2) return; var full = L.done, i = ladNext(L, passScore(LR.rec, L.a, L.b, L.g, L.since)); L.since = Date.now(); if (L.done && !full) toast("🪜 " + L.n.split(" · ")[0] + ": full speed, " + L.last + "%!"); if (i !== L.i) { L.i = i; L.sp = LAD_R[i]; ladPlay(); } else ladUI();
+  }
+  function ladUI() {
+    var h = $("lad-box"), L = LAD; if (!h) return; h.innerHTML = ""; h.hidden = !L; if (!L) return; h.appendChild(mk("b", "font-size:14px", "🪜 " + L.n)); var g = mk("div", "display:grid;grid-template-columns:repeat(4,1fr);gap:4px;align-items:end;margin:6px 0"); g.setAttribute("role", "img"); g.setAttribute("aria-label", "Speed " + Math.round(L.sp * 100) + "%, step " + (L.i + 1) + " of 4");
+    LAD_R.forEach(function (q, i) { var c = mk("div", "text-align:center;font-size:12px;font-weight:" + (i === L.i ? 700 : 400)); c.appendChild(mk("div", "border-radius:4px;height:" + (12 + i * 7) + "px;background:" + (i < L.i || L.done || i === L.i ? "var(--accent)" : "color-mix(in srgb,var(--text) 14%,transparent)") + (i === L.i && !L.done ? ";opacity:.6" : ""))); c.appendChild(mk("span", "", (i < L.i || L.done ? "✓ " : "") + Math.round(q * 100) + "%")); g.appendChild(c); }); h.appendChild(g); smallP(h, L.say, "margin:0 0 6px"); var x = mkBtn("Stop the ladder", function () { songPause(); ladStop(); }); x.id = "lad-stop"; x.style.minHeight = "40px"; h.appendChild(x);
+  }
+
+  /* ---------- echo: the singer sings a line, the song goes silent, I sing it back. Scored line by line; a rough line comes once more ---------- */
+  function ecGo(a, b, label) { withMic(function () {
+    if (!song.track) return; ladStop(); lrCrOff(); var L = songPhrases().filter(function (p) { return Math.min(p.b, b) - Math.max(p.a, a) > (p.b - p.a) * 0.6; }); if (!L.length) { toast("I couldn't find any sung lines in this part."); return; } songPause(); song.loopOn = false; if ($("lp-on")) $("lp-on").checked = false; lpShow(); if ((song.speed || 1) !== 1) { $("sp-speed").value = "1"; $("sp-speed").dispatchEvent(new Event("change")); }
+    var C = LR.cr; C.on = true; C.mute = false; C.phase = "listen"; C.k = 0; C.L = L; C.n = label || "Echo"; C.again = 0; C.R = []; C.since = Date.now(); $("lr-cr").checked = true; song.offset = Math.max(0, L[0].a - 0.4); songPlay(); ecSay("👂 Listen to line 1 of " + L.length);
+  }); }
+  function ecLine(P) {
+    var C = LR.cr, v = passScore(LR.rec, P.a, P.b, thGuide(P), C.since), k = C.k, again = !C.again && (v == null || v < 60); songPause(); if (v != null) C.R[k] = v; if (again) C.again = 1; else { C.again = 0; C.k = (k + 1) % C.L.length; }
+    var t = "Line " + (k + 1) + ": " + (v == null ? "I couldn't hear you" : v + "%" + (v >= 85 ? " 🌟" : v >= 60 ? " ✓" : "")) + ". " + (again ? "Once more, listen…" : C.k ? "👂 Listen to line " + (C.k + 1) + " of " + C.L.length : "👂 And again from line 1"); song.offset = Math.max(0, C.L[C.k].a - 0.4); songPlay(); lrMsg(t); ecSay(t);
+  }
+  function ecSay(t) { var h = $("lad-box"), C = LR.cr; if (!h) return; h.hidden = false; h.innerHTML = ""; h.appendChild(mk("b", "font-size:14px", "🔁 " + C.n)); smallP(h, t, "margin:4px 0;font-size:15px;color:var(--text)"); C.L.forEach(function (p, i) { if (C.R[i] != null) lvBar(h, "Line " + (i + 1), C.R[i], null, C.R[i] + "%"); }); var x = mkBtn("Stop the echo", function () { songPause(); lrCrOff(); h.hidden = true; }); x.id = "ec-stop"; x.style.cssText = "min-height:40px;width:auto;margin-top:6px"; h.appendChild(x); }
+
+  /* ---------- hear your progress: the same few seconds, recorded at the start and at the end of a practice ----------
+     The newest 6 pairs stay on this device, in their own store (not in the backup). DP.pg: { a, b: seconds in the song, A, B: sounds, sa, sb: scores } */
+  var PGV = { L: null, r: null, au: null };
+  function pgvDb(md, fn) { return new Promise(function (res, rej) { if (!window.indexedDB) { rej(new Error("no indexedDB")); return; } var q = indexedDB.open("pitchy-progress", 1); q.onupgradeneeded = function () { q.result.createObjectStore("p", { keyPath: "id" }); }; q.onerror = function () { rej(q.error); }; q.onsuccess = function () { var d = q.result, tx = d.transaction("p", md), o = fn(tx.objectStore("p")); tx.oncomplete = function () { d.close(); res(o && o.result); }; tx.onerror = tx.onabort = function () { d.close(); rej(tx.error || new Error("full")); }; }; }); }
+  function pgvInto(S) {
+    var i = -1; S.some(function (x, j) { if (x.k === "song" && x.b - x.a >= 3) { i = j; return true; } return false; }); if (CO.rcp.pg === false || !window.MediaRecorder || i < 0 || S.length < 4 || /ok|sore/.test(feelNow())) return S.slice(); var x = S[i], o = function (w) { return { k: "rec", w: w, n: (w ? "Record the end · " : "Record the start · ") + x.n, why: w ? "The same bit once more. Then you can hear both." : "Sing this bit once. I record it now and again at the end.", s: 20, key: x.key, a: x.a, b: x.b }; }, z = S.slice(), cool = /^Cool/.test((S[S.length - 1] || {}).why || ""), e = cool ? z.length - 1 : z.length;
+    if (e <= i) return z; z.splice(e, 0, o(1)); z.splice(Math.min(i, 1), 0, o(0)); return z;
+  }
+  function pgvGo(st) {
+    if (!DP.pg) { var P = songPhrases().filter(function (p) { return p.a >= st.a - 0.3 && p.a < st.b - 2; })[0], a = P ? Math.max(0, P.a - 0.2) : st.a; DP.pg = { a: a, b: Math.min(song.dur, a + 8, Math.max(st.b, a + 3)), key: st.key, n: st.n.replace(/^Record the \w+ · /, "") }; }
+    songPause(); song.loopOn = false; if ($("lp-on")) $("lp-on").checked = false; lpShow(); if ((song.speed || 1) !== 1) { $("sp-speed").value = "1"; $("sp-speed").dispatchEvent(new Event("change")); } song.offset = Math.max(0, DP.pg.a - 2); PGV.t0 = Date.now(); songPlay();
+  }
+  function pgvDrop() { var q = PGV.r; PGV.r = null; if (q) try { q.onstop = null; q.stop(); } catch (e) {} pgvHush(); }
+  /* true: this step is over */
+  function pgvTick(st) {
+    var G = DP.pg, t = songSung(); if (!G || !song.playing) return false;
+    if (!PGV.r && t >= G.a - 0.25 && t < G.b) { try { var q = new MediaRecorder(stream, { audioBitsPerSecond: 128000 }), C = []; q.ondataavailable = function (e) { if (e.data && e.data.size) C.push(e.data); }; q.pmC = C; q.start(); PGV.r = q; } catch (e) { dpGo(DP.i + 1); return true; } }
+    if (t < G.b + 0.15) return false; var v = passScore(LR.rec, G.a, G.b, thGuide(G), PGV.t0), rec = PGV.r; PGV.r = null; G[st.w ? "sb" : "sa"] = v; if (rec) { G.wait = new Promise(function (ok) { rec.onstop = function () { G[st.w ? "B" : "A"] = new Blob(rec.pmC, { type: rec.mimeType || "audio/webm" }); ok(); }; try { rec.stop(); } catch (e) { ok(); } }); } dpGo(DP.i + 1); return true;
+  }
+  function pgvSave() { var G = DP.pg; DP.pg = null; if (!G || !G.wait) return; G.wait.then(function () { if (!G.A || !G.B) return; var o = { id: Date.now(), n: G.n, a: G.a, b: G.b, A: G.A, B: G.B, sa: G.sa, sb: G.sb }; PGV.L = [o].concat(PGV.L || []).slice(0, 6); rcpUI(); return pgvDb("readwrite", function (st) { st.put(o); var q = st.getAllKeys(); q.onsuccess = function () { q.result.sort(function (a, b) { return b - a; }).slice(6).forEach(function (k) { st.delete(k); }); }; }); }).then(null, function () {}); }
+  function pgvHush() { var a = PGV.au; PGV.au = null; if (a) try { a.pause(); URL.revokeObjectURL(a.src); } catch (e) {} }
+  function pgvPlay(L, lab) { pgvHush(); var i = 0; (function go() { if (i >= L.length) { lab.textContent = ""; return; } var a = new Audio(URL.createObjectURL(L[i][1])); PGV.au = a; lab.textContent = "▶ " + L[i][0]; i++; a.onended = function () { if (PGV.au !== a) return; pgvHush(); setTimeout(go, 350); }; var p = a.play(); if (p) p.then(null, function () { if (PGV.au === a) { pgvHush(); lab.textContent = "I couldn't play that one here."; } }); })(); }
+  function pgvUI(h) {
+    if (!PGV.L) { PGV.L = []; pgvDb("readonly", function (st) { return st.getAll(); }).then(function (L) { /* one saved meanwhile stays */ PGV.L = PGV.L.concat((L || []).filter(function (x) { return !PGV.L.some(function (y) { return y.id === x.id; }); })).sort(function (a, b) { return b.id - a.id; }).slice(0, 6); if (PGV.L.length && !DP.on) rcpUI(); }, function () {}); } var L = PGV.L;
+    if (L.length) { var b = mk("div", CO_BOX + ";display:flex;flex-direction:column;gap:8px"); b.id = "pgv-box"; b.appendChild(mk("b", "", "🎧 Hear your progress")); var one = function (o, host) { var w = mk("div", "display:flex;flex-direction:column;gap:6px"), d = o.sa != null && o.sb != null ? o.sb - o.sa : null, rw = mk("div", "display:flex;gap:6px"), st = mk("div", "font-size:13px;min-height:1.3em"); st.setAttribute("role", "status"); smallP(w, new Date(o.id).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + o.n, "margin:0"); if (o.sa != null) lvBar(w, "Start", o.sa, null, o.sa + "%"); if (o.sb != null) lvBar(w, "End", o.sb, null, o.sb + "%"); if (d != null) smallP(w, d >= 3 ? "Up " + d + " points in one practice." : d > -3 ? "About the same score. Listen for the tone: it can change before the number does." : "The start scored higher. Voices get tired, so that's normal at the end of a practice.", "margin:0"); [["▶ Start", [["Start", o.A]]], ["▶ End", [["End", o.B]]], ["▶ Both", [["Start", o.A], ["End", o.B]]]].forEach(function (q) { var x = mkBtn(q[0], function () { pgvPlay(q[1], st); }); x.className += " pgv-p"; x.style.cssText = "flex:1;width:auto;min-height:44px"; rw.appendChild(x); }); w.appendChild(rw); w.appendChild(st); host.appendChild(w); }; one(L[0], b);
+      if (L.length > 1) { var e = mk("details"); e.className = "mini"; e.appendChild(mk("summary", "cursor:pointer;font-size:14px", "Older ones (" + (L.length - 1) + ")")); L.slice(1).forEach(function (o) { one(o, e); }); b.appendChild(e); } h.appendChild(b); }
+    var c = mk("label", "margin:0;font-size:13px;display:flex;gap:8px;align-items:center"), i = mk("input"); i.type = "checkbox"; i.id = "pgv-on"; i.checked = CO.rcp.pg !== false; i.addEventListener("change", function () { CO.rcp.pg = this.checked; coSave(); }); c.className = "check"; c.appendChild(i); c.appendChild(mk("span", "", "Record a few seconds at the start and end of practice, so I can hear the difference")); h.appendChild(c);
+  }
+  function pgvReport() { var P = CO.rcl.filter(function (x) { return x.pg; }).slice(-10); return P.length > 2 ? ["- Same song bit at the start and end of practice, last " + P.length + " sessions: " + P.map(function (x) { return x.pg[0] + "% to " + x.pg[1] + "%"; }).join(", ") + "."] : []; }
+
+  /* ---------- ready to record? The parts, my warm-up and my voice today ---------- */
+  function rdyStat(now) { var g = goalStat({ secs: SGM.secs || [], hist: SGM.hist || [] }, { date: dKey(new Date(now)), key: sgmKey() }, now), m = 0; WU.l.concat(WU.cur && WU.l.indexOf(WU.cur) < 0 ? [WU.cur] : []).forEach(function (x) { if (now - x.e < 45 * 6e4) m += x.m.length; }); var weak = g.left.filter(function (p) { return p.v != null; }), nw = g.left.filter(function (p) { return p.v == null; }), f = feelNow(); return { parts: g.parts, weak: weak, nw: nw, warm: m, feel: f, v: f === "sore" ? "rest" : g.parts.length && nw.length === g.parts.length ? "new" : weak.length || nw.length ? weak.length + nw.length === 1 ? "almost" : "work" : m < 3 ? "warm" : "go" }; }
+  function rdyUI() {
+    var h = $("rdy-in"); if (!h) return; h.innerHTML = ""; if (!song.track || !SGM.secs) { smallP(h, "Load a song first.", "margin:0"); return; } var S = rdyStat(Date.now()), W = { rest: "🛌 Not today. You said your voice is sore, so let it rest.", "new": "🎵 Sing it through once with Start listening on, then I can tell you.", work: "🔧 Not yet. A few parts still need some work.", almost: "👌 Almost. One part to go.", warm: "🔥 The song is ready. Warm up a few minutes first.", go: "✅ You're ready. Go record it!" };
+    var t = mk("b", "font-size:15px", W[S.v]); t.id = "rdy-v"; h.appendChild(t); S.parts.forEach(function (p) { lvBar(h, (p.ok ? "✓ " : "") + p.label, p.v || 0, p.ok ? null : GOAL_PCT, p.v == null ? "not sung yet" : p.v + "%"); }); smallP(h, "A part is solid from " + GOAL_PCT + "%." + (S.parts.length < 2 ? " Mark the parts of the song above to see them one by one." : ""), "margin:0"); smallP(h, (S.warm >= 3 ? "✓ Warmed up: you've sung about " + S.warm + " minutes." : "○ Not warmed up yet." + (S.warm ? " About " + S.warm + (S.warm === 1 ? " minute" : " minutes") + " so far." : "")) + (S.feel === "ok" ? " Your voice is only okay today, so go easy." : ""), "margin:0");
+    var rw = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), add = function (id, tx, fn, big) { var b = mkBtn(tx, fn, big); b.id = id; b.style.cssText = "flex:1 1 140px;width:auto;min-height:44px"; rw.appendChild(b); }, p = S.weak[0] || S.nw[0]; if (S.v === "rest") return; if (p && S.v !== "new") add("rdy-p", "🪜 Practice " + p.label, function () { ladGo(p.a, p.b, p.label); $("lad-box").scrollIntoView({ block: "center" }); }, true); if (S.warm < 3) add("rdy-w", "Warm up for this song", function () { $("lr-warm").click(); }, S.v === "warm"); add("rdy-g", "🎤 Sing it", function () { $("sgv-go").click(); }, S.v === "go" || S.v === "new"); h.appendChild(rw);
+  }
+  $("rdy-box").addEventListener("toggle", function () { if (this.open) rdyUI(); }); setInterval(function () { if (mode === "song" && $("rdy-box").open && !document.hidden && !song.playing && song.track) { var k = JSON.stringify(rdyStat(Date.now())); if (k !== rdyUI.k) { rdyUI.k = k; rdyUI(); } } }, 3000);
+  if (window.PMTEST) (function () { var pw0 = PMTEST.pw; PMTEST.pw = function () { return Object.assign({ LAD: function () { return LAD; }, ladGo: ladGo, ladNext: ladNext, ecGo: ecGo, passScore: passScore, SPRE: function () { return SPRE; }, songPrep: songPrep, PGV: PGV, pgvInto: pgvInto, rdyStat: rdyStat, rdyUI: rdyUI, rcpLv: rcpLv, rcpUp: rcpUp, rcpWeek: rcpWeek, rcpDays: rcpDays, rcpAll: rcpAll, SGM: SGM, WU: WU, LR: LR, DP: DP, dpStart: dpStart, songShift: songShift }, pw0()); }; })();
   var SK_GR = [["Voice", ["over", "post", "light", "ease", "high", "switch", "push", "vow", "quiet", "sick"]], ["Songs and feeling", ["story", "style", "late", "mic", "keep", "perf", "show", "higher", "cam", "set"]], ["Music", ["play", "harm", "rhy", "ear", "cold", "fill", "write", "inst"]]];
   /* after a tap, bring the skill into view: there are a lot of buttons above it */
   function skShow() { var h = $("sk-body"), y = h.getBoundingClientRect().top; if (y > window.innerHeight * 0.45) window.scrollTo({ top: window.scrollY + y - 70, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
