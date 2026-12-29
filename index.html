@@ -529,6 +529,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   <section class="panel" id="panel-compare" hidden>
     <p class="small" style="margin:0 0 6px">Compare your cover with the original: load both vocal files, and the app lines them up and draws both pitch lines on one map.</p>
     <details class="builder" id="cp-f-files" open><summary><b id="cp-fsum">🎵 Songs and covers</b></summary><div>
+    <div id="nxt-box" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 8px;flex-direction:column;gap:8px"></div>
     <details class="builder" id="sg-box" style="margin:0 0 8px"><summary><span><b>🎵 My songs</b> · <span id="sg-sum"></span></span></summary>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
         <p class="small" id="sg-msg" role="status" style="margin:0"></p>
@@ -539,6 +540,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         <details class="mini" id="sp-box"><summary><b>🧹 Space on this device</b> <span class="small" id="sp-sum"></span></summary><div id="sp-in" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div><p class="small" id="sp-note" role="status" style="margin:6px 0 0"></p></details>
       </div>
     </details>
+    <details class="builder" id="bsl-box" style="margin:0 0 8px"><summary><span><b>⭐ My best lines</b> · <span id="bsl-sum"></span></span></summary><div id="bsl-in" style="display:flex;flex-direction:column;gap:10px;margin-top:8px"></div></details>
     <details class="builder" id="msd-box" hidden style="margin:0 0 8px"><summary><span><b>📌 My missed notes</b> · <span id="msd-sum"></span></span></summary><div id="msd-in" style="display:flex;flex-direction:column;gap:12px;margin-top:8px"></div></details>
     <div class="row">
       <label class="filebtn" style="flex:1">1. Original vocals<input type="file" id="cp-f1" accept="audio/*"></label>
@@ -554,6 +556,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         <p class="small" style="margin:0;opacity:.8">Keeps both files, the timing and your settings on this device, so you can reopen it later.</p>
       </details>
     </div></details>
+    <div id="tkc-box" hidden style="border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0 0;flex-direction:column;gap:8px"></div>
     <div id="bst-box" hidden style="border:2px solid var(--accent);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:10px;margin:0 0 8px"></div>
     <div id="spg-box" hidden style="border:2px solid var(--accent);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:12px;margin:0 0 8px"></div>
     <div id="vs-box" hidden style="border:2px solid var(--accent);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;margin:0 0 8px"></div>
@@ -7802,26 +7805,35 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     CP._w = $("cp-warp").checked; CP._o = $("cp-oct").checked; CP._held = true;
     try { return fn.apply(self, args); } finally { CP._held = false; }
   }
-  function cpJ(i) { return CP.warp && cpWarpOn() ? CP.warp[i] : i + Math.round(CP.lag / CP.hop); }
+  /* a cover whose backing track runs at another speed: the chart, Play both and the coach follow it too. It's found once for these two files and this key;
+     moving the timing by hand afterwards moves everything along */
+  function cpTempo() {
+    if (!CP.ta || !CP.tb) return null; var M = CP.tmo; if (M && M.a === CP.ta && M.b === CP.tb && M.k === CP.key) return M.s ? M : null;
+    var V = sgcTempo(CP.ta, CP.tb, Math.round(CP.lag / CP.hop), CP.hop, CP.key); M = CP.tmo = { a: CP.ta, b: CP.tb, k: CP.key, s: V.s || 0, g: V.g || 0, mid: V.mid || 0 }; return M.s ? M : null;
+  }
+  function cpLin(i) { var M = cpTempo(); return i + Math.round(CP.lag / CP.hop + (M ? M.g + M.s * (i - M.mid) : 0)); }
+  /* how much later than in the original something comes in my cover, in seconds */
+  function cpLagAt(t) { var M = cpTempo(); return CP.lag + (M ? (M.g + M.s * (t / CP.hop - M.mid)) * CP.hop : 0); }
+  function cpJ(i) { return CP.warp && cpWarpOn() ? CP.warp[i] : cpLin(i); }
   function cpB(i) { var j = cpJ(i); return j != null && j >= 0 && j < CP.tb.length && CP.tb[j] != null ? CP.tb[j] - CP.key : null; }
   function cpBA(i) { var j = cpJ(i), B = cpMid(CP.tb); return j != null && j >= 0 && j < B.length && B[j] != null ? B[j] - CP.key : null; }
   /* how far off at a moment, vibrato averaged out in both voices; null when one of them is silent */
   function cpOffAt(i) { var a = cpMid(CP.ta)[i], b = cpBA(i); return a == null || b == null ? null : cpDiff(a, b); }
   /* time-warp: dynamic time warping on 50 ms frames, inside ±4 s of the straight line-up, cost = how far apart the note names are */
   function cpWarp() {
-    var A = CP.ta, B = CP.tb, S = 5, na = Math.ceil(A.length / S), nb = Math.ceil(B.length / S), lag = Math.round(CP.lag / CP.hop / S), W = 120, INF = 1e9, i, j;
+    var A = CP.ta, B = CP.tb, S = 5, na = Math.ceil(A.length / S), nb = Math.ceil(B.length / S), lag = function (x) { return Math.round((cpLin(x * S) - x * S) / S); }, W = 120, INF = 1e9, i, j;
     function pick(T, k) { var v = [], z; for (z = k * S; z < Math.min(T.length, k * S + S); z++) if (T[z] != null) v.push(T[z]); return v.length >= 2 ? median(v) : null; }
     var a = [], b = []; for (i = 0; i < na; i++) a.push(pick(A, i)); for (j = 0; j < nb; j++) b.push(pick(B, j));
-    var oct = cpOctOn(), key = CP.key;
+    var oct = cpOctOn(), key = CP.key, LG = []; for (i = 0; i < na; i++) LG.push(lag(i));
     function cost(x, y) {
       if (x == null && y == null) return 0; if (x == null || y == null) return 1.2;
       var d = y - key - x; if (oct) d = (((d + 6) % 12) + 12) % 12 - 6; return Math.min(3, Math.abs(d));
     }
     var Wd = 2 * W + 1, D = new Float32Array(na * Wd).fill(INF), P = new Int8Array(na * Wd);
-    function at(i2, j2) { var k = j2 - (i2 + lag) + W; return k < 0 || k >= Wd ? -1 : i2 * Wd + k; }
-    for (i = 0; i < na; i++) for (j = i + lag - W; j <= i + lag + W; j++) {
+    function at(i2, j2) { var k = j2 - (i2 + LG[i2]) + W; return k < 0 || k >= Wd ? -1 : i2 * Wd + k; }
+    for (i = 0; i < na; i++) for (j = i + LG[i] - W; j <= i + LG[i] + W; j++) {
       if (j < 0 || j >= nb) continue;
-      var c0 = cost(a[i], b[j]), best = i === 0 ? (j <= Math.max(0, lag) + W ? 0 : INF) : INF, from = 0, q;
+      var c0 = cost(a[i], b[j]), best = i === 0 ? (j <= Math.max(0, LG[0]) + W ? 0 : INF) : INF, from = 0, q;
       if (i > 0 && (q = at(i - 1, j - 1)) >= 0 && D[q] < best) { best = D[q]; from = 1; }
       if (i > 0 && (q = at(i - 1, j)) >= 0 && D[q] + 0.3 < best) { best = D[q] + 0.3; from = 2; }
       if ((q = at(i, j - 1)) >= 0 && D[q] + 0.3 < best) { best = D[q] + 0.3; from = 3; }
@@ -7894,7 +7906,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return { t: O, n: cut };
   }
   /* both lines, tidied or as they were found */
-  function cpTracks() { var on = prefs.cpBits !== true; ["a", "b"].forEach(function (k) { var R = CP["r" + k]; if (!R || !CP["t" + k]) return; var D = CP["d" + k]; if (!D || D.of !== R) { var b = CP[k] && CP[k].buf, H = b ? cpHarm(R, b.numberOfChannels > 1 ? vcMono(b) : b.getChannelData(0), b.sampleRate, CP.hop) : { t: R, n: 0 }; D = CP["d" + k] = cpTidy(H.t, CP.hop); D.h = H.n; D.of = R; if (k === "a") D.s = strFind(D.t, CP.hop); } CP["t" + k] = on ? D.t : R; }); if (CP.ta && CP.a && CP.a.file && CP.da && CP.da.s) CP.ta = strCut(CP.ta, fileId(CP.a.file), CP.hop, CP.da.s); if (CP.ta && CP.a && CP.a.file) CP.ta = hmpCut(CP.ta, fileId(CP.a.file), CP.hop); }
+  function cpCardX() { if (typeof SGC === "undefined" || !SGC || !CP.a || !CP.b || !CP.a.file || !CP.b.file) return null; var a = fileId(CP.a.file), b = fileId(CP.b.file), C = sgcAll().filter(function (c) { return c.o === a; })[0]; return C && C.c.filter(function (x) { return x.id === b; })[0] || null; }
+  function tunOf(T, c) { return c ? T.map(function (v) { return v == null ? v : v - c / 100; }) : T; }
+  function skpCut(T, L, h) { if (!L || !L.length) return T; var O = T.slice(); L.forEach(function (x) { for (var i = Math.max(0, Math.round(x[0] / h)); i < Math.min(O.length, Math.round(x[1] / h)); i++) O[i] = undefined; }); return O; }
+  function cpTracks() { var on = prefs.cpBits !== true; ["a", "b"].forEach(function (k) { var R = CP["r" + k]; if (!R || !CP["t" + k]) return; var D = CP["d" + k]; if (!D || D.of !== R) { var b = CP[k] && CP[k].buf, H = b ? cpHarm(R, b.numberOfChannels > 1 ? vcMono(b) : b.getChannelData(0), b.sampleRate, CP.hop) : { t: R, n: 0 }; D = CP["d" + k] = cpTidy(H.t, CP.hop); D.h = H.n; D.of = R; if (k === "a") D.s = strFind(D.t, CP.hop); } CP["t" + k] = on ? D.t : R; }); if (CP.ta && CP.a && CP.a.file && CP.da && CP.da.s) CP.ta = strCut(CP.ta, fileId(CP.a.file), CP.hop, CP.da.s); if (CP.ta && CP.a && CP.a.file) CP.ta = hmpCut(CP.ta, fileId(CP.a.file), CP.hop); var X = cpCardX(); if (X && CP.ta && CP.tb) { CP.tb = tunOf(CP.tb, X.tn); CP.ta = skpCut(CP.ta, X.sk, CP.hop); } }
   /* ---------- Out-of-place notes in an original: a splitter's leftovers, a backing voice or a slip to another octave ----------
      A bit of the line is a stray when it leaps away from the singing on both sides (7 half steps or more, the same way), it's short, and the song
      hardly ever goes there. Those moments become "undefined", so nobody is scored on them. Each one is listed and can be put back:
@@ -7972,7 +7987,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
       .then(function (buf) {
         return analyzeCached(file, buf, function (f, lbl) { progSay($("cp-msg"), (which === "a" ? "The original: " : "Your cover: ") + (lbl || "Finding the pitches…").replace(/^./, function (c) { return c.toLowerCase(); }), f); })
-          .then(function (r) { if (which === "a") CP.beat = null; CP.segCache = {}; CP.loop = null; CP[which] = { buf: buf, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), file: file }; CP["t" + which] = CP["r" + which] = r.track; CP.hop = r.hop; cpTracks(); });
+          .then(function (r) { if (which === "a") CP.beat = null; CP.segCache = {}; CP.loop = null; CP[which] = { buf: buf, name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), file: file }; CP["t" + which] = CP["r" + which] = r.track; CP.hop = r.hop; cpTracks(); if (which === "b") TKC.ok = ""; tkcUI(); });
       })
       .then(function () {
         CP.warp = null; pgClear(); SGC.cur = null; SGC.odd = false; sgcNow(); if (prefs.cpTab === "sound") sdxUI();
@@ -8006,7 +8021,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     for (L = C0 - R; L <= C0 + R; L += step) { sc = score(L); if (sc > best) { best = sc; bl = L; } }
     for (L = bl - step; L <= bl + step; L++) { sc = score(L); if (sc > best) { best = sc; bl = L; } }
-    CP.lag = bl * CP.hop; CP.warp = null;
+    CP.lag = bl * CP.hop; CP.warp = null; CP.tmo = null;
     if (guessKey) {
       var ds = [];
       for (i = 0; i < n; i += 2) { j = i + bl; if (j >= 0 && j < B.length && A[i] != null && B[j] != null) ds.push(B[j] - A[i]); }
@@ -8244,7 +8259,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* where each moment is in my cover. The time-warp may hide a wrong note by stretching the right one next to it, so only its middle drift over a phrase is used */
   function ppShift(i, lo, hi) {
     var g = PP.sig + "|w"; if (!PP.W || PP.Wk !== g || PP.Wa !== CP.ta || PP.Wb !== CP.tb) { PP.W = CP.warp || cpWarp(); PP.Wk = g; PP.Wa = CP.ta; PP.Wb = CP.tb; } var L = [], R = Math.round(1.6 / CP.hop);
-    for (var k = Math.max(lo, i - R); k <= Math.min(hi, i + R); k += 3) if (PP.W && PP.W[k] != null && CP.ta[k] != null) L.push(PP.W[k] - k); return L.length ? Math.round(median(L)) : Math.round(CP.lag / CP.hop);
+    for (var k = Math.max(lo, i - R); k <= Math.min(hi, i + R); k += 3) if (PP.W && PP.W[k] != null && CP.ta[k] != null) L.push(PP.W[k] - k); return L.length ? Math.round(median(L)) : cpLin(i) - i;
   }
   /* every note of the original between two moments, by line, each compared with mine: kind is ok, miss, note, flat, sharp, or own (changed on purpose) */
   function ppNotes(ra, rb) {
@@ -8732,11 +8747,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     $("cn-vv").textContent = "100%"; $("cn-voc").addEventListener("input", function () { var v = this.value; $("cn-vv").textContent = v + "%"; ["cp-v1", "cp-v2"].forEach(function (i) { $(i).value = v; $(i).dispatchEvent(new Event("input")); }); });
   })();
   function cpStop() {
-    if (STR && STR.nd) strHush(); if (RTK && RTK.busy) rtkHush();
+    if (STR && STR.nd) strHush(); if (RTK && RTK.busy) rtkHush(); if (BSL) bslHush();
     vsStop(); bstStop(); if (SDX && SDX.nd) sdxStop(); cnStop(); if (PP.P || FX.on || VBT.on || VBT.N.length) ppStop(); CP.nodes.forEach(function (n) { try { n.stop(); } catch (e) {} }); CP.nodes = [];
     if (CP.playing) { CP.playing = false; $("cp-play").textContent = "Play both"; }
   }
-  function cpMap(t) { var j = cpJ(Math.round(t / CP.hop)); return j != null ? j * CP.hop : t + CP.lag; }
+  function cpMap(t) { var j = cpJ(Math.round(t / CP.hop)); return j != null ? j * CP.hop : t + cpLagAt(t); }
   /* a piece of a file, slowed down or sped up with the pitch kept (cached) */
   CP.segCache = {};
   function cpSeg(which, buf, t0, t1, spd) {
@@ -8745,7 +8760,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (CP.segCache[key]) return Promise.resolve(CP.segCache[key]);
     var sr = buf.sampleRate, i0 = Math.floor(t0 * sr), i1 = Math.max(i0 + 1, Math.floor(t1 * sr)), c0 = buf.getChannelData(0), c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null, x = new Float32Array(i1 - i0);
     for (var i = 0; i < x.length; i++) x[i] = c1 ? (c0[i0 + i] + c1[i0 + i]) * 0.5 : c0[i0 + i];
-    return stretchMono(x, 1 / spd, function (p) { progSay($("cp-msg"), (spd < 1 ? "Slowing down" : "Speeding up") + " the " + (which === "a" ? "original" : "cover") + "…", p); }).then(function (y) {
+    if (spd === 1) { var o1 = ac.createBuffer(1, x.length, sr); o1.getChannelData(0).set(x); return Promise.resolve(CP.segCache[key] = o1); }
+    return stretchMono(x, 1 / spd, function (p) { progSay($("cp-msg"), (Math.abs(spd - 1) <= 0.06 ? "Matching the speed of" : spd < 1 ? "Slowing down" : "Speeding up") + " the " + (which === "a" ? "original" : "cover") + "…", p); }).then(function (y) {
       var nb = ac.createBuffer(1, y.length, sr); nb.getChannelData(0).set(y);
       var ks = Object.keys(CP.segCache); if (ks.length > 6) delete CP.segCache[ks[0]];
       CP.segCache[key] = nb; return nb;
@@ -8757,24 +8773,24 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       cpStop();
       if (!CP.ga || CP.ga.context !== ac) { CP.ga = ac.createGain(); CP.gb = ac.createGain(); CP.ga.connect(master()); CP.gb.connect(master()); }
       CP.ga.gain.value = +$("cp-v1").value / 100; CP.gb.gain.value = +$("cp-v2").value / 100;
-      var z0 = +$("cp-zoom").value, L = CP.loop, spd = +$("cp-speed").value || 1;
+      var z0 = +$("cp-zoom").value, L = CP.loop, spd = +$("cp-speed").value || 1, tm = !(CP.warp && cpWarpOn()) && cpTempo(), rt = tm ? 1 + tm.s : 1;
       var from = L ? L.a : (z0 && z0 < cpDur() * 0.6 ? clamp(CP.pos + z0 / 2, 0, cpDur()) : cpWin()[0]), to = L ? L.b : CP.a.buf.duration;
-      var pa = cpMap(from), pz = L ? cpMap(to) : CP.b.buf.duration, lead = pa < 0 ? -pa : 0; if (pa < 0) pa = 0;
+      var pa = cpMap(from), pz = L || rt !== 1 ? cpMap(to) : CP.b.buf.duration, lead = pa < 0 ? -pa : 0; if (pa < 0) pa = 0;
       var job = CP.job = (CP.job || 0) + 1;
       function go(bA, offA, bB, offB, loopA, loopB) {
         if (job !== CP.job) return;
         var t0 = ac.currentTime + 0.06, na = ac.createBufferSource(), nb = ac.createBufferSource();
         na.buffer = bA; nb.buffer = bB; na.connect(CP.ga); nb.connect(CP.gb);
         if (L) { na.loop = true; na.loopStart = loopA[0]; na.loopEnd = loopA[1]; nb.loop = true; nb.loopStart = loopB[0]; nb.loopEnd = loopB[1]; }
-        na.start(t0, offA); nb.start(t0 + lead / spd, offB);
+        na.start(t0, offA); nb.start(t0 + lead / spd / rt, offB);
         na.onended = function () { if (CP.nodes[0] === na) cpStop(); };
         CP.nodes = [na, nb]; CP.from = from; CP.startAt = t0; CP.spd = spd; CP.loopLen = L ? to - from : 0; CP.playing = true; $("cp-play").textContent = "Stop";
         if (L || spd !== 1) $("cp-msg").textContent = (L ? "Looping " + fmt(from) + "–" + fmt(to) : "Playing") + (spd !== 1 ? " at " + Math.round(spd * 100) + "% speed (same pitch)" : "") + ".";
         metStart(); cnStart();
         (function tick() { if (!CP.playing) { cpDraw(); return; } cpDraw(); requestAnimationFrame(tick); })();
       }
-      if (spd === 1) go(CP.a.buf, from, CP.b.buf, pa, [from, to], [pa, Math.max(pa + 0.1, pz)]);
-      else Promise.all([cpSeg("a", CP.a.buf, from, to, spd), cpSeg("b", CP.b.buf, pa, pz, spd)]).then(function (r) { go(r[0], 0, r[1], 0, [0, r[0].duration], [0, r[1].duration]); });
+      if (spd === 1 && rt === 1) go(CP.a.buf, from, CP.b.buf, pa, [from, to], [pa, Math.max(pa + 0.1, pz)]);
+      else Promise.all([cpSeg("a", CP.a.buf, from, to, spd), cpSeg("b", CP.b.buf, pa, pz, spd * rt)]).then(function (r) { if (rt !== 1 && spd === 1 && !L) $("cp-msg").textContent = "Playing both in step. Your cover runs " + Math.abs(tm.s * 100).toFixed(1) + "% " + (tm.s > 0 ? "slower" : "faster") + ", so I match its speed (same pitch)."; go(r[0], 0, r[1], 0, [0, r[0].duration], [0, r[1].duration]); });
     });
   }
   function cpSpotLen() { return +(prefs.cpSpot || 5); }
@@ -20977,10 +20993,22 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* echo and quick turns blur where a note starts, so one reading can say "late" for a blink. Someone who really is late stays late: it takes four
        readings in a row (a second) that lean the same way, or a whole short line */
     for (i = 0; i < L.length; i = q) { var sg = Math.sign(L[i][0]); for (q = i + 1; q < L.length && Math.sign(L[q][0]) === sg && L[q][2] - L[q - 1][2] < 0.6; q++); var cutL = i === 0 || L[i][2] - L[i - 1][2] > 0.3, cutR = q === L.length || L[q][2] - L[q - 1][2] > 0.3; if (sg && q - i < 4 && !(cutL && cutR)) for (k = i; k < q; k++) L[k][0] = 0; }
-    if (L.length > 4) { var S = L.map(function (x) { return x[0]; }).sort(function (x, y) { return x - y; }), m = S[S.length >> 1]; L.forEach(function (x) { x[0] -= m; }); } return { G: G, L: L };
+    if (L.length > 4) { var S = L.map(function (x) { return x[0]; }).sort(function (x, y) { return x - y; }), m = S[S.length >> 1]; L.forEach(function (x) { x[0] -= m; }); } return { G: G, L: L, m: m || 0 };
   }
-  var SCRV = 5; /* the scoring rules a cover was scored with (x.v). 2: timing after lining up. 3: my own version isn't judged, and echo isn't lateness.
-     4: a slide into a note is judged by its landing, stray notes in the original don't count, and a cover of part of the song is scored on that part. 5: a backing track with another speed isn't bad timing */
+  /* a line sung early or late loses points for timing. Its notes are then read where I really sang them, so the same slip isn't charged again as wrong
+     notes and pitch. One shift for the whole line, only when most of the line leans that way and it clearly fits better there: a wrong note stays wrong.
+     Returns how many steps to move at each moment, or null */
+  function sgcLate(A, B, T, h, key) {
+    var n = A.length, S = null, i, a = -1, e = 0, R = [], gap = Math.round(0.3 / h); for (i = 0; i <= n; i++) { if (i < n && A[i] != null) { if (a < 0) a = i; e = i; } else if (a >= 0 && (i === n || i - e > gap)) { R.push([a, e + 1]); a = -1; } }
+    R.forEach(function (q, x) {
+      var Z = T.L.filter(function (z) { return z[2] >= q[0] * h - 0.1 && z[2] <= q[1] * h + 0.1; }).map(function (z) { return z[0] + T.m; }).sort(function (u, v) { return u - v; }); if (!Z.length) return; var v = Z[Z.length >> 1]; if (Math.abs(v) < 0.1) return;
+      var k = Math.round(v / h), lo = Math.max(0, q[0] - Math.round(0.2 / h)), hi = Math.min(n, q[1] + Math.round(0.2 / h)); if (sgcFit(A, B, T.G + k, lo, hi, 2, key) - sgcFit(A, B, T.G, lo, hi, 2, key) < 0.05) return;
+      S = S || new Int16Array(n); var f = x ? (R[x - 1][1] + q[0]) >> 1 : 0, t = x < R.length - 1 ? (q[1] + R[x + 1][0]) >> 1 : n; for (var j = f; j < t; j++) S[j] = k;
+    }); return S;
+  }
+  var SCRV = 6; /* the scoring rules a cover was scored with (x.v). 2: timing after lining up. 3: my own version isn't judged, and echo isn't lateness.
+     4: a slide into a note is judged by its landing, stray notes in the original don't count, and a cover of part of the song is scored on that part. 5: a backing track with another speed isn't bad timing.
+     6: a line sung early or late costs timing, not its notes and pitch too */
   /* parts that don't count: other singers (hmpCut) and lines I marked as my own version. x.m remembers which ones a score left out */
   function sgcRef(T, id, h) { var L = id ? ownL(id) : [], O; T = hmpCut(T, id, h); if (!L.length) return T; O = T.slice(); L.forEach(function (x) { for (var i = Math.max(0, Math.round(x.a / h)); i < Math.min(O.length, Math.round(x.b / h)); i++) O[i] = undefined; }); return O; }
   function sgcSkip(id) { return id ? ownL(id).map(function (x) { return x.a + "-" + x.b; }).concat(hmpL(id).map(function (x) { return x[0] + "~" + x[1]; }), (STR.d[id] && STR.d[id].k || []).map(function (t) { return "^" + t; }), prefs.strays === false ? ["^all"] : []).join(" ") : ""; }
@@ -20994,7 +21022,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     for (c = 0; c < n; c += w) { var e = Math.min(n, c + w), on = 0; for (i = c; i < e; i++) if (A[i] != null) on++; if (on * h < 1.2) continue; var F = new Float32Array(2 * K + 1), top = 0; for (k = -K; k <= K; k++) top = Math.max(top, F[k + K] = sgcFit(A, B, L0 + k * st, c, e, 8, key)); if (top > 0.45) C.push([(c + e) / 2 - mid, F]); } if (C.length < 5) return o;
     var gm = Math.floor((lim * dur / 2 + 0.6) / h / st), ds = 0.08 / dur, sm = Math.floor(lim / ds), b0 = -1, b1 = -1, g1 = 0, s1 = 0;
     for (q = -sm; q <= sm; q++) for (k = -gm; k <= gm; k++) { var v = 0; for (i = 0; i < C.length; i++) { var x = Math.round(k + q * ds * C[i][0] / st) + K; if (x >= 0 && x <= 2 * K) v += C[i][1][x]; } v /= C.length; if (!q && v > b0) b0 = v; if (v > b1) { b1 = v; g1 = k * st; s1 = q * ds; } }
-    if (Math.abs(s1) * dur < 0.3 || b1 - b0 < 0.04) return o; var P = Math.round(10 / h), O = new Array(n + 2 * P); for (i = 0; i < O.length; i++) { var a = i - P, j = Math.round(a + L0 + g1 + s1 * (a - mid)); O[i] = j >= 0 && j < B.length ? B[j] : null; } return { B: O, L: P, s: s1 };
+    if (Math.abs(s1) * dur < 0.3 || b1 - b0 < 0.04) return o; var P = Math.round(10 / h), O = new Array(n + 2 * P); for (i = 0; i < O.length; i++) { var a = i - P, j = Math.round(a + L0 + g1 + s1 * (a - mid)); O[i] = j >= 0 && j < B.length ? B[j] : null; } return { B: O, L: P, s: s1, g: g1, mid: mid };
   }
   /* a cover of only part of the song: what I sang from the first to the last sung moment, on the original's clock. [from, to, how much of the singing
      it covers], or null when it's (nearly) all of it. Short misses at the ends still count as missed: only 8 s or more of singing left off does this */
@@ -21004,10 +21032,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     a -= L + Math.round(0.6 / h); b -= L - Math.round(0.6 / h); for (i = 0; i < A.length; i++) if (A[i] != null) { all++; if (i < a) pre++; else if (i >= b) post++; } if (pre * h < 8) { pre = 0; a = 0; } if (post * h < 8) { post = 0; b = A.length; } var got = all - pre - post; return !pre && !post || got * h < 10 ? null : [Math.max(0, a) * h, Math.min(A.length, b) * h, got / all];
   }
   function sgcPart(A, S, h) { if (!S) return A; var O = A.slice(), a = Math.round(S[0] / h), b = Math.round(S[1] / h), i; for (i = 0; i < O.length; i++) if (i < a || i >= b) O[i] = undefined; return O; }
-  function sgcPts(A, B, h, lag, key) { var V = sgcTempo(A, B, Math.round(lag / h), h, key); B = V.B; var S = sgcSpan(A, B, V.L, h); A = sgcPart(A, S, h); var P = [], i, j, T = sgcTime(A, B, V.L, h, key), L = T.G; for (i = 0; i < A.length; i++) { j = i + L; P.push({ t: i * h, x: A[i] !== undefined && j >= 0 && j < B.length && B[j] != null ? B[j] - key : null, r: A[i], s: i * h }); } return { P: P, L: T.L, A: A, h: h, S: S, s: V.s }; }
+  function sgcPts(A, B, h, lag, key) { var V = sgcTempo(A, B, Math.round(lag / h), h, key); B = V.B; var S = sgcSpan(A, B, V.L, h); A = sgcPart(A, S, h); var P = [], i, j, T = sgcTime(A, B, V.L, h, key), L = T.G, Z = sgcLate(A, B, T, h, key); for (i = 0; i < A.length; i++) { j = i + L + (Z ? Z[i] : 0); P.push({ t: i * h, x: A[i] !== undefined && j >= 0 && j < B.length && B[j] != null ? B[j] - key : null, r: A[i], s: i * h }); } return { P: P, L: T.L, A: A, h: h, S: S, s: V.s }; }
   function sgcRate(Q) { return scoreTake(Q.P, { kind: "song", oct: true, late: Q.L.length >= 5 ? Q.L : null, ref: function (t) { var q = Q.A[Math.round(t / Q.h)]; return q == null ? null : q; } }); }
   function sgcCalc(A, B, h, lag, key) { var Q = sgcPts(A, B, h, lag, key), R = sgcRate(Q); if (R && Q.S) R.span = Q.S; if (R && Q.s) R.slow = Q.s; return R; }
-  function sgcHow(x, R) { if (R.span) x.pc = Math.max(1, Math.round(R.span[2] * 100)); else delete x.pc; if (R.slow) x.sl = Math.round(R.slow * 1000) / 10; else delete x.sl; }
+  function sgcHow(x, R) { if (R.span || x.skp) x.pc = Math.max(1, Math.round((R.span ? R.span[2] : 1) * (1 - (x.skp || 0)) * 100)); else delete x.pc; if (R.slow) x.sl = Math.round(R.slow * 1000) / 10; else delete x.sl; }
   function sgcScore() { return CP.ta && CP.tb ? sgcCalc(sgcRef(CP.ta, hmpId(), CP.hop), CP.tb, CP.hop, CP.lag, CP.key) : null; }
   /* ---------- Why this score? ----------
      Where the missing points went (the score's own sum, part by part), and the lines that cost the most. A line's cost isn't guessed: the whole
@@ -21028,7 +21056,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var k = whyKey(), me = ++WHY.tok, A = sgcRef(CP.ta, hmpId(), CP.hop), ta = CP.ta, tb = CP.tb; if (WHY.R && WHY.k === k && WHY.a === ta && WHY.b === tb) { whyUI(); if (WHY.plan) { WHY.plan = false; if (WHY.R.T.length) rtkOpen(WHY.R.T.slice(0, 3), true); else toast("No single line stands out in this cover, so there's nothing to plan. Nice!"); } return; } WHY.R = null; whyUI();
     var Q = sgcPts(A, CP.tb, CP.hop, CP.lag, CP.key), R = sgcRate(Q); if (!R || R.raw == null) return; var W = scoK().W, L = CA.ph.filter(function (q) { return q.X.some(function (x) { return x.kind !== "own"; }); }), O = [], i = 0;
     var end = function () {
-      O.sort(function (a, b) { return b.v - a.v; }); var T = O.filter(function (o) { return o.v >= 0.15; }).slice(0, 5), all = T.length > 1 ? sgcRate(whyFix(Q, T.map(function (o) { return o.q; }))) : null; WHY.k = k; WHY.a = ta; WHY.b = tb; WHY.R = { s: R.score, lost: whyLost(R), T: T, all: all && all.score }; whyUI(); if (WHY.plan) { WHY.plan = false; if (T.length) rtkOpen(T.slice(0, 3), true); else { rtkUI(); toast("No single line stands out in this cover, so there's nothing to plan. Nice!"); } }
+      O.sort(function (a, b) { return b.v - a.v; }); var T = O.filter(function (o) { return o.v >= 0.15; }).slice(0, 5), all = T.length > 1 ? sgcRate(whyFix(Q, T.map(function (o) { return o.q; }))) : null; WHY.k = k; WHY.a = ta; WHY.b = tb; WHY.R = { s: R.score, lost: whyLost(R), T: T, all: all && all.score }; nxtKeep(T); whyUI(); if (WHY.plan) { WHY.plan = false; if (T.length) rtkOpen(T.slice(0, 3), true); else { rtkUI(); toast("No single line stands out in this cover, so there's nothing to plan. Nice!"); } }
     };
     (function go() {
       if (me !== WHY.tok) return; if (ta !== CP.ta || tb !== CP.tb || k !== whyKey()) { whyUI(); return; } var t0 = performance.now(); while (i < L.length && performance.now() - t0 < 40) { var q = L[i++], r2 = sgcRate(whyFix(Q, [q])); if (!r2 || r2.raw == null) continue; var b = null, bv = 0; Object.keys(R.px).forEach(function (p) { var d = ((r2.px[p] == null ? R.px[p] : r2.px[p]) - R.px[p]) * W[p]; if (d > bv) { bv = d; b = p; } }); if (b) O.push({ q: q, v: r2.raw - R.raw, why: whySay(q, b, Q) }); }
@@ -21125,7 +21153,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function rtkGot(o, x, at, me) {
     var sr = ac.sampleRate, c = Math.max(0, Math.round((o.q.a - 0.5 - at) * sr)), pk = 0, i; x = x.slice(c); at += c / sr; for (i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i])); if (pk < 0.003 || x.length < sr * 0.4) { RTK.busy = ""; RTK.msg = "I couldn't hear you. Come closer to the mic and try again."; rtkUI(); return Promise.resolve(); }
     var B = ac.createBuffer(1, x.length, sr); B.copyToChannel(x, 0); RTK.busy = "read"; rtkUI(); return analyzeCore(B, function (f) { if (me === RTK.tok) progSay($("rtk-msg"), "Listening to your new take…", f); }).then(function (z) {
-      if (me !== RTK.tok) return; var tr = cpTidy(z.track, z.hop).t, T = rtkRate(o, tr, z.hop, at); RTK.busy = ""; if (!T) { RTK.msg = "I couldn't find enough singing in that one. Try again, a bit louder."; rtkUI(); return; } T.x = x; T.sr = sr; o.T = T; o.keep = T.g > 0.05; o.st = 3; RTK.msg = ""; rtkUI();
+      if (me !== RTK.tok) return; var tr = cpTidy(z.track, z.hop).t, T = rtkRate(o, tr, z.hop, at); RTK.busy = ""; if (!T) { RTK.msg = "I couldn't find enough singing in that one. Try again, a bit louder."; rtkUI(); return; } T.x = x; T.sr = sr; o.T = T; o.keep = T.g > 0.05; o.st = 3; RTK.msg = ""; if (o.keep) nxtDone(o.q, T.g); rtkUI();
     }, function () { if (me === RTK.tok) { RTK.busy = ""; RTK.msg = "Couldn't read that take. Try again."; rtkUI(); } });
   }
   /* line the take up with the original (at most 0.4 s either way), put it in the cover's place, and score the whole song again */
@@ -21141,13 +21169,13 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* the cover with the kept lines in it. Each join is made where the cover is quietest just outside the line, and the new voice gets the old one's loudness */
   function rtkMake(only) {
     var b0 = CP.b.buf, sr = b0.sampleRate, y = Float32Array.from(b0.numberOfChannels > 1 ? vcMono(b0) : b0.getChannelData(0)), n = y.length, lag = CP.lag, rms = function (x, i, j) { var s = 0, c = 0; for (i = Math.max(0, i); i < Math.min(x.length, j); i += 3) { s += x[i] * x[i]; c++; } return c ? Math.sqrt(s / c) : 0; }, w = Math.round(0.03 * sr), X = Math.round(0.02 * sr), src = y.slice();
-    var quiet = function (a, b) { var best = null, at = (a + b) / 2; for (var t = a; t <= b; t += 0.01) { var i = Math.round((t + lag) * sr), e = rms(src, i - (w >> 1), i + (w >> 1)); if (best == null || e < best - 1e-9) { best = e; at = t; } } return Math.round((at + lag) * sr); };
+    /* the lag at that line: a track with another speed moves it */ var quiet = function (a, b) { var best = null, at = (a + b) / 2; for (var t = a; t <= b; t += 0.01) { var i = Math.round((t + lag) * sr), e = rms(src, i - (w >> 1), i + (w >> 1)); if (best == null || e < best - 1e-9) { best = e; at = t; } } return Math.round((at + lag) * sr); };
     (only ? [only] : RTK.L.filter(function (o) { return o.keep && o.T; })).forEach(function (o) {
-      var T = o.T, x = T.x, k = CA.ph.indexOf(o.q), P = CA.ph[k - 1], N = CA.ph[k + 1], i0 = quiet(Math.max(o.q.a - 0.3, P ? (P.b + o.q.a) / 2 : -9), o.q.a - 0.03), i1 = quiet(o.q.b + 0.03, Math.min(o.q.b + 0.3, N ? (N.a + o.q.b) / 2 : 1e9)), ta = T.at + lag, f = T.sr / sr, l0 = Math.round((o.q.a + lag) * sr), l1 = Math.round((o.q.b + lag) * sr), g = clamp(rms(src, l0, l1) / Math.max(1e-4, rms(x, Math.round((o.q.a - T.at) * T.sr), Math.round((o.q.b - T.at) * T.sr))), 0.2, 5); if (rms(src, l0, l1) < 0.004) g = 1;
+      lag = cpLagAt((o.q.a + o.q.b) / 2); var T = o.T, x = T.x, k = CA.ph.indexOf(o.q), P = CA.ph[k - 1], N = CA.ph[k + 1], i0 = quiet(Math.max(o.q.a - 0.3, P ? (P.b + o.q.a) / 2 : -9), o.q.a - 0.03), i1 = quiet(o.q.b + 0.03, Math.min(o.q.b + 0.3, N ? (N.a + o.q.b) / 2 : 1e9)), ta = T.at + lag, f = T.sr / sr, l0 = Math.round((o.q.a + lag) * sr), l1 = Math.round((o.q.b + lag) * sr), g = clamp(rms(src, l0, l1) / Math.max(1e-4, rms(x, Math.round((o.q.a - T.at) * T.sr), Math.round((o.q.b - T.at) * T.sr))), 0.2, 5); if (rms(src, l0, l1) < 0.004) g = 1;
       for (var i = Math.max(0, i0 - X); i < Math.min(n, i1 + X); i++) { var j = (i / sr - ta) * T.sr, u = Math.floor(j), v = u >= 0 && u + 1 < x.length ? (x[u] + (x[u + 1] - x[u]) * (j - u)) * g : 0, z = Math.min(1, (i - i0 + X) / (2 * X), (i1 + X - i) / (2 * X)); y[i] = y[i] * Math.cos(z * Math.PI / 2) + v * Math.sin(z * Math.PI / 2); }
     }); var pk = 0, q; for (q = 0; q < n; q++) pk = Math.max(pk, Math.abs(y[q])); if (pk > 0.97) for (q = 0; q < n; q++) y[q] *= 0.97 / pk; var B = ac.createBuffer(1, n, sr); B.getChannelData(0).set(y); return B;
   }
-  function rtkHear(o, neu) { var on = RTK.busy; cpStop(); if (on === (neu ? "new" : "old")) return; stopPlaying(); var me = ++RTK.tok; RTK.busy = neu ? "new" : "old"; rtkUI(); ensureContext().then(function () { if (me !== RTK.tok) return; var B = neu ? rtkMake(o) : CP.b.buf, s = ac.createBufferSource(), a = Math.max(0, o.q.a + CP.lag - 1); s.buffer = B; s.connect(master()); s.start(ac.currentTime + 0.04, a, o.q.b - o.q.a + 2); RTK.N = [s]; s.onended = function () { if (me === RTK.tok) rtkHush(); }; }); }
+  function rtkHear(o, neu) { var on = RTK.busy; cpStop(); if (on === (neu ? "new" : "old")) return; stopPlaying(); var me = ++RTK.tok; RTK.busy = neu ? "new" : "old"; rtkUI(); ensureContext().then(function () { if (me !== RTK.tok) return; var B = neu ? rtkMake(o) : CP.b.buf, s = ac.createBufferSource(), a = Math.max(0, o.q.a + cpLagAt(o.q.a) - 1); s.buffer = B; s.connect(master()); s.start(ac.currentTime + 0.04, a, o.q.b - o.q.a + 2); RTK.N = [s]; s.onended = function () { if (me === RTK.tok) rtkHush(); }; }); }
   function rtkSave() {
     var W = rtkAll(), cu = SGC.cur, C = cu && SGC.d[cu[0]], x = C && C.c.filter(function (y) { return y.id === cu[1]; })[0]; if (!W || !x || RTK.busy) { if (!x) { RTK.msg = "This cover isn't on a song card yet, so I can't save it. Load both files again and try once more."; rtkUI(); } return Promise.resolve(); }
     cpStop(); RTK.busy = "save"; RTK.msg = "Joining and saving…"; rtkUI(); var me = RTK.tok, base = x.fx ? x.b0 : x.n, n = (x.fx || 0) + W.n, B = rtkMake(), f = new File([bufToWav(B)], stampName((C.n + " " + base).replace(/[^\w\- ]+/g, "").trim() + " new lines") + ".wav", { type: "audio/wav" });
@@ -21159,7 +21187,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var h = $("rtk-box"); if (!h) return; if (RTK.L && (RTK.ta !== CP.ta || RTK.tb !== CP.tb || RTK.key !== whyKey())) { RTK.L = null; } h.innerHTML = ""; h.style.display = "flex"; var f = null;
     if (!RTK.L) {
       h.style.border = "0"; h.style.padding = "0"; if (!rtkOk() || !CA.ph.length) { h.style.display = "none"; return; } var r = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), css = "flex:1 1 200px;min-height:44px"; h.appendChild(r);
-      var b0 = sgcBtn("🏋️ Practice plan for my weakest lines", function () { WHY.open = true; WHY.plan = true; whyRun(); RTK.msg = ""; if (WHY.plan) { this.disabled = true; this.textContent = "Checking each line…"; } }, css), b1 = sgcBtn("🎤 Sing one line again", function () { var t = CP.pos + (+$("cp-zoom").value || cpDur()) / 2, L = rtkLines(), i = 0; L.forEach(function (q, k) { if (Math.abs(q.a - t) < Math.abs(L[i].a - t)) i = k; }); rtkOpen([{ q: L[i] }], false); }, css), b2 = sgcBtn("🔥 Warm up for this song", function () { songWarmCp(); }, css); b0.id = "rtk-plan"; b1.id = "rtk-one"; b2.id = "rtk-warm"; [b0, b1, b2].forEach(function (b) { r.appendChild(b); }); return;
+      var b0 = sgcBtn("🏋️ Practice plan for my weakest lines", function () { WHY.open = true; WHY.plan = true; whyRun(); RTK.msg = ""; if (WHY.plan) { this.disabled = true; this.textContent = "Checking each line…"; } }, css), b1 = sgcBtn("🎤 Sing one line again", function () { rtkOpen([{ q: rtkNear() }], false); }, css), b2 = sgcBtn("🔥 Warm up for this song", function () { songWarmCp(); }, css); var b3 = sgcBtn("⭐ Save this line", function () { bslPick(rtkNear()); }, css); b3.id = "rtk-star"; b0.id = "rtk-plan"; b1.id = "rtk-one"; b2.id = "rtk-warm"; [b0, b1, b2, b3].forEach(function (b) { r.appendChild(b); }); return;
     }
     h.style.border = "2px solid var(--accent)"; h.style.padding = "12px"; var o = rtkNow(), n = RTK.L.length, q = o.q, busy = RTK.busy, top = mk("div", "display:flex;gap:8px;align-items:flex-start"), W = rtkAll(); top.appendChild(mk("b", "font-size:17px;flex:1;min-width:0", RTK.plan ? "🏋️ Practice plan · line " + (RTK.k + 1) + " of " + n : "🎤 Sing one line again")); var x = sgcBtn("✕", function () { if (W && !confirm("Close without saving your new lines?")) return; rtkClose(); }); x.setAttribute("aria-label", "Close"); top.appendChild(x); h.appendChild(top);
     if (!RTK.plan) { var L = rtkLines(), l = mk("label", "", "Line"), se = document.createElement("select"); l.className = "fld"; L.forEach(function (z, i) { var op = document.createElement("option"); op.value = i; op.textContent = (i + 1) + " · " + fmt(z.a) + "–" + fmt(z.b); se.appendChild(op); }); se.id = "rtk-line"; se.value = L.indexOf(q); se.addEventListener("change", function () { var z = L[+this.value], at = RTK.L.map(function (y) { return y.q; }).indexOf(z); cpStop(); if (at < 0) { if (!o.keep) RTK.L.splice(RTK.k, 1); RTK.L.push({ q: z, v: null, why: "", st: 0, T: null, keep: false }); at = RTK.L.length - 1; } rtkGo(at); }); l.appendChild(se); h.appendChild(l); }
@@ -21175,6 +21203,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (W) { var sv = mkBtn("Save my cover with " + W.n + (W.n === 1 ? " new line" : " new lines") + " · " + W.s0 + " → " + W.s, rtkSave, true); sv.id = "rtk-save"; sv.style.position = "static"; sv.disabled = busy === "save" || busy === "rec" || busy === "read"; h.appendChild(sv); smallP(h, "It's saved as a new file next to your first one. Patched covers show their score, but don't count in your stats, because you didn't sing them in one go.", "margin:0"); }
     var ko = mk("label", "margin:0"), ki = document.createElement("input"); ko.className = "check"; ki.type = "checkbox"; ki.id = "rtk-on"; ki.checked = prefs.rtkOn === true; ki.addEventListener("change", function () { prefs.rtkOn = this.checked; savePrefs(); }); ko.appendChild(ki); ko.appendChild(document.createTextNode(" 🎧 Keep the original playing while I record (headphones only)")); h.appendChild(ko);
   }
+  /* the line in the middle of the chart, or the one that's looping */
+  function rtkNear() { var t = CP.loop ? (CP.loop.a + CP.loop.b) / 2 : CP.pos + (+$("cp-zoom").value || cpDur()) / 2, L = rtkLines(), i = 0, d = function (q) { return t < q.a ? q.a - t : t > q.b ? t - q.b : 0; }; L.forEach(function (q, k) { if (d(q) < d(L[i])) i = k; }); return L[i]; }
   function rtkLines() { return CA.ph.filter(function (q) { return q.b - q.a > 0.3 && q.X.some(function (x) { return x.kind !== "own"; }); }); }
 
   /* ---------- Song progress: every cover of one song, part by part ----------
@@ -21226,18 +21256,178 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       var W = songWarmGet(strCut(z.t, C.o, z.h), z.h, x && x.k || 0, []); sgcMsg(""); if (!W) { sgcMsg("There isn't enough melody in this one to build a warm-up."); return; } var R = coRange(), o = 0; if (R) { o = 12 * Math.round(((R.lo + R.hi) / 2 - (W.lo + W.hi) / 2) / 12); W.lo += o; W.hi += o; W.J.forEach(function (j) { j.a += o; j.b += o; }); } songWarmDo(W, C.n); }, function () { sgcMsg("Couldn't open the original."); });
   }
 
-  if (window.PMTEST) PMTEST.nw = function () { return { sureEar: sureEar, surePause: surePause, STR: STR, strFind: strFind, strOff: strOff, strPut: strPut, sgcSpan: sgcSpan, sureFind: sureFind, SUR: SUR, RTK: RTK, rtkOpen: rtkOpen, rtkAll: rtkAll, rtkMake: rtkMake, spgOpen: spgOpen, spgFind: spgFind, songWarmGet: songWarmGet, ssnPair: ssnPair, ssnBox: ssnBox, patShare: patShare, song: song, EX: EX, scoLand: scoLand }; };
+  if (window.PMTEST) PMTEST.nw = function () { return { CA: CA, BSL: BSL, NXT: NXT, TKC: TKC, tkcFind: tkcFind, tunFind: tunFind, skpFind: skpFind, bslGet: bslGet, cpTempo: cpTempo, cpJ: cpJ, bkMix: bkMix, sureEar: sureEar, surePause: surePause, STR: STR, strFind: strFind, strOff: strOff, strPut: strPut, sgcSpan: sgcSpan, sureFind: sureFind, SUR: SUR, RTK: RTK, rtkOpen: rtkOpen, rtkAll: rtkAll, rtkMake: rtkMake, spgOpen: spgOpen, spgFind: spgFind, songWarmGet: songWarmGet, ssnPair: ssnPair, ssnBox: ssnBox, patShare: patShare, song: song, EX: EX, scoLand: scoLand }; };
+
+  /* ---------- Two questions only I can answer ----------
+     Tuning: every note sits the same bit too low or too high. That's a track tuned differently, or me singing flat all the way; they sound the same here.
+     Skipped: a whole part in the middle that I didn't sing. On purpose, or missed? The answers stay with that cover:
+     x.tn: cents (0 = it's me), x.sk: [[from, to]], x.skp: how much of the song that is, x.sn: 1 = I missed it */
+  var ASK = { tb: null, ta: null, T: null, S: null };
+  function tunFind() {
+    var N = [], ln = [0, 0], odd = 0, all = 0; CA.ph.forEach(function (q) { var v = []; q.X.forEach(function (z) { if (z.kind === "own" || z.kind === "miss") return; all++; if (z.kind === "note") { odd++; return; } if (z.len >= 0.15) { N.push(z.md); v.push(z.md); } }); if (v.length) ln[median(v) > 0 ? 1 : 0]++; });
+    if (N.length < 12 || odd > all * 0.35) return 0; var m = median(N), sp = median(N.map(function (v) { return Math.abs(v - m); })); return Math.abs(m) >= 0.15 && sp <= 0.1 && ln[m > 0 ? 1 : 0] >= 0.85 * (ln[0] + ln[1]) ? Math.round(m * 100) : 0;
+  }
+  function skpFind() {
+    var out = [], cur = null, sung = function (q) { var a = 0, m = 0; q.X.forEach(function (z) { a += z.len; if (z.kind === "miss") m += z.len; }); return m < a * 0.9; }, P = CA.ph.filter(function (q) { return q.X.some(function (z) { return z.kind !== "own"; }); }), on = P.map(sung);
+    P.forEach(function (q, i) { if (on[i]) { cur = null; return; } var v = q.X.reduce(function (a, z) { return a + z.len; }, 0); if (!cur) out.push(cur = { a: q.a, b: q.b, n: 0, i: i, j: i }); cur.b = q.b; cur.n += v; cur.j = i; });
+    return out.filter(function (g) { return g.n >= 6 && g.i > 0 && g.j < P.length - 1; }).map(function (g) { return [+Math.max(0, g.a - 0.1).toFixed(2), +(g.b + 0.1).toFixed(2)]; });
+  }
+  function askSet(x, why, fn) { fn(); SGC.re = { x: x.id, w: why }; sgcSave(); cpStop(); cpTracks(); CP.warp = null; cpRefresh(); }
+  function askBox(h, id, t, L) { var b = mk("div", "border:2px solid var(--accent);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px"), w = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); b.id = id; t.forEach(function (y, i) { if (i) smallP(b, y, "margin:0"); else b.appendChild(mk("b", "", y)); }); L.forEach(function (z) { w.appendChild(sgcBtn(z[0], z[1], "flex:1 1 150px;min-height:44px")); }); b.appendChild(w); h.appendChild(b); }
+  function askUndo(h, id, t, fn) { var w = mk("div", "display:flex;gap:8px;align-items:center"); w.id = id; smallP(w, t, "margin:0;flex:1;color:var(--text)"); w.appendChild(sgcBtn("Undo", fn, "flex:none;min-height:44px")); h.appendChild(w); }
+  function askUI(h, C, x) {
+    if (x.tn) askUndo(h, "tun-on", "Your track is tuned about " + Math.abs(x.tn) + "¢ " + (x.tn < 0 ? "lower" : "higher") + " than the original, and I score you with that in mind.", function () { askSet(x, "the track's tuning isn't counted any more", function () { x.tn = 0; }); });
+    if (x.sk) askUndo(h, "skp-on", "Left out on purpose, so not counted: " + x.sk.map(function (z) { return fmt(z[0]) + "–" + fmt(z[1]); }).join(" and ") + ".", function () { askSet(x, "the part you left out counts again", function () { delete x.sk; delete x.skp; x.sn = 1; }); });
+    if (!CA.ph || CA.ta !== CP.ta || CA.tb !== CP.tb || !CP.ta || !CP.tb || !CP.a || !CP.b || fileId(CP.b.file) !== x.id || fileId(CP.a.file) !== C.o) return;
+    if (ASK.ta !== CP.ta || ASK.tb !== CP.tb || ASK.k !== CP.key + "|" + CP.lag) {
+      ASK.ta = CP.ta; ASK.tb = CP.tb; ASK.k = CP.key + "|" + CP.lag; ASK.T = ASK.S = null; var A = sgcRef(CP.ta, hmpId(), CP.hop), sc = function (a, b) { var R = sgcCalc(a, b, CP.hop, CP.lag, CP.key); return R && R.score || 0; }, t = x.tn == null ? tunFind() : 0, S = x.sk || x.sn ? [] : skpFind(), g;
+      if (t && (g = sc(A, tunOf(CP.tb, t))) >= x.s + 3) ASK.T = [t, g]; if (S.length && (g = sc(skpCut(A, S, CP.hop), CP.tb)) >= x.s + 3) ASK.S = [S, g];
+    }
+    if (ASK.T && x.tn == null) askBox(h, "tun-ask", ["🎚 Is your backing track tuned differently?", "Every line sits about " + Math.abs(ASK.T[0]) + "¢ " + (ASK.T[0] < 0 ? "lower" : "higher") + " than the original, very evenly. A karaoke version is often tuned a bit differently, and then you sang it right: about " + ASK.T[1] + " instead of " + x.s + ".", "I can't hear which one it is. If you sang to the original's own music, it's your pitch, so pick the second one."], [["Yes, it's another version", function () { var v = ASK.T[0]; askSet(x, "your track's tuning is counted", function () { x.tn = v; }); }], ["No, that's my pitch", function () { x.tn = 0; sgcSave(); sgcNow(); toast("OK, I'll leave the score as it is.", "Undo", function () { delete x.tn; sgcSave(); sgcNow(); }); }]]);
+    if (ASK.S && !x.sk && !x.sn) { var q = ASK.S[0]; askBox(h, "skp-ask", ["✂️ Did you skip " + q.map(function (z) { return fmt(z[0]) + "–" + fmt(z[1]); }).join(" and ") + " on purpose?", "You didn't sing " + (q.length > 1 ? "those parts" : "that part") + ", and right now it all counts as missed notes. Left out on purpose, this cover scores about " + ASK.S[1] + " instead of " + x.s + "."], [["Yes, don't count it", function () { var on = 0, off = 0; for (var i = 0; i < CP.ta.length; i++) if (CP.ta[i] != null) { on++; if (q.some(function (z) { return i * CP.hop >= z[0] && i * CP.hop < z[1]; })) off++; } askSet(x, "the part you left out on purpose doesn't count", function () { x.sk = q; x.skp = +(off / Math.max(1, on)).toFixed(3); }); }], ["No, I missed it", function () { x.sn = 1; sgcSave(); sgcNow(); toast("OK, it counts as missed.", "Undo", function () { delete x.sn; sgcSave(); sgcNow(); }); }]]); }
+  }
+  /* ---------- What changed in a score ----------
+     When the rules or an answer above change a score, the card remembers what it was and why it moved. x.was: { s: before, t: after, d: when, w: [reasons] } */
+  function wasWhy(x, o, re) {
+    var L = re ? [re] : [], p = x.p || {}, q = o.p || {}; if (x.sl && !o.sl) L.push("your backing track runs " + Math.abs(x.sl) + "% " + (x.sl > 0 ? "slower" : "faster") + ", and now I follow it"); if (x.pc && x.pc !== o.pc && !re) L.push("I only score the " + x.pc + "% of the song you sang");
+    var D = Object.keys(p).filter(function (k) { return q[k] != null && Math.abs(p[k] - q[k]) >= 3; }).sort(function (a, b) { return Math.abs(p[b] - q[b]) - Math.abs(p[a] - q[a]); }).slice(0, 3).map(function (k) { return SCO_L[k].toLowerCase() + " " + q[k] + " → " + p[k]; }); if (D.length) L.push(D.join(", ")); if (!L.length) L.push("small changes in how I read the notes"); return L;
+  }
+  function wasPut(x, o, re) { if (o.s == null || !re && (o.v || 0) >= SCRV) return; if (o.s === x.s) { delete x.was; return; } x.was = { s: o.s, t: x.s, d: Date.now(), w: wasWhy(x, o, re) }; }
+  function wasUI(h, x) {
+    var W = x.was; if (!W || W.t !== x.s) return; var b = mk("div", "border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:flex-start"), t = mk("div", "flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"), d = W.t - W.s; b.id = "was-box"; t.appendChild(mk("b", "", "📝 This score went from " + W.s + " to " + W.t + " (" + (d > 0 ? "▲" : "▼") + Math.abs(d) + ")"));
+    smallP(t, "You sang it the same. The scoring changed: " + W.w.join("; ") + ".", "margin:0"); b.appendChild(t); var c = sgcBtn("✕", function () { delete x.was; sgcSave(); b.remove(); }, "flex:none;min-height:44px;min-width:44px"); c.setAttribute("aria-label", "Hide this"); b.appendChild(c); h.appendChild(b);
+  }
+  function wasList(h) {
+    var L = RSC.R.filter(function (z) { return z[1] !== z[2]; }).sort(function (a, b) { return Math.abs(b[2] - b[1]) - Math.abs(a[2] - a[1]); }), same = RSC.R.length - L.length; if (!RSC.R.length) return; var b = mk("div", "display:flex;flex-direction:column;gap:8px"); b.id = "was-list";
+    if (L.length) b.appendChild(mk("b", "", "What changed")); L.slice(0, 12).forEach(function (z) { var r = mk("div", "border-top:1px solid var(--line);padding-top:8px"), t = mk("div", "display:flex;gap:8px;align-items:baseline"), d = z[2] - z[1]; t.appendChild(mk("span", "flex:1;min-width:0;overflow-wrap:anywhere", z[0])); t.appendChild(mk("b", "flex:none", z[1] + " → " + z[2] + " " + (d > 0 ? "▲" : "▼") + Math.abs(d))); r.appendChild(t); smallP(r, "Because " + z[3].join("; ") + ".", "margin:2px 0 0"); b.appendChild(r); });
+    if (L.length > 12) smallP(b, "And " + (L.length - 12) + " more. Each cover shows its own under Results.", "margin:0"); if (same) smallP(b, same + (same === 1 ? " score" : " scores") + " stayed the same.", "margin:0"); h.appendChild(b);
+  }
+  /* ---------- Check my take: a quick look at the recording itself, as soon as a cover is loaded ---------- */
+  var TKC = { ok: "", b: null, L: null };
+  function tkcFind(buf, T, h) {
+    var x = buf.numberOfChannels > 1 ? vcMono(buf) : buf.getChannelData(0), n = x.length, i, L = [], sung = 0, pk = 0, cl = 0, run = 0, w = Math.max(1, Math.round(h * buf.sampleRate)), E = []; for (i = 0; i < T.length; i++) if (T[i] != null) { sung += h; if (!(i % 5)) { var s2 = 0, c2 = 0; for (var k = i * w; k < i * w + w && k < n; k += 4) { s2 += x[k] * x[k]; c2++; } if (c2) E.push(Math.sqrt(s2 / c2)); } }
+    for (i = 0; i < n; i += 7) { var a = Math.abs(x[i]); if (a > pk) pk = a; }
+    /* a wave that hits the ceiling has a flat top: samples in a row that hardly differ, up at the loudest level */
+    for (i = 1; i < n; i++) { if (Math.abs(x[i]) > pk * 0.8 && Math.abs(x[i]) > 0.3 && (Math.abs(x[i] - x[i - 1]) < 1e-4 || Math.abs(x[i]) >= 0.999 && Math.abs(x[i - 1]) >= 0.999)) run++; else { if (run >= 4) cl++; run = 0; } }
+    if (sung < 5) L.push(["🎤", "I only hear " + Math.round(sung) + " seconds of singing.", "Check that it's the right file, and that your voice is in it."]);
+    var lv = E.length ? 20 * Math.log(Math.max(1e-5, median(E))) / Math.LN10 : -99; if (sung >= 5 && lv < -40) L.push(["🔈", "Your voice is very quiet in this recording.", "Sing closer to the mic, or turn the recording level up. Soft notes can go missing."]);
+    if (cl / Math.max(5, sung) > 1.5) L.push(["💥", "It's distorted: the loud parts hit the ceiling.", "Step back from the mic, or turn the recording level down."]);
+    var e = sung >= 5 ? sureEar(buf, T, h) : null; if (e && e.floor != null && e.floor > -28) L.push(["🌬", "There's " + (e.floor > -18 ? "loud" : "some") + " noise or music behind your voice.", "Record in a quiet room with headphones on. For a full song, let the AI vocal splitter pull your voice out first."]); return L;
+  }
+  function tkcUI() {
+    var h = $("tkc-box"); if (!h) return; var B = CP.b && CP.rb ? CP.b : null; h.hidden = !B || TKC.ok === "x"; h.style.display = h.hidden ? "none" : "flex"; h.innerHTML = ""; if (h.hidden) return; if (TKC.b !== CP.rb) { TKC.b = CP.rb; TKC.L = tkcFind(B.buf, CP.rb, CP.hop); }
+    var L = TKC.L.slice(); if (CP.a && fileId(CP.a.file) === fileId(B.file)) L.unshift(["👯", "This is the same file as the original.", "Load your own recording as the cover."]); else if (SGC.odd && CP.ta && CP.tb) L.unshift(["🎵", "This doesn't sound like the original's song.", "Check that both files are the same song."]);
+    if (!L.length) { smallP(h, "✅ Recording check: your voice is clear, loud enough and not distorted.", "margin:0"); return; }
+    var t = mk("div", "display:flex;gap:8px;align-items:center"); t.appendChild(mk("b", "flex:1", "⚠️ Check your recording first")); var c = sgcBtn("✕", function () { TKC.ok = "x"; tkcUI(); }, "min-width:44px;min-height:44px"); c.setAttribute("aria-label", "Hide this"); t.appendChild(c); h.appendChild(t);
+    L.forEach(function (z) { var q = smallP(h, "", "margin:0"); q.appendChild(mk("b", "color:var(--text)", z[0] + " " + z[1] + " ")); q.appendChild(document.createTextNode(z[2])); }); smallP(h, "You can still compare it, but the score may be lower than your singing deserves.", "margin:0");
+  }
+  /* ---------- What to sing next: one song and one line a day ----------
+     From the newest cover of every song that's still on this device. Lines worth the most points come first: the real number once Why this score has
+     looked (x.wt), an estimate from the missed notes until then. pmx-next: today's pick */
+  var NXT = { p: store.get("pmx-next", null), t: 0 };
+  function nxtKeep(T) { var q = SGC.cur, C = q && SGC.d[q[0]], x = C && C.c.filter(function (y) { return y.id === q[1]; })[0]; if (!x || x.by || x.j) return; x.wt = T.map(function (o) { return [+o.q.a.toFixed(2), +o.q.b.toFixed(2), +o.v.toFixed(1), o.why]; }); sgcSave(); }
+  function nxtAll() {
+    var O = []; sgcAll().forEach(function (C) {
+      var x = sgcMine(C).filter(function (y) { return y.s != null; }).slice(-1)[0], L = []; if (!x || !sgcRec(C.o) || !sgcRec(x.id)) return;
+      if (x.wt && x.wt.length) L = x.wt.map(function (z) { return { a: z[0], b: z[1], v: z[2], w: z[3] }; });
+      else { var K = [], all = 0; (x.ms || []).forEach(function (z) { var k = K[K.length - 1]; all += z[1] - z[0]; if (k && z[0] - k.b < 1.5 && z[1] - k.a < 9) { k.b = z[1]; k.d += z[1] - z[0]; k.n++; } else K.push({ a: z[0], b: z[1], d: z[1] - z[0], n: 1 }); }); L = K.map(function (k) { return { a: k.a, b: k.b, v: clamp((100 - x.s) * 0.6 * k.d / Math.max(0.1, all), 0.3, 15), w: k.n + (k.n === 1 ? " note" : " notes") + " to fix", g: 1 }; }); }
+      L.sort(function (a, b) { return b.v - a.v; }).slice(0, 3).forEach(function (z, i) { O.push(Object.assign(z, { c: C.id, x: x.id, r: z.v * (1 - i * 0.25) })); });
+    }); return O.sort(function (a, b) { return b.r - a.r; });
+  }
+  function nxtGet(other) {
+    var d = dKey(new Date()), P = NXT.p, C = P && SGC.d[P.c]; if (P && P.d === d && !other && C && (P.done || C.c.some(function (x) { return x.id === P.x; }) && sgcRec(C.o) && sgcRec(P.x))) return P;
+    var L = nxtAll(), was = other && P ? L.map(function (z) { return z.c === P.c && Math.abs(z.a - P.a) < 0.5; }).indexOf(true) : -1; if (!L.length) return null; var y = P && P.d !== d && P.done ? L.filter(function (z) { return z.c !== P.c; })[0] : null, q = other ? L[(was + 1) % L.length] : y || L[0]; NXT.p = Object.assign({ d: d }, q); store.set("pmx-next", NXT.p); return NXT.p;
+  }
+  function nxtDone(q, g) { var P = NXT.p, cu = SGC.cur; if (!P || P.done || !cu || cu[0] !== P.c || q.b < P.a || q.a > P.b) return; P.done = +g.toFixed(1); store.set("pmx-next", P); nxtUI(); }
+  function nxtGo(P) {
+    var C = SGC.d[P.c], x = C && C.c.filter(function (y) { return y.id === P.x; })[0], n = 0; if (!x) return; clearInterval(NXT.t); sgcCompare(C, x); NXT.t = setInterval(function () {
+      if (++n > 240 || mode !== "compare") { clearInterval(NXT.t); return; } if (!CA.ph || !CP.ta || !CP.tb || CA.ta !== CP.ta || CA.tb !== CP.tb || !SGC.cur || SGC.cur[1] !== P.x || fileId(CP.b.file) !== P.x) return; clearInterval(NXT.t);
+      var m = (P.a + P.b) / 2, L = rtkLines(), i = 0, d = function (q) { return m < q.a ? q.a - m : m > q.b ? m - q.b : 0; }; if (!L.length) return; L.forEach(function (q, k) { if (d(q) < d(L[i])) i = k; }); rtkOpen([{ q: L[i], v: P.g ? null : P.v, why: P.w }], true);
+    }, 250);
+  }
+  function nxtUI() {
+    var h = $("nxt-box"); if (!h) return; var P = SGC.rec.length ? nxtGet(false) : null, C = P && SGC.d[P.c]; h.hidden = !C; h.style.display = C ? "flex" : "none"; h.innerHTML = ""; if (!C) return; var x = C.c.filter(function (y) { return y.id === P.x; })[0];
+    if (P.done) { h.appendChild(mk("b", "", "✅ Today's line is done: +" + P.done + " points")); smallP(h, C.n + " · " + fmt(P.a) + "–" + fmt(P.b) + ". A new one comes tomorrow, or take another now.", "margin:0"); if (nxtAll().length > 1) h.appendChild(sgcBtn("🎯 One more", function () { nxtGet(true); nxtUI(); }, "width:100%;min-height:44px")); return; }
+    h.appendChild(mk("b", "overflow-wrap:anywhere", "🎯 Sing this next: " + C.n + " · " + fmt(P.a) + "–" + fmt(P.b))); smallP(h, P.w.charAt(0).toUpperCase() + P.w.slice(1) + ". Worth " + (P.g ? "roughly " : "about ") + Math.max(1, Math.round(P.v)) + (Math.round(P.v) > 1 ? " points" : " point") + (x && x.s != null ? " on your " + x.s + "." : "."), "margin:0;color:var(--text)");
+    var w = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), g = sgcBtn("🎤 Practice it", function () { nxtGo(P); }, "flex:2 1 160px;min-height:46px;background:var(--accent);color:var(--accent-ink);font-weight:700"), o = sgcBtn("Another one", function () { nxtGet(true); nxtUI(); }, "flex:1 1 110px;min-height:46px"); g.id = "nxt-go"; o.id = "nxt-other"; w.appendChild(g); if (nxtAll().length > 1) w.appendChild(o); h.appendChild(w);
+  }
+  /* ---------- My best lines: my strongest lines from every song, with their sound, in one place ----------
+     After each comparison the lines where every note was right are kept, up to three a song, and a better take of the same line takes its place. Lines I
+     save myself (star) always stay. pm.best: { L: [lines], X: { taken off: 1 } }; the sound of each is a small file in its own database, on this device */
+  var BSL = { d: store.get("pm.best", null) || { L: [], X: {} }, tb: null, N: null, on: null, tk: 0, msg: "", O: null, busy: false };
+  function bslDb(m, fn) { return new Promise(function (res, rej) { try { var rq = indexedDB.open(whoDb("pitchy-best"), 1); rq.onupgradeneeded = function () { rq.result.createObjectStore("c", { keyPath: "id" }); }; rq.onerror = function () { rej(rq.error); }; rq.onsuccess = function () { var db = rq.result, tx = db.transaction("c", m), q = fn(tx.objectStore("c")); tx.oncomplete = function () { db.close(); res(q && q.result); }; tx.onerror = tx.onabort = function () { db.close(); rej(tx.error); }; }; } catch (e) { rej(e); } }); }
+  function bslSave() { store.set("pm.best", BSL.d); }
+  /* how good a line was: the share of notes that were right, less a bit for every cent off on average */
+  function bslRate(q) { var all = 0, ok = 0, e = 0, w = 0, n = 0; q.X.forEach(function (z) { if (z.kind === "own") return; n++; all += z.len; if (z.kind === "ok") ok += z.len; if (z.kind !== "miss") { e += Math.min(1, Math.abs(z.md)) * z.len; w += z.len; } }); if (!all || !w) return null; e = Math.round(e / w * 100); return { n: n, ok: ok / all, e: e, s: Math.round(clamp(100 * ok / all - e * 0.6, 0, 100)) }; }
+  function bslCut(buf, a, b) { return { x: rtkSeg(buf, Math.max(0, a), Math.min(buf.duration, b)), sr: buf.sampleRate }; }
+  function bslAdd(C, x, q, R, star) {
+    var X = q.X.filter(function (z) { return z.kind !== "own" && z.kind !== "miss"; }), i = CA.ph.indexOf(q), P = CA.ph[i - 1], N = CA.ph[i + 1], a = Math.max(P ? (P.b + q.a) / 2 : -9, q.a - 0.25) + X[0].off, b = Math.min(N ? (N.a + q.b) / 2 : 1e9, q.b + 0.35) + X[X.length - 1].off, it = { id: x.id + "|" + Math.round(q.a * 10), c: C.id, x: x.id, o: C.o, n: C.n, cn: x.n, a: +q.a.toFixed(2), b: +q.b.toFixed(2), ca: +Math.max(0, a).toFixed(2), cb: +b.toFixed(2), s: R.s, e: R.e, ok: +R.ok.toFixed(2), d: Date.now() }; if (star) it.star = 1;
+    delete BSL.d.X[it.id]; BSL.d.L = BSL.d.L.filter(function (z) { return z.id !== it.id; }); BSL.d.L.push(it); var S = bslCut(CP.b.buf, it.ca, it.cb); return bslDb("readwrite", function (st) { return st.put({ id: it.id, blob: wavBlob([S.x], S.sr) }); }).then(null, function () {});
+  }
+  function bslDrop(it) { BSL.d.L = BSL.d.L.filter(function (z) { return z !== it; }); return bslDb("readwrite", function (st) { return st.delete(it.id); }).then(null, function () {}); }
+  function bslAuto(C, x) {
+    if (prefs.bslOff || x.by || x.j || !CA.ph || CA.ta !== CP.ta || CA.tb !== CP.tb || !CP.b || BSL.tb === CP.tb) return; BSL.tb = CP.tb; var add = 0, rank = function (r, n) { return r.s + Math.min(6, n * 0.5); }, spot = function (z, q) { return z.c === C.id && z.a < q.b && z.b > q.a; };
+    CA.ph.map(function (q) { return { q: q, r: bslRate(q) }; }).filter(function (o) { return o.r && o.r.ok >= 0.999 && o.r.n >= 4 && o.r.s >= 88 && o.q.b - o.q.a >= 1.5; }).sort(function (a, b) { return rank(b.r, b.r.n) - rank(a.r, a.r.n); }).slice(0, 3).forEach(function (o) {
+      var id = x.id + "|" + Math.round(o.q.a * 10); if (BSL.d.X[id] || BSL.d.L.some(function (z) { return z.id === id; })) return; var L = BSL.d.L.filter(function (z) { return z.c === C.id && !z.star; }), same = BSL.d.L.filter(function (z) { return spot(z, o.q); }), low = L.sort(function (a, b) { return a.s - b.s; })[0];
+      if (same.length) { if (same.some(function (z) { return z.s >= o.r.s; })) return; same.filter(function (z) { return !z.star; }).forEach(bslDrop); } else if (L.length >= 3) { if (low.s >= o.r.s) return; bslDrop(low); } bslAdd(C, x, o.q, o.r, false); add++;
+    }); if (!add) return; bslTrim(); bslSave(); bslUI(); setTimeout(function () { if (!$("pm-toast")) toast("⭐ I saved " + add + " of your best lines from this cover.", "Hear them", bslShow); }, 900);
+  }
+  /* at most 60: the lowest ones I didn't save myself go first */
+  function bslTrim() { while (BSL.d.L.length > 60) { var L = BSL.d.L.filter(function (z) { return !z.star; }).sort(function (a, b) { return a.s - b.s; }); if (!L.length) break; bslDrop(L[0]); } var K = Object.keys(BSL.d.X); K.slice(0, Math.max(0, K.length - 300)).forEach(function (k) { delete BSL.d.X[k]; }); }
+  function bslPick(q) { var cu = SGC.cur, C = cu && SGC.d[cu[0]], x = C && C.c.filter(function (y) { return y.id === cu[1]; })[0], R = q && bslRate(q); if (!x || x.by || !R || !q.X.some(function (z) { return z.kind !== "own" && z.kind !== "miss"; })) { toast(x && x.by ? "That's another singer. Best lines are only for your own." : "I couldn't hear you sing that line."); return Promise.resolve(); } return bslAdd(C, x, q, R, true).then(function () { bslTrim(); bslSave(); bslUI(); toast("⭐ Saved " + fmt(q.a) + "–" + fmt(q.b) + " to My best lines.", "Hear it", bslShow); }); }
+  function bslShow() { cpStop(); $("cp-f-files").open = true; $("bsl-box").open = true; bslUI(); $("bsl-box").scrollIntoView({ block: "start", behavior: "smooth" }); }
+  /* the sound of a line: the saved clip, or cut again from the cover if that file is still here */
+  function bslGet(it) {
+    return ensureContext().then(function () { return bslDb("readonly", function (st) { return st.get(it.id); }); }).then(null, function () { return null; }).then(function (r) {
+      if (r && r.blob) return audioToBuffer(r.blob); if (!sgcRec(it.x)) return null; return recentFile(it.x).then(audioToBuffer).then(function (b) { var S = bslCut(b, it.ca, it.cb), B = ac.createBuffer(1, S.x.length, S.sr); B.getChannelData(0).set(S.x); bslDb("readwrite", function (st) { return st.put({ id: it.id, blob: wavBlob([S.x], S.sr) }); }).then(null, function () {}); return B; });
+    });
+  }
+  function bslVol(b) { var x = b.getChannelData(0), s = 0, n = 0; for (var i = 0; i < x.length; i += 5) if (Math.abs(x[i]) > 0.003) { s += x[i] * x[i]; n++; } return n ? clamp(0.12 / Math.sqrt(s / n), 0.3, 5) : 1; }
+  function bslSort() { return BSL.d.L.slice().sort(function (a, b) { return (b.star || 0) - (a.star || 0) || b.s - a.s || b.d - a.d; }); }
+  function bslHush() { if (!BSL || !BSL.on && !BSL.N) return; BSL.tk++; var N = BSL.N; BSL.N = null; BSL.on = null; BSL.msg = ""; if (N) try { N.onended = null; N.stop(); } catch (e) {} bslUI(); }
+  function bslPlay(L, all, orig) {
+    cpStop(); stopPlaying(); var me = ++BSL.tk, gone = 0; BSL.on = all ? "all" : (orig ? "o" : "m") + L[0].id; BSL.msg = "One moment…"; bslUI();
+    var src = orig ? function (it) { return (BSL.O && BSL.O.id === it.o ? Promise.resolve(BSL.O.b) : recentFile(it.o).then(audioToBuffer).then(function (b) { BSL.O = { id: it.o, b: b }; return b; })).then(function (b) { var S = bslCut(b, it.a - 0.2, it.b + 0.3), B = ac.createBuffer(1, S.x.length, S.sr); B.getChannelData(0).set(S.x); return B; }); } : bslGet;
+    return L.reduce(function (p, it, i) { return p.then(function () {
+      if (me !== BSL.tk) return; return src(it).then(null, function () { return null; }).then(function (b) {
+        if (me !== BSL.tk) return; if (!b) { gone++; return; } BSL.now = it.id; BSL.msg = (all ? (i + 1) + " of " + L.length + ": " : "") + bslName(it) + (orig ? ", the original" : ""); bslUI(); return new Promise(function (ok) { var n = ac.createBufferSource(), g = ac.createGain(); n.buffer = b; g.gain.value = Math.min(bslVol(b), 0.95 / Math.max(0.05, bslPeak(b))); n.connect(g); g.connect(master()); n.onended = function () { BSL.N = null; g.disconnect(); setTimeout(ok, all ? 450 : 0); }; BSL.N = n; n.start(ac.currentTime + 0.04); });
+      }); }); }, Promise.resolve()).then(function () { if (me !== BSL.tk) return; BSL.on = null; BSL.now = null; BSL.msg = gone ? (gone === L.length ? "The sound isn't on this device any more." : gone + " had no sound on this device, so I skipped " + (gone === 1 ? "it." : "them.")) : ""; bslUI(); });
+  }
+  function bslPeak(b) { var x = b.getChannelData(0), p = 0; for (var i = 0; i < x.length; i++) p = Math.max(p, Math.abs(x[i])); return p; }
+  function bslName(it) { var C = SGC.d[it.c]; return (C ? C.n : it.n) + " " + fmt(it.a) + "–" + fmt(it.b); }
+  /* all of them after each other in one MP3 */
+  function bslFile() {
+    cpStop(); var L = bslSort(), P = [], sr = ac ? ac.sampleRate : 44100; BSL.busy = true; BSL.msg = "Joining your lines…"; bslUI(); var say = function (t, f) { var e = $("bsl-msg"); if (e) progSay(e, t, f); };
+    return L.reduce(function (p, it, i) { return p.then(function () { say("Joining your lines…", i / L.length * 0.5); return bslGet(it).then(function (b) { if (b) P.push(b); }, function () {}); }); }, Promise.resolve()).then(function () {
+      if (!P.length) throw new Error("none"); sr = P[0].sampleRate; var gap = Math.round(0.6 * sr), n = P.reduce(function (a, b) { return a + Math.round(b.duration * sr) + gap; }, 0), y = new Float32Array(n), at = 0; P.forEach(function (b) { var x = b.getChannelData(0), g = Math.min(bslVol(b), 0.95 / Math.max(0.05, bslPeak(b))), m = Math.round(b.duration * sr), k = b.sampleRate / sr; for (var i = 0; i < m; i++) { var j = i * k, u = Math.floor(j); y[at + i] = ((x[u] || 0) + ((x[u + 1] || 0) - (x[u] || 0)) * (j - u)) * g; } at += m + gap; });
+      var w = wavBlob([y], sr); return toMp3(w, function (f) { say("Making the MP3…", 0.5 + (f || 0) * 0.5); }).then(function (m) { fileOut(m.blob, "my-best-lines." + m.ext); }, function () { fileOut(w, "my-best-lines.wav"); });
+    }).then(function () { BSL.msg = "Saved your " + P.length + (P.length === 1 ? " best line" : " best lines") + " as one file."; }, function () { BSL.msg = "I couldn't make the file. The sound may not be on this device any more."; }).then(function () { BSL.busy = false; bslUI(); });
+  }
+  function bslUI() {
+    var h = $("bsl-in"), L = BSL.d.L, songs = {}; if (!h) return; L.forEach(function (z) { songs[z.c] = 1; }); var ns = Object.keys(songs).length; $("bsl-sum").textContent = L.length ? L.length + (L.length === 1 ? " line" : " lines") + " from " + ns + (ns === 1 ? " song" : " songs") : "none yet"; if (!$("bsl-box").open) { h.innerHTML = ""; return; } h.innerHTML = "";
+    smallP(h, L.length ? "Your strongest singing from every song, saved with its sound. ⭐ keeps a line for good." : "Compare a cover, and I'll save your strongest lines here: the ones where every note is right. You can also pick one yourself in Compare › Fix with ⭐ Save this line.", "margin:0");
+    if (L.length) { var w = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), pa = sgcBtn(BSL.on === "all" ? "■ Stop" : "▶ Play them all", function () { if (BSL.on === "all") bslHush(); else bslPlay(bslSort(), true); }, "flex:2 1 170px;min-height:48px;background:var(--accent);color:var(--accent-ink);font-weight:700"), sv = sgcBtn("💾 Save as one MP3", bslFile, "flex:1 1 150px;min-height:48px"); pa.id = "bsl-all"; sv.id = "bsl-file"; pa.disabled = sv.disabled = BSL.busy; w.appendChild(pa); w.appendChild(sv); h.appendChild(w); }
+    var m = smallP(h, BSL.msg, "margin:0;color:var(--text)"); m.id = "bsl-msg"; m.setAttribute("role", "status"); m.hidden = !BSL.msg;
+    bslSort().forEach(function (it) {
+      var now = BSL.on && BSL.now === it.id, r = mk("div", "border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px" + (now ? ";border-left:4px solid var(--accent);padding-left:10px" : "")), t = mk("div", "min-width:0"), b = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), mine = BSL.on === "m" + it.id, og = BSL.on === "o" + it.id; r.className = "bsl-row"; t.appendChild(mk("b", "overflow-wrap:anywhere", bslName(it))); smallP(t, it.cn + " · " + new Date(it.d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + (it.ok >= 0.999 ? "every note right" : Math.round(it.ok * 100) + "% of the notes right") + ", " + it.e + "¢ off on average", "margin:2px 0 0"); r.appendChild(t);
+      b.appendChild(sgcBtn(mine ? "■ Stop" : "▶ Me", function () { if (mine) bslHush(); else bslPlay([it]); }, "flex:1 1 80px;min-height:44px")); if (sgcRec(it.o)) b.appendChild(sgcBtn(og ? "■ Stop" : "▶ Original", function () { if (og) bslHush(); else bslPlay([it], false, true); }, "flex:1 1 100px;min-height:44px"));
+      var st = sgcBtn(it.star ? "⭐" : "☆", function () { if (it.star) delete it.star; else it.star = 1; bslSave(); bslUI(); }, "flex:none;min-width:48px;min-height:44px"); st.setAttribute("aria-label", "Keep " + bslName(it) + " for good"); st.setAttribute("aria-pressed", it.star ? "true" : "false"); b.appendChild(st);
+      var x = sgcBtn("✕", function () { if (BSL.on) bslHush(); BSL.d.L = BSL.d.L.filter(function (z) { return z !== it; }); BSL.d.X[it.id] = 1; bslSave(); bslUI(); var kill = setTimeout(function () { if (BSL.d.X[it.id]) bslDrop(it); }, 12000); toast("Took that line off.", "Undo", function () { clearTimeout(kill); delete BSL.d.X[it.id]; BSL.d.L.push(it); bslSave(); bslUI(); }); }, "flex:none;min-width:48px;min-height:44px"); x.setAttribute("aria-label", "Take off " + bslName(it)); b.appendChild(x); r.appendChild(b); h.appendChild(r);
+    });
+    var c = mk("label", "margin:0"), ci = document.createElement("input"); c.className = "check"; ci.type = "checkbox"; ci.id = "bsl-auto"; ci.checked = !prefs.bslOff; ci.addEventListener("change", function () { prefs.bslOff = !this.checked; savePrefs(); }); c.appendChild(ci); c.appendChild(document.createTextNode(" Save my best lines by itself after I compare a cover")); h.appendChild(c);
+  }
+  $("bsl-box").addEventListener("toggle", function () { if (!this.open && BSL.on) bslHush(); bslUI(); });
   /* ---------- Old takes, scored again with today's rules, from the files still on this device ----------
      One at a time and without touching what's open in Compare. The notes found before are kept, so it's mostly reading files */
-  var RSC = { on: false, stop: false, msg: "" };
+  var RSC = { R: [], on: false, stop: false, msg: "" };
   function rscL() { var L = []; sgcAll().forEach(function (C) { C.c.forEach(function (x) { if (x.s == null) return; var ok = x.l != null && !!sgcRec(x.id) && !!sgcRec(C.o), old = sgcOld(C, x); if (old || ok && rscStale(x)) L.push({ C: C, x: x, ok: ok, old: old }); }); }); return L; }
   /* the missed notes and patterns saved with a cover come from the same rules: x.mv says which ones */
   function rscStale(x) { return !!(x.pt || x.ms) && !x.by && !x.j && x.mv !== SCRV; }
   /* find them again from the files. Compare's own note finder does it, with these two lines put in its place for a moment; nothing else runs in between */
   function rscMiss(C, x, ta, tb, h) {
-    var K = ["ta", "tb", "hop", "lag", "key", "warp", "_oid", "_held", "_w", "_o"], W = ["sig", "W", "Wk", "Wa", "Wb"], c = K.map(function (k) { return CP[k]; }), w = W.map(function (k) { return PP[k]; }), ms = x.ms, oc = $("cp-oct").checked;
+    var K = ["tmo", "ta", "tb", "hop", "lag", "key", "warp", "_oid", "_held", "_w", "_o"], W = ["sig", "W", "Wk", "Wa", "Wb"], c = K.map(function (k) { return CP[k]; }), w = W.map(function (k) { return PP[k]; }), ms = x.ms, oc = $("cp-oct").checked;
     try {
-      CP.ta = ta; CP.tb = tb; CP.hop = h; CP.lag = x.l; CP.key = x.k || 0; CP.warp = null; CP._oid = C.o; CP._w = false; CP._o = x.oc == null ? oc : !!x.oc; CP._held = true; PP.W = null;
+      CP.ta = ta; CP.tb = tb; CP.hop = h; CP.lag = x.l; CP.key = x.k || 0; CP.warp = null; CP._oid = C.o; CP._w = false; CP._o = x.oc == null ? oc : !!x.oc; CP._held = true; CP.tmo = null; PP.W = null;
       var ph = ppNotes(0, ta.length * h).filter(function (q) { q.X = q.X.filter(function (z) { return z.kind !== "own"; }); return q.X.length; }); patPut(C, x, ph); if (!ms && x.ms) { delete x.ms; sgcSave(); }
     } finally { K.forEach(function (k, i) { CP[k] = c[i]; }); W.forEach(function (k, i) { PP[k] = w[i]; }); }
   }
@@ -21245,18 +21435,18 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return fdbGet("recent", id).then(function (r) { if (!r) throw 0; var f = new File([r.blob], r.name, { type: r.type || r.blob.type }); return f.arrayBuffer().then(function (ab) { return new Promise(function (ok, no) { ac.decodeAudioData(ab, ok, no); }); }).then(function (buf) { return analyzeCached(f, buf, say).then(function (z) { var T = z.track; if (prefs.cpBits !== true) T = cpTidy(cpHarm(T, vcMono(buf), buf.sampleRate, z.hop).t, z.hop).t; return { t: T, h: z.hop }; }); }); });
   }
   function rscRun() {
-    var L = rscL().filter(function (q) { return q.ok; }), n = L.length, done = 0, bad = 0, up = 0, O = { id: "" }; if (RSC.on || !n) return; RSC.on = true; RSC.stop = false; RSC.msg = ""; rscUI();
+    var L = rscL().filter(function (q) { return q.ok; }), n = L.length, done = 0, bad = 0, up = 0, O = { id: "" }; if (RSC.on || !n) return; RSC.on = true; RSC.stop = false; RSC.msg = ""; RSC.R = []; rscUI();
     var say = function (f) { var e = $("rsc-prog"); if (e) progSay(e, "Cover " + Math.min(n, done + 1) + " of " + n + ": " + L[Math.min(n - 1, done)].C.n, (done + clamp(f || 0, 0, 1)) / n); };
     ensureContext().then(function () { return L.reduce(function (pr, q) { return pr.then(function () {
       if (RSC.stop) return; say(0); return (O.id === q.C.o ? Promise.resolve(O.r) : rscLine(q.C.o, function (f) { say(f * 0.5); })).then(function (a) { O = { id: q.C.o, r: a }; return rscLine(q.x.id, function (f) { say(0.5 + f * 0.5); }).then(function (b) {
-        var R = sgcCalc(sgcRef(strCut(a.t, q.C.o, a.h), q.C.o, a.h), b.t, a.h, q.x.l, q.x.k || 0), C = SGC.d[q.C.id], x = C && C.c.filter(function (y) { return y.id === q.x.id; })[0]; if (!R || R.score == null || !x) { bad++; return; } x.s = R.score; x.v = SCRV; x.m = sgcSkip(q.C.o); sgcHow(x, R); x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; sgcSave(); if (rscStale(x)) rscMiss(C, x, hmpCut(strCut(a.t, q.C.o, a.h), q.C.o, a.h), b.t, a.h); up++;
+        var tb = tunOf(b.t, q.x.tn), ta = skpCut(strCut(a.t, q.C.o, a.h), q.x.sk, a.h), R = sgcCalc(sgcRef(ta, q.C.o, a.h), tb, a.h, q.x.l, q.x.k || 0), C = SGC.d[q.C.id], x = C && C.c.filter(function (y) { return y.id === q.x.id; })[0]; if (!R || R.score == null || !x) { bad++; return; } var w0 = Object.assign({}, x); x.s = R.score; x.v = SCRV; x.m = sgcSkip(q.C.o); sgcHow(x, R); x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; wasPut(x, w0, ""); RSC.R.push([C.n + " · " + x.n, w0.s, x.s, x.was ? x.was.w : []]); sgcSave(); if (rscStale(x)) rscMiss(C, x, hmpCut(ta, q.C.o, a.h), tb, a.h); up++;
       }); }).then(null, function () { bad++; }).then(function () { done++; say(0); return new Promise(function (ok) { setTimeout(ok, 30); }); });
     }); }, Promise.resolve()); }).then(null, function () {}).then(function () { RSC.on = false; RSC.msg = (up ? "✓ Updated " + up + (up === 1 ? " score" : " scores") + ", with the missed notes and patterns." : "Nothing was updated.") + (bad ? " I couldn't read " + bad + "." : "") + (RSC.stop && done < n ? " Stopped with " + (n - done) + " to go." : ""); sgcNow(); if (CA.ph) caUI(); msdUI(); sgcRender(); rscUI(); tgCheck(); splUI(); });
   }
   function rscUI() {
     var h = $("rsc-box"), L = rscL(), n = L.filter(function (q) { return q.ok; }).length, g = L.length - n; if (!h || RSC.on && $("rsc-prog")) return; h.innerHTML = ""; h.hidden = !n && !RSC.on && !RSC.msg; h.style.display = h.hidden ? "none" : "flex"; if (h.hidden) return;
     if (RSC.on) { smallP(h, "Updating your old scores…", "margin:0").id = "rsc-prog"; h.appendChild(sgcBtn("Stop", function () { RSC.stop = true; this.disabled = true; this.textContent = "Stopping after this one…"; }, "align-self:flex-start")); return; }
-    if (RSC.msg) smallP(h, RSC.msg, "margin:0;color:var(--text)").setAttribute("role", "status"); if (!n) return;
+    if (RSC.msg) smallP(h, RSC.msg, "margin:0;color:var(--text)").setAttribute("role", "status"); wasList(h); if (!n) return;
     var od = L.some(function (q) { return q.ok && q.old; }); smallP(h, n + (od ? (n === 1 ? " older cover was" : " older covers were") + " scored before my last scoring fixes, or before you marked a part to skip. Update " + (n === 1 ? "it" : "them") + " so your scores and missed notes are fair to compare." : (n === 1 ? " cover has" : " covers have") + " a missed-notes list from before my last scoring fixes. It can include notes you never tried to sing. Update to clean " + (n === 1 ? "it" : "them") + " up.") + (g ? " " + g + " more can't be updated, because " + (g === 1 ? "its file is" : "their files are") + " gone from this device." : ""), "margin:0"); var b = sgcBtn("🔄 Update my old scores", rscRun, "width:100%"); b.id = "rsc-go"; h.appendChild(b);
   }
   function sgcLater() { clearTimeout(SGC.t); SGC.t = setTimeout(sgcNote, 450); }
@@ -21266,9 +21456,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var all = sgcAll(), C = all.filter(function (x) { return x.o === a; })[0]; if (!C && all.some(function (x) { return x.c.some(function (y) { return y.id === a; }); }) || all.some(function (x) { return x.o === b; })) return;
     var R = sgcScore(); if (!R || R.score == null) return; var old = C && C.c.filter(function (x) { return x.id === b; })[0];
     /* a new original with the last song's cover still loaded, or the wrong file: ask first */
-    if (!old && force !== true && (R.right || 0) < 0.4) { SGC.odd = true; SGC.cur = null; sgcNow(); return; }
+    if (!old && force !== true && (R.right || 0) < 0.4) { SGC.odd = true; SGC.cur = null; sgcNow(); tkcUI(); return; }
     SGC.odd = false; C = C || sgcMake(a); var x = old; if (!x) { x = { id: b, n: "Cover " + (C.c.reduce(function (m, y) { var q = /^Cover (\d+)$/.exec(y.n); return Math.max(m, q ? +q[1] : 0); }, 0) + 1), d: Date.now() }; if (SGC.by && SGC.by.id === b) x.by = x.n = SGC.by.n; C.c.push(x); } SGC.by = null;
-    x.s = R.score; x.v = SCRV; x.m = sgcSkip(a); sgcHow(x, R); x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; x.k = CP.key; x.l = +CP.lag.toFixed(2); x.oc = $("cp-oct").checked ? 1 : 0; x.u = C.at = Date.now(); SGC.cur = [C.id, x.id]; sgcSave(); sgcNow(); if (CA.ph) { patSave(); caUI(); } sgcRender(); tgCheck(); splUI();
+    var w0 = Object.assign({}, x), re = SGC.re && SGC.re.x === x.id ? SGC.re.w : ""; SGC.re = null;
+    x.s = R.score; x.v = SCRV; x.m = sgcSkip(a); sgcHow(x, R); x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; wasPut(x, w0, re); x.k = CP.key; x.l = +CP.lag.toFixed(2); x.oc = $("cp-oct").checked ? 1 : 0; x.u = C.at = Date.now(); SGC.cur = [C.id, x.id]; sgcSave(); sgcNow(); if (CA.ph) { patSave(); caUI(); bslAuto(C, x); } sgcRender(); tkcUI(); tgCheck(); splUI();
     /* a saved comparison or an old file: keep the sound with the others */
     [CP.a.file, CP.b.file].forEach(function (f) { fdbGet("recent", fileId(f)).then(function (h) { if (!h) recentRemember(f); }, function () {}); });
   }
@@ -21294,7 +21485,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       h.appendChild(sgcBtn("This is me, not another singer", function () { delete x.by; x.n = "Cover " + sgcMine(C).length; sgcSave(); sgcNow(); if (CA.ph) { patSave(); caUI(); } sgcRender(); })); return;
     }
     var P = sgcPrev(C, x), B = sgcBest(C), d = P ? x.s - P.s : 0, n = sgcMine(C).filter(function (y) { return y.s != null; }).length, D = P ? sgcDiff(x, P) : [[], []];
-    h.appendChild(mk("b", "overflow-wrap:anywhere", C.n + " · " + x.n)); var sc = mk("div"); sc.innerHTML = scoHTML({ score: x.s, parts: x.p || {} }, "This cover"); h.appendChild(sc); if (x.pc) smallP(h, "You sang about " + x.pc + "% of the song, so I scored just that part." + (x.pc < 50 ? " It takes half the song or more to count as your best." : ""), "margin:0;color:var(--text)").id = "sg-part"; if (x.sl) smallP(h, "Your cover runs about " + Math.abs(x.sl) + "% " + (x.sl > 0 ? "slower" : "faster") + " than the original from start to end, like a backing track at another speed. I followed it, so it doesn't cost you points.", "margin:0;color:var(--text)").id = "sg-slow"; sureUI(h); whyBox(h, sc, x.s);
+    h.appendChild(mk("b", "overflow-wrap:anywhere", C.n + " · " + x.n)); var sc = mk("div"); sc.innerHTML = scoHTML({ score: x.s, parts: x.p || {} }, "This cover"); h.appendChild(sc); if (x.pc) smallP(h, "You sang about " + x.pc + "% of the song, so I scored just that part." + (x.pc < 50 ? " It takes half the song or more to count as your best." : ""), "margin:0;color:var(--text)").id = "sg-part"; if (x.sl) smallP(h, "Your cover runs about " + Math.abs(x.sl) + "% " + (x.sl > 0 ? "slower" : "faster") + " than the original from start to end, like a backing track at another speed. I followed it, so it doesn't cost you points.", "margin:0;color:var(--text)").id = "sg-slow"; askUI(h, C, x); wasUI(h, x); sureUI(h); whyBox(h, sc, x.s);
     smallP(h, !P ? "Your first scored cover of this song. The next one shows up next to it." : (d > 0 ? "Up " + d + " from " + P.n + "." : d < 0 ? "Down " + -d + " from " + P.n + "." : "The same as " + P.n + ".") + (B === x && n > 1 && d ? " Your best one yet! 🎉" : B !== x ? " Your best is " + B.n + " with " + B.s + "." : ""), "margin:0"); if (P && sgcOld(C, P)) smallP(h, P.n + " was scored by older rules. Tap 🔄 Update my old scores under My songs, and the two are fair to put side by side.", "margin:0").id = "sg-oldv";
     [["Better than last time:", D[0], "var(--good)"], ["Slipped a bit:", D[1], "var(--warn)"]].forEach(function (k) { if (!k[1].length) return; var w = mk("div", "display:flex;flex-wrap:wrap;gap:6px;align-items:center"); smallP(w, k[0], "margin:0;flex:1 1 100%"); k[1].slice(0, 3).forEach(function (z) { var b = sgcBtn(fmt(z.a * 5) + "–" + fmt(z.b * 5), function () { cpGoSpot({ t: z.a * 5, len: (z.b - z.a) * 5, note: k[2] === "var(--good)" ? "better than last time" : "slipped since last time" }); $("cp-main").scrollIntoView({ block: "start", behavior: "smooth" }); }); b.style.borderLeft = "4px solid " + k[2]; w.appendChild(b); }); h.appendChild(w); });
     lvStep(h, x.s, x.p || {}, { cover: true });
@@ -21354,7 +21545,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return !by ? L : L.slice().sort(by === "name" ? function (x, y) { return x.n.localeCompare(y.n, undefined, { sensitivity: "base", numeric: true }); } : by === "best" ? function (x, y) { return b(y, -1) - b(x, -1); } : by === "low" ? function (x, y) { return b(x, 999) - b(y, 999); } : by === "up" ? function (x, y) { return sgcUp(y) - sgcUp(x); } : function (x, y) { return y.c.length - x.c.length; });
   }
   function sgcRender() {
-    rscUI(); msdUI();
+    rscUI(); msdUI(); nxtUI(); bslUI();
     var L = sgcAll(), all = L, h = $("sg-list"), used = {}, qq = sgcPlain($("sg-q").value.trim()), so = $("sg-sort").value; if (document.activeElement && h.contains(document.activeElement) && document.activeElement.type === "text") return; h.innerHTML = ""; L.forEach(function (C) { used[C.o] = 1; C.c.forEach(function (x) { used[x.id] = 1; }); });
     var free = SGC.rec.filter(function (r) { return !used[r.id] && ["vocals", "mix", "other"].indexOf(recKind(r)) >= 0; }); $("sg-sum").textContent = L.length ? L.length + (L.length === 1 ? " song" : " songs") : "none yet"; $("sg-find").hidden = L.length < 3; $("sg-find").style.display = L.length < 3 ? "none" : "flex"; if (L.length >= 3) L = sgcOrder(L, qq, so); sgcPick($("sg-new"), [["", free.length ? "Pick the original…" : "No recent files to use yet"]], free); $("sg-new").disabled = !free.length;
     if (!L.length && all.length) smallP(h, "No song or cover has “" + $("sg-q").value.trim() + "” in its name.", "margin:0"); else if (!L.length) smallP(h, "Compare a cover with its original below, and the song gets its own card here: the original, every cover you make, and their scores.", "margin:0");
@@ -21538,7 +21729,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function cpApplyRestore() {
     var r = CP.restore; CP.restore = null; if (!r) return false;
-    $("cp-oct").checked = !!r.oct; CP.key = r.key || 0; if (r.tol) $("cp-tol").value = r.tol; if (r.tolc) $("cp-tolc").value = r.tolc; $("cp-warp").checked = !!r.warp;
+    $("cp-oct").checked = !!r.oct; CP.key = r.key || 0; if (r.tol) $("cp-tol").value = r.tol; if (r.tolc) $("cp-tolc").value = r.tolc; $("cp-warp").checked = !!r.warp; CP.tmo = null;
     cpSetLag(+r.lag || 0);
     CP.marks = (r.marks || []).slice(); cpMarksUI();
     $("cp-msg").textContent = r.fromPic ? "Picture loaded: timing, settings and " + CP.marks.length + " timestamp" + (CP.marks.length === 1 ? "" : "s") + " restored." : r.card ? "Opened from your song card, with the timing you had." : "Saved comparison opened with its timing and settings.";
@@ -22931,6 +23122,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       A.feel = Object.assign({}, B.feel || {}, A.feel || {}); A.cnt = Math.max(A.cnt || 0, B.cnt || 0); if (!A.lk || !A.lk.url) A.lk = Object.assign({}, B.lk || {}, A.lk || {}); if (B.p && A.p && B.p.since < A.p.since) A.p.since = B.p.since;
     }
     else if (k === "pm.cards") both(function (n) { var a1 = A[n], b1 = B[n]; if (!obj(a1) || !obj(b1)) return; a1.c = (a1.c || []).map(function (x) { var y = (b1.c || []).filter(function (q) { return q.id === x.id; })[0]; return y && (y.u || 0) > (x.u || 0) ? y : x; }); a1.c = join(a1.c, b1.c || [], function (x) { return x.id; }).sort(function (x, y) { return x.d - y.d; }); a1.b = a1.b || b1.b || ""; });
+    else if (k === "pm.best" && obj(A) && obj(B)) { A.X = Object.assign({}, B.X || {}, A.X || {}); A.L = join(A.L || [], B.L || [], function (x) { return x.id; }).filter(function (x) { return !A.X[x.id]; }); }
     else if (k === "pm.fx") both(function () {}); else if (k === "pm.runs") both(function (n) { if (obj(A[n]) && obj(B[n]) && (B[n].best || 0) > (A[n].best || 0)) A[n] = B[n]; }); else if (k === "pm.shows") A = join(A, B).slice(-20);
     return JSON.stringify(A);
   }
@@ -24704,7 +24896,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var L = whoList(); L.forEach(function (p) { if (p.id === (id || WHO.id)) p.at = Date.now(); }); whoPut(L); try { if (id) WHO.real.setItem("pmx-who", id); else WHO.real.removeItem("pmx-who"); } catch (e) { toast("This browser won't let me save, so I can't switch."); return; } setTimeout(function () { location.reload(); }, 250);
   }
   function whoAdd(n) { n = String(n || "").trim().slice(0, 30); if (!n) return; var L = whoList(), p = L.filter(function (x) { return x.n.toLowerCase() === n.toLowerCase(); })[0]; if (!p) { p = { id: "p" + Date.now().toString(36), n: n, at: Date.now() }; L.push(p); if (!whoPut(L)) { toast("There's no room left to save another person."); return; } } whoGo(p.id); }
-  function whoDrop(p) { whoPut(whoList().filter(function (x) { return x.id !== p.id; })); var pre = "pm.who." + p.id + "|", K = []; for (var i = 0; i < WHO.real.length; i++) { var k = WHO.real.key(i); if (k.indexOf(pre) === 0) K.push(k); } K.forEach(function (k) { WHO.real.removeItem(k); }); ["pitchy-takes", "pitchy-notebook", "pitchy-looper", "pitchy-check", "pitchy-fills"].forEach(function (n) { try { indexedDB.deleteDatabase(n + "-" + p.id); } catch (e) {} }); whoRender(); }
+  function whoDrop(p) { whoPut(whoList().filter(function (x) { return x.id !== p.id; })); var pre = "pm.who." + p.id + "|", K = []; for (var i = 0; i < WHO.real.length; i++) { var k = WHO.real.key(i); if (k.indexOf(pre) === 0) K.push(k); } K.forEach(function (k) { WHO.real.removeItem(k); }); ["pitchy-takes", "pitchy-notebook", "pitchy-looper", "pitchy-check", "pitchy-fills", "pitchy-best"].forEach(function (n) { try { indexedDB.deleteDatabase(n + "-" + p.id); } catch (e) {} }); whoRender(); }
   function whoSum(p) { try { var D = JSON.parse(WHO.real.getItem("pm.who." + p.id + "|pm.days") || "{}"), s = 0, k = Object.keys(D).filter(function (d) { s += D[d].sing || 0; return D[d].sing > 0; }).length; return s < 6e4 ? "Not much singing yet" : Math.round(s / 6e4) + " min of singing on " + k + (k === 1 ? " day" : " days"); } catch (e) { return ""; } }
   function whoRender() {
     var h = $("who-body"), L = whoList().sort(function (a, b) { return b.at - a.at; }), me = L.filter(function (p) { return p.id === WHO.id; })[0]; h.innerHTML = "";
