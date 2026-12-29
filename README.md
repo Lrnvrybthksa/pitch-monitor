@@ -249,6 +249,14 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 **Why this score?** (Compare › Results, under the score). Where the missing points went, part by part, and the lines that cost the most. Each line's points come from scoring the cover again as if that line matched the original (`whyRun`). Tests: `tests/whyscore.test.js`.
 
+**Practice plan and retakes** (`rtk*`, `RTK`; Compare › Fix). The costliest lines from Why this score, each slow (70%), at normal speed, then recorded. The take is moved at most 0.4 s to fit the original, the whole cover is scored again with it in place, and kept takes are joined into a new file (`x.fx` on the song card). Patched covers never count in stats.
+
+**Stray notes** (`str*`, `STR`, `pm.stray`). Short leaps of 7 half steps or more away from the singing on both sides, in places the song hardly goes, are taken out of the original's pitch line in Compare and in Song. They are listed with Put back, and the choice stays with the file. The sound is never changed.
+
+**Scoring rules 4** (`SCRV`). A slide into a note is judged from where it lands (`scoLand`), stray notes don't count, and a cover that leaves off 8 s or more of singing at an end is scored on the part that was sung (`sgcSpan`, `x.pc`). Under half a song doesn't become the best cover while there's a fuller one.
+
+**How sure am I?** (`sure*`): noise or music between the lines, slow fading (echo), jumps to other voices, and a voice that comes and goes. **Song progress** (`spg*`): every cover of a song, part by part, with what got fixed, stays or slipped. **Warm-up for a song** (`songWarm*`): its range and hardest jumps, missed ones first, in my key. **What your misses have in common** (`patShare`), in My missed notes. **Do your scores drop when you get tired?** (`ssnPair`), on Coach › Overview, from sing-along scores next to the usual score of the same song.
+
 **Scoring rules, version 3** (`SCRV`, `x.v`). Parts marked as my own version don't count (`sgcRef`), and a late reading only counts when it lasts about a second or covers a whole short line, so echo isn't lateness (`sgcTime`). `x.m` remembers which parts a score left out; covers with older rules or other marks can be updated under My songs.
 
 **Vibrato trainer** (Compare › Fix). The singer's wave on each long note next to yours, with speed and width, and **Match it** listens live until yours is close for 0.8 s. Style only, never part of the score. Tests: `tests/missednotes.test.js`.
@@ -362,6 +370,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/pinpoint.test.js`: Pinpoint finds the notes that differ and plays only those moments.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
+- `tests/newnine.test.js`: the practice plan and one-line retakes (with a pretend mic), stray notes in the original, covers of part of a song, how sure the score is, song progress, the song warm-up, shared miss patterns, and strain next to scores.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
 
 Run them with Node 18 or newer:
