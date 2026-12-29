@@ -271,6 +271,8 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 **My best lines** (`BSL`): after a comparison, up to three lines a song where every note was right are kept with their sound. A better take of the same line replaces the old one, and a line with a star always stays. Play them all, hear the original, or save them as one MP3. The list is in the backup (`pm.best`); the sound is in its own database (`pitchy-best`) on the device and is cut again from the cover when that file is there.
 
+**Posture and breath, Sing lighter** (Coach, Skills). Eight guided routines with a drawing for every pose (`PB_R`, `pbFig`), starting with Head up, long neck. Before and after: the same slide up before and after the routine, compared by top note and by how loud the same high notes were (`pbTop`, `pbDiff`). Sing lighter has six steps, a 6-minute session and a light touch test that checks a note gets softer and stays in tune (`ltScore`). The daily practice can start with a minute of posture.
+
 **How sure am I?** (`sure*`): noise or music between the lines, slow fading (echo), jumps to other voices, and a voice that comes and goes. **Song progress** (`spg*`): every cover of a song, part by part, with what got fixed, stays or slipped. **Warm-up for a song** (`songWarm*`): its range and hardest jumps, missed ones first, in my key. **What your misses have in common** (`patShare`), in My missed notes. **Do your scores drop when you get tired?** (`ssnPair`), on Coach › Overview, from sing-along scores next to the usual score of the same song.
 
 **Scoring rules, version 3** (`SCRV`, `x.v`). Parts marked as my own version don't count (`sgcRef`), and a late reading only counts when it lasts about a second or covers a whole short line, so echo isn't lateness (`sgcTime`). `x.m` remembers which parts a score left out; covers with older rules or other marks can be updated under My songs.
@@ -388,6 +390,7 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
 - `tests/newnine.test.js`: the practice plan and one-line retakes (with a pretend mic), stray notes in the original, covers of part of a song, how sure the score is, song progress, the song warm-up, shared miss patterns, and strain next to scores.
 - `tests/neweight.test.js`: another tuning and skipped parts (asked, counted, undone), one penalty per slip, what changed in a score, Play both in step with a slower track, the recording check, what to sing next, and my best lines.
+- `tests/posture.test.js`: the posture routines, before and after, the light touch test, and posture before the daily practice.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
 
 Run them with Node 18 or newer:
