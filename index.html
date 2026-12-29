@@ -7812,7 +7812,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var A = CP.ta, B = CP.tb, S = 5, na = Math.ceil(A.length / S), nb = Math.ceil(B.length / S), lag = Math.round(CP.lag / CP.hop / S), W = 120, INF = 1e9, i, j;
     function pick(T, k) { var v = [], z; for (z = k * S; z < Math.min(T.length, k * S + S); z++) if (T[z] != null) v.push(T[z]); return v.length >= 2 ? median(v) : null; }
     var a = [], b = []; for (i = 0; i < na; i++) a.push(pick(A, i)); for (j = 0; j < nb; j++) b.push(pick(B, j));
-    var oct = $("cp-oct").checked, key = CP.key;
+    var oct = cpOctOn(), key = CP.key;
     function cost(x, y) {
       if (x == null && y == null) return 0; if (x == null || y == null) return 1.2;
       var d = y - key - x; if (oct) d = (((d + 6) % 12) + 12) % 12 - 6; return Math.min(3, Math.abs(d));
@@ -8239,7 +8239,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* ---------- Compare: Pinpoint. Finds the notes in a line that differ, and plays only that moment: the original's, then mine, over and over ----------
      PP.L: the differences { a, b: when in the original, off: how much later in my cover, kind, want, got, c, sev }; src: null for the page's own box, or the coach's line */
   var PP = { L: null, k: 0, P: null, tok: 0, src: null, W: null, msg: "" };
-  function ppSig() { return CP.key + "|" + CP.lag + "|" + $("cp-oct").checked; }
+  function ppSig() { return CP.key + "|" + CP.lag + "|" + cpOctOn(); }
   function ppFold(d) { return cpOctOn() ? d - 12 * Math.round(d / 12) : d; }
   /* where each moment is in my cover. The time-warp may hide a wrong note by stretching the right one next to it, so only its middle drift over a phrase is used */
   function ppShift(i, lo, hi) {
@@ -8248,7 +8248,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   /* every note of the original between two moments, by line, each compared with mine: kind is ok, miss, note, flat, sharp, or own (changed on purpose) */
   function ppNotes(ra, rb) {
-    PP.sig = ppSig(); var PA = cpMid(CP.ta), PB = cpMid(CP.tb), hop = CP.hop, key = CP.key, N = nmSegment(CP.ta.slice(Math.round(ra / hop), Math.round(rb / hop)), hop).filter(function (n) { return n.t1 - n.t0 >= 0.1; }), ph = [], cur = null, oK = CP.a && CP.a.file ? fileId(CP.a.file) : "", own = oK && ownL(oK).length;
+    PP.sig = ppSig(); var PA = cpMid(CP.ta), PB = cpMid(CP.tb), hop = CP.hop, key = CP.key, N = nmSegment(CP.ta.slice(Math.round(ra / hop), Math.round(rb / hop)), hop).filter(function (n) { return n.t1 - n.t0 >= 0.1; }), ph = [], cur = null, oK = CP._oid || (CP.a && CP.a.file ? fileId(CP.a.file) : ""), own = oK && ownL(oK).length;
     N.forEach(function (n) { n.i = Math.round((ra + n.t0) / hop); n.j = Math.round((ra + n.t1) / hop); if (!cur || n.i - cur.j > 0.35 / hop) ph.push(cur = { i: n.i, j: n.j, L: [] }); cur.j = n.j; cur.L.push(n); });
     ph.forEach(function (q) { q.a = q.i * hop; q.b = q.j * hop; q.X = q.L.map(function (n, ix) {
       var s0 = ppShift((n.i + n.j) >> 1, q.i, q.j), len = n.j - n.i, best = null, Z = Math.round(0.12 / hop);
@@ -8480,13 +8480,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var X = [], T = { all: [0, 0] }, lo, hi; ph.forEach(function (q) { X = X.concat(q.X); }); if (X.length < 12) return null; var W = X.map(function (x) { return x.want; }); lo = Math.min.apply(null, W); hi = Math.max.apply(null, W);
     X.forEach(function (x) { var bad = x.kind !== "ok", K = patKinds(x, lo, hi); T.all[0]++; if (bad) T.all[1]++; Object.keys(K).forEach(function (k) { if (!K[k]) return; var t = T[k] = T[k] || [0, 0]; t[0]++; if (bad) t[1]++; }); }); return T;
   }
-  function patSave() { var q = SGC.cur, C = q && SGC.d[q[0]], x = C && C.c.filter(function (y) { return y.id === q[1]; })[0]; if (!x || x.by || x.j || !CA.ph || CA.tb !== CP.tb || CA.ta !== CP.ta) return; var T = patTally(CA.ph); if (!T) return; var N = {}, sh = patOct(); CA.ph.forEach(function (q) { q.X.forEach(function (z) { var y = N[z.want + sh] = N[z.want + sh] || [0, 0, []]; y[0]++; if (z.kind !== "ok") y[1]++; if (z.kind !== "miss" && Math.abs(z.md) < 0.6) y[2].push(z.md * 100); }); }); msdSave(C, x); Object.keys(N).forEach(function (k) { N[k][2] = N[k][2].length ? Math.round(median(N[k][2])) : 0; });
+  function patSave() { var q = SGC.cur, C = q && SGC.d[q[0]], x = C && C.c.filter(function (y) { return y.id === q[1]; })[0]; if (!x || x.by || x.j || !CA.ph || CA.tb !== CP.tb || CA.ta !== CP.ta) return; patPut(C, x, CA.ph); }
+  function patPut(C, x, ph) { var T = patTally(ph); if (!T) { if (x.pt || x.ms) { delete x.pt; delete x.nt; msdSave(C, x, ph); x.mv = SCRV; sgcSave(); } return; } if (x.mv !== SCRV) { x.mv = SCRV; sgcSave(); } var N = {}, sh = patOct(); ph.forEach(function (q) { q.X.forEach(function (z) { var y = N[z.want + sh] = N[z.want + sh] || [0, 0, []]; y[0]++; if (z.kind !== "ok") y[1]++; if (z.kind !== "miss" && Math.abs(z.md) < 0.6) y[2].push(z.md * 100); }); }); msdSave(C, x, ph); Object.keys(N).forEach(function (k) { N[k][2] = N[k][2].length ? Math.round(median(N[k][2])) : 0; });
     if (JSON.stringify([T, N]) !== JSON.stringify([x.pt, x.nt])) { x.pt = T; x.nt = N; sgcSave(); } }
   /* ---------- My missed notes: every exact spot, from the newest cover of each song, until I've sung it back in tune ----------
      x.ms: [[start, end, note, kind, cents off, note sung]] on the cover; C.md: { spot: when it was checked off } on the song, so a newer cover that misses it again brings it back */
   var MSD = { all: {}, wait: 0 };
   function msdKey(a, m) { return Math.round(a * 5) + "|" + m; }
-  function msdSave(C, x) { var L = []; CA.ph.forEach(function (q) { q.X.forEach(function (z) { if (z.kind !== "ok") L.push(z); }); }); L = L.sort(function (a, b) { return b.sev - a.sev; }).slice(0, 40).sort(function (a, b) { return a.a - b.a; }).map(function (z) { return [+z.a.toFixed(2), +z.b.toFixed(2), z.want, z.kind, Math.round(z.md * 100), z.got == null ? null : z.got]; }); if (JSON.stringify(L) === JSON.stringify(x.ms)) return; x.ms = L; C.c.forEach(function (y) { if (y !== x && y.ms && (y.d || 0) <= (x.d || 0)) delete y.ms; }); sgcSave(); clearTimeout(MSD.t); MSD.t = setTimeout(msdUI, 60); }
+  function msdSave(C, x, ph) { var L = []; ph.forEach(function (q) { q.X.forEach(function (z) { if (z.kind !== "ok") L.push(z); }); }); L = L.sort(function (a, b) { return b.sev - a.sev; }).slice(0, 40).sort(function (a, b) { return a.a - b.a; }).map(function (z) { return [+z.a.toFixed(2), +z.b.toFixed(2), z.want, z.kind, Math.round(z.md * 100), z.got == null ? null : z.got]; }); if (JSON.stringify(L) === JSON.stringify(x.ms)) return; x.ms = L; C.c.forEach(function (y) { if (y !== x && y.ms && (y.d || 0) <= (x.d || 0)) delete y.ms; }); sgcSave(); clearTimeout(MSD.t); MSD.t = setTimeout(msdUI, 60); }
   function msdOpen(C) { var x = sgcMine(C).filter(function (y) { return y.ms; }).sort(function (a, b) { return (b.d || 0) - (a.d || 0); })[0], D = C.md || {}; return x ? { C: C, x: x, L: x.ms.filter(function (z) { return !((D[msdKey(z[0], z[2])] || 0) > (x.d || 0)); }), n: x.ms.length } : null; }
   function msdAll() { return SGC ? sgcAll().map(msdOpen).filter(function (q) { return q && q.n; }) : []; }
   function msdDone(C, a, m) { var D = C.md = C.md || {}, K; D[msdKey(a, m)] = Date.now(); K = Object.keys(D); if (K.length > 300) K.sort(function (x, y) { return D[x] - D[y]; }).slice(0, K.length - 300).forEach(function (k) { delete D[k]; }); sgcSave(); msdUI(); }
@@ -21218,7 +21219,17 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* ---------- Old takes, scored again with today's rules, from the files still on this device ----------
      One at a time and without touching what's open in Compare. The notes found before are kept, so it's mostly reading files */
   var RSC = { on: false, stop: false, msg: "" };
-  function rscL() { var L = []; sgcAll().forEach(function (C) { C.c.forEach(function (x) { if (x.s != null && sgcOld(C, x)) L.push({ C: C, x: x, ok: x.l != null && !!sgcRec(x.id) && !!sgcRec(C.o) }); }); }); return L; }
+  function rscL() { var L = []; sgcAll().forEach(function (C) { C.c.forEach(function (x) { if (x.s == null) return; var ok = x.l != null && !!sgcRec(x.id) && !!sgcRec(C.o), old = sgcOld(C, x); if (old || ok && rscStale(x)) L.push({ C: C, x: x, ok: ok, old: old }); }); }); return L; }
+  /* the missed notes and patterns saved with a cover come from the same rules: x.mv says which ones */
+  function rscStale(x) { return !!(x.pt || x.ms) && !x.by && !x.j && x.mv !== SCRV; }
+  /* find them again from the files. Compare's own note finder does it, with these two lines put in its place for a moment; nothing else runs in between */
+  function rscMiss(C, x, ta, tb, h) {
+    var K = ["ta", "tb", "hop", "lag", "key", "warp", "_oid", "_held", "_w", "_o"], W = ["sig", "W", "Wk", "Wa", "Wb"], c = K.map(function (k) { return CP[k]; }), w = W.map(function (k) { return PP[k]; }), ms = x.ms, oc = $("cp-oct").checked;
+    try {
+      CP.ta = ta; CP.tb = tb; CP.hop = h; CP.lag = x.l; CP.key = x.k || 0; CP.warp = null; CP._oid = C.o; CP._w = false; CP._o = x.oc == null ? oc : !!x.oc; CP._held = true; PP.W = null;
+      var ph = ppNotes(0, ta.length * h).filter(function (q) { q.X = q.X.filter(function (z) { return z.kind !== "own"; }); return q.X.length; }); patPut(C, x, ph); if (!ms && x.ms) { delete x.ms; sgcSave(); }
+    } finally { K.forEach(function (k, i) { CP[k] = c[i]; }); W.forEach(function (k, i) { PP[k] = w[i]; }); }
+  }
   function rscLine(id, say) {
     return fdbGet("recent", id).then(function (r) { if (!r) throw 0; var f = new File([r.blob], r.name, { type: r.type || r.blob.type }); return f.arrayBuffer().then(function (ab) { return new Promise(function (ok, no) { ac.decodeAudioData(ab, ok, no); }); }).then(function (buf) { return analyzeCached(f, buf, say).then(function (z) { var T = z.track; if (prefs.cpBits !== true) T = cpTidy(cpHarm(T, vcMono(buf), buf.sampleRate, z.hop).t, z.hop).t; return { t: T, h: z.hop }; }); }); });
   }
@@ -21227,15 +21238,15 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var say = function (f) { var e = $("rsc-prog"); if (e) progSay(e, "Cover " + Math.min(n, done + 1) + " of " + n + ": " + L[Math.min(n - 1, done)].C.n, (done + clamp(f || 0, 0, 1)) / n); };
     ensureContext().then(function () { return L.reduce(function (pr, q) { return pr.then(function () {
       if (RSC.stop) return; say(0); return (O.id === q.C.o ? Promise.resolve(O.r) : rscLine(q.C.o, function (f) { say(f * 0.5); })).then(function (a) { O = { id: q.C.o, r: a }; return rscLine(q.x.id, function (f) { say(0.5 + f * 0.5); }).then(function (b) {
-        var R = sgcCalc(sgcRef(strCut(a.t, q.C.o, a.h), q.C.o, a.h), b.t, a.h, q.x.l, q.x.k || 0), C = SGC.d[q.C.id], x = C && C.c.filter(function (y) { return y.id === q.x.id; })[0]; if (!R || R.score == null || !x) { bad++; return; } x.s = R.score; x.v = SCRV; x.m = sgcSkip(q.C.o); sgcHow(x, R); x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; sgcSave(); up++;
+        var R = sgcCalc(sgcRef(strCut(a.t, q.C.o, a.h), q.C.o, a.h), b.t, a.h, q.x.l, q.x.k || 0), C = SGC.d[q.C.id], x = C && C.c.filter(function (y) { return y.id === q.x.id; })[0]; if (!R || R.score == null || !x) { bad++; return; } x.s = R.score; x.v = SCRV; x.m = sgcSkip(q.C.o); sgcHow(x, R); x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; sgcSave(); if (rscStale(x)) rscMiss(C, x, hmpCut(strCut(a.t, q.C.o, a.h), q.C.o, a.h), b.t, a.h); up++;
       }); }).then(null, function () { bad++; }).then(function () { done++; say(0); return new Promise(function (ok) { setTimeout(ok, 30); }); });
-    }); }, Promise.resolve()); }).then(null, function () {}).then(function () { RSC.on = false; RSC.msg = (up ? "✓ Updated " + up + (up === 1 ? " score." : " scores.") : "Nothing was updated.") + (bad ? " I couldn't read " + bad + "." : "") + (RSC.stop && done < n ? " Stopped with " + (n - done) + " to go." : ""); sgcNow(); if (CA.ph) caUI(); sgcRender(); rscUI(); tgCheck(); splUI(); });
+    }); }, Promise.resolve()); }).then(null, function () {}).then(function () { RSC.on = false; RSC.msg = (up ? "✓ Updated " + up + (up === 1 ? " score" : " scores") + ", with the missed notes and patterns." : "Nothing was updated.") + (bad ? " I couldn't read " + bad + "." : "") + (RSC.stop && done < n ? " Stopped with " + (n - done) + " to go." : ""); sgcNow(); if (CA.ph) caUI(); msdUI(); sgcRender(); rscUI(); tgCheck(); splUI(); });
   }
   function rscUI() {
     var h = $("rsc-box"), L = rscL(), n = L.filter(function (q) { return q.ok; }).length, g = L.length - n; if (!h || RSC.on && $("rsc-prog")) return; h.innerHTML = ""; h.hidden = !n && !RSC.on && !RSC.msg; h.style.display = h.hidden ? "none" : "flex"; if (h.hidden) return;
     if (RSC.on) { smallP(h, "Updating your old scores…", "margin:0").id = "rsc-prog"; h.appendChild(sgcBtn("Stop", function () { RSC.stop = true; this.disabled = true; this.textContent = "Stopping after this one…"; }, "align-self:flex-start")); return; }
     if (RSC.msg) smallP(h, RSC.msg, "margin:0;color:var(--text)").setAttribute("role", "status"); if (!n) return;
-    smallP(h, n + (n === 1 ? " older cover was" : " older covers were") + " scored before my last scoring fixes, or before you marked a part to skip. Update " + (n === 1 ? "it" : "them") + " so all your scores are fair to compare." + (g ? " " + g + " more can't be updated, because " + (g === 1 ? "its file is" : "their files are") + " gone from this device." : ""), "margin:0"); var b = sgcBtn("🔄 Update my old scores", rscRun, "width:100%"); b.id = "rsc-go"; h.appendChild(b);
+    var od = L.some(function (q) { return q.ok && q.old; }); smallP(h, n + (od ? (n === 1 ? " older cover was" : " older covers were") + " scored before my last scoring fixes, or before you marked a part to skip. Update " + (n === 1 ? "it" : "them") + " so your scores and missed notes are fair to compare." : (n === 1 ? " cover has" : " covers have") + " a missed-notes list from before my last scoring fixes. It can include notes you never tried to sing. Update to clean " + (n === 1 ? "it" : "them") + " up.") + (g ? " " + g + " more can't be updated, because " + (g === 1 ? "its file is" : "their files are") + " gone from this device." : ""), "margin:0"); var b = sgcBtn("🔄 Update my old scores", rscRun, "width:100%"); b.id = "rsc-go"; h.appendChild(b);
   }
   function sgcLater() { clearTimeout(SGC.t); SGC.t = setTimeout(sgcNote, 450); }
   /* after a comparison, or a change to its timing or key: write the score on the song's card */

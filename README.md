@@ -253,7 +253,7 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 **Stray notes** (`str*`, `STR`, `pm.stray`). Short leaps of 7 half steps or more away from the singing on both sides, in places the song hardly goes, are taken out of the original's pitch line in Compare and in Song. They are listed with Put back, and the choice stays with the file. The sound is never changed.
 
-**Scoring rules 4** (`SCRV`). A slide into a note is judged from where it lands (`scoLand`), stray notes don't count, and a cover that leaves off 8 s or more of singing at an end is scored on the part that was sung (`sgcSpan`, `x.pc`). Under half a song doesn't become the best cover while there's a fuller one.
+**Scoring rules 4** (`SCRV`). A slide into a note is judged from where it lands (`scoLand`), stray notes don't count, and a cover that leaves off 8 s or more of singing at an end is scored on the part that was sung (`sgcSpan`, `x.pc`). Under half a song doesn't become the best cover while there's a fuller one. **Update my old scores** also finds the saved missed notes and patterns again (`rscMiss`, `x.mv`), for covers whose files are still on the device.
 
 **How sure am I?** (`sure*`): noise or music between the lines, slow fading (echo), jumps to other voices, and a voice that comes and goes. **Song progress** (`spg*`): every cover of a song, part by part, with what got fixed, stays or slipped. **Warm-up for a song** (`songWarm*`): its range and hardest jumps, missed ones first, in my key. **What your misses have in common** (`patShare`), in My missed notes. **Do your scores drop when you get tired?** (`ssnPair`), on Coach › Overview, from sing-along scores next to the usual score of the same song.
 
