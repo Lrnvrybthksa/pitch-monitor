@@ -255,6 +255,8 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 **Scoring rules 4** (`SCRV`). A slide into a note is judged from where it lands (`scoLand`), stray notes don't count, and a cover that leaves off 8 s or more of singing at an end is scored on the part that was sung (`sgcSpan`, `x.pc`). Under half a song doesn't become the best cover while there's a fuller one. **Update my old scores** also finds the saved missed notes and patterns again (`rscMiss`, `x.mv`), for covers whose files are still on the device.
 
+**Scoring rules 5**: a backing track with another speed (up to 5% off). `sgcTempo` finds one steady speed that fits 5 s pieces of the whole song clearly better than a single line-up, and follows it (`x.sl`, in %). Loose timing and a drift in only part of the song still count as timing.
+
 **How sure am I?** (`sure*`): noise or music between the lines, slow fading (echo), jumps to other voices, and a voice that comes and goes. **Song progress** (`spg*`): every cover of a song, part by part, with what got fixed, stays or slipped. **Warm-up for a song** (`songWarm*`): its range and hardest jumps, missed ones first, in my key. **What your misses have in common** (`patShare`), in My missed notes. **Do your scores drop when you get tired?** (`ssnPair`), on Coach › Overview, from sing-along scores next to the usual score of the same song.
 
 **Scoring rules, version 3** (`SCRV`, `x.v`). Parts marked as my own version don't count (`sgcRef`), and a late reading only counts when it lasts about a second or covers a whole short line, so echo isn't lateness (`sgcTime`). `x.m` remembers which parts a score left out; covers with older rules or other marks can be updated under My songs.
