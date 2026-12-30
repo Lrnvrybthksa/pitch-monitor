@@ -315,14 +315,29 @@ body.lay-focus #trace-card { position: relative; }
 body.sgv { overflow: hidden; }
 body.sgv #co-bub { display: none !important; }
 body.sgv main { position: fixed; inset: 0; z-index: 40; max-width: none !important; margin: 0; display: flex; flex-direction: column; gap: 8px; background: var(--bg); padding: calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); }
-body.sgv main > *:not(#trace-card):not(#sgv-top):not(#sgv-bar):not(#ly-view):not(#msg) { display: none !important; }
+body.sgv main > *:not(#trace-card):not(#sgv-top):not(#sgv-bar):not(#ly-view):not(#msg):not(#sgv-note):not(#sgv-nw) { display: none !important; }
 body.sgv #trace-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
 body.sgv #trace { flex: 1 1 0; min-height: 0; height: 0 !important; }
 body.sgv #trace-card > *:not(#trace):not(#song-mini-w), body.sgv #song-mini-w > *:not(#song-mini) { display: none !important; }
-body.sgv #ly-view { margin: 0; max-height: 24vh; flex: 0 0 auto; }
+body.sgv #ly-view { position: relative; margin: 0; max-height: 24vh; flex: 0 0 auto; }
 body.sgv #sgv-top { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 body.sgv #sgv-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; flex: 0 0 auto; }
-#sgv-res[hidden] { display: none; }
+#sgv-res[hidden], #sgv-vp[hidden], #sgv-nw[hidden] { display: none !important; }
+#sgv-vp { flex: 1 1 100%; max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+#sgv-vb { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+#sgv-vb button { min-height: 48px; text-align: left; padding: 6px 12px; font-size: 15px; line-height: 1.25; } #sgv-vb button small { display: block; font-size: 12px; font-weight: 400; opacity: .85; }
+#sgv-vp .fld { flex: 1 1 140px; min-width: 0; } #sgv-vp .check { margin: 0; flex: 1 1 140px; }
+@media (max-height: 620px) { #sgv-vb { grid-template-columns: repeat(4, minmax(0, 1fr)); } #sgv-vb button { min-height: 44px; text-align: center; padding: 4px 6px; } #sgv-vb button small { display: none; } #sgv-vp { padding: 8px; align-items: end; } #sgv-vp .check { flex: 0 1 auto; min-height: 44px; } #sgv-vp:not([hidden]) ~ label.fld { display: none; } body.sgv.sv-open #song-mini-w { display: none !important; } }
+#sgv-note, #sgv-nw { display: none; }
+body.sgv.sv-nomap #song-mini-w { display: none !important; }
+body.sgv.sv-words #ly-view { flex: 1.7 1 0; min-height: 0; max-height: none; font-size: clamp(22px, 5.4vmin, 40px); line-height: 1.35; padding: 10px 14px; border: 0; background: none; }
+body.sgv.sv-words #sgv-nw { display: block; flex: 0 0 auto; }
+body.sgv.sv-note #ly-view { max-height: 16vh; }
+body.sgv.sv-note #sgv-note { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; text-align: center; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
+#sgv-note b { display: block; font-size: clamp(44px, 15vmin, 96px); line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; }
+#sgv-nm { grid-column: 1 / -1; position: relative; height: 18px; border-radius: 9px; background: var(--line); overflow: hidden; } #sgv-nm i { position: absolute; top: 0; bottom: 0; left: 40%; width: 20%; background: var(--accent); opacity: .4; } #sgv-nm u { position: absolute; top: 0; bottom: 0; left: 50%; width: 6px; margin-left: -3px; border-radius: 3px; background: var(--text); }
+#sgv-nt { grid-column: 1 / -1; font-size: 17px; font-weight: 600; min-height: 24px; }
+@media (max-height: 620px) { body.sgv.sv-note #sgv-note { grid-template-columns: auto auto minmax(0, 1fr); align-items: center; padding: 6px 14px; gap: 2px 22px; } #sgv-note > div:nth-child(-n+2) { grid-row: 1 / 3; min-width: 96px; } #sgv-note b { font-size: 46px; } #sgv-nm, #sgv-nt { grid-column: 3; } #sgv-nm { align-self: end; } body.sgv.sv-note #ly-view { max-height: 44px; padding: 2px 10px; } }
 @media (max-width: 480px) { #sgv-sing { flex-basis: calc(100% - 84px) !important; } }
 /* Lite mode: no moving backgrounds, fades or see-through blur */
 html.lite *, html.lite *::before, html.lite *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; }
@@ -1930,7 +1945,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     <p>Clap, tap, say "ta" or play one note on each dot. One bar of clicks counts you in, then four bars are scored. Use headphones so the mic doesn't hear the click, and run Calibrate timing once on each device.</p>
   </section>
 
-  <div id="sgv-top"><div style="flex:1;min-width:0"><b id="sgv-name" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b><span class="small" id="sgv-time"></span></div><b id="sgv-sco" style="font-size:26px;font-weight:700" aria-label="Match so far"></b><button type="button" class="ghost" id="sgv-x" style="flex:0 0 auto;width:auto;min-height:44px;padding:6px 16px">Done</button></div>
+  <div id="sgv-top"><div style="flex:1;min-width:0"><b id="sgv-name" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b><span class="small" id="sgv-time"></span></div><b id="sgv-sco" style="font-size:26px;font-weight:700" aria-label="Match so far"></b><button type="button" class="ghost" id="sgv-v" aria-expanded="false" aria-controls="sgv-vp" style="flex:0 0 auto;width:auto;min-height:44px;padding:6px 14px">👁 View</button><button type="button" class="ghost" id="sgv-x" style="flex:0 0 auto;width:auto;min-height:44px;padding:6px 16px">Done</button></div>
   <section class="card trace-wrap" id="trace-card">
     <canvas id="trace" aria-label="Pitch over the last six seconds"></canvas>
     <div class="trace-cap"><span class="zoom" id="zoom-ctl"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><b id="zoom-lbl">2 octaves</b><button type="button" id="zoom-in" aria-label="Zoom in">+</button></span><button type="button" class="ghost" id="tc-play" hidden style="padding:4px 12px;min-height:32px;font-size:13px">▶ Play</button><button type="button" class="ghost" id="tc-sing" hidden style="padding:4px 12px;min-height:32px;font-size:13px">🎤 Sing view</button><span class="zoom" id="tz-ctl" hidden><button type="button" id="tz-out" aria-label="See more time">−</button><b id="tz-lbl">8 s</b><button type="button" id="tz-in" aria-label="See less time">+</button></span><button type="button" class="ghost" id="lay-btn" title="Screen layout" style="padding:4px 10px;min-height:32px;font-size:13px">⊞ Auto</button><span id="trace-note">Follows your voice</span></div><div id="mini-read" hidden></div>
@@ -1941,7 +1956,16 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     <div id="vis-row" hidden style="display:flex;gap:8px;margin-top:6px"><canvas id="pclock" width="150" height="150" hidden style="width:150px;height:150px;flex:0 0 150px"></canvas><canvas id="spec" width="300" height="150" hidden style="height:150px;border-radius:8px"></canvas></div>
   </section>
 
+  <div id="sgv-note"><div><span class="small">Sing</span><b id="sgv-n1">–</b><span class="small" id="sgv-n3"></span></div><div><span class="small">You</span><b id="sgv-n2">–</b></div><div id="sgv-nm" aria-hidden="true"><i></i><u id="sgv-nu" hidden></u></div><div id="sgv-nt"></div></div>
+  <div id="sgv-nw" class="small" hidden></div>
   <div id="sgv-bar">
+    <div id="sgv-vp" hidden><div id="sgv-vb" role="group" aria-label="View"></div>
+      <label class="fld">Notes shown<select id="sgv-zn"><option value="0">1 octave (closest)</option><option value="1">2 octaves</option><option value="2">3 octaves</option><option value="3">All notes</option></select></label>
+      <label class="fld">Time shown<select id="sgv-zt"></select></label>
+      <label class="fld">Now line<select id="sgv-np"><option value="0.5">In the middle</option><option value="0.25">On the left (see more ahead)</option></select></label>
+      <label class="check"><input type="checkbox" id="sgv-map"> Song map</label>
+      <label class="check"><input type="checkbox" id="sgv-rem"> Posture reminders</label>
+    </div>
     <div id="sgv-res" role="status" hidden style="flex:1 1 100%;border:2px solid var(--accent);border-radius:14px;padding:10px 12px"></div>
     <button type="button" class="ghost" id="sgv-back" style="flex:0 0 68px;min-height:56px" aria-label="Back 5 seconds">↺ 5 s</button>
     <button type="button" class="big" id="sgv-sing" style="flex:1 1 150px;min-height:56px;margin:0;position:static;width:auto">🎤 Sing</button>
@@ -17910,17 +17934,17 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     c.save();
     ownDraw(c, xOf, now, sNow, w, h);
     /* lit lane for the note you should be on */
-    var locked = prefs.swGlow !== false && running && LOCK.since && now - LOCK.since > 200;
+    var calm = sgvCalm(), locked = !calm && prefs.swGlow !== false && running && LOCK.since && now - LOCK.since > 200;
     if (tgt != null && full) {
       var ty = yOf(Math.round(tgt)); c.fillStyle = rgba(GOOD, locked ? 0.3 : 0.13); c.fillRect(34, ty - rowH / 2, w - 34, rowH - 1); c.fillStyle = GOOD; c.fillRect(34, ty - rowH / 2, 3, rowH - 1);
       if (locked) { c.save(); c.shadowColor = GOOD; c.shadowBlur = 16; c.strokeStyle = rgba(GOOD, 0.9); c.lineWidth = 2; c.strokeRect(35, ty - rowH / 2, w - 36, rowH - 1); c.restore(); }
     }
-    if (prefs.swGlow !== false && running && song.playing && LOCK.streak > 2000 && !lvOn("chill")) { var lk = "Locked on " + (LOCK.streak / 1000).toFixed(1) + " s"; c.font = "700 13px system-ui, sans-serif"; c.textAlign = "right"; c.textBaseline = "top"; var lw = c.measureText(lk).width; c.fillStyle = rgba(TH.chart, 0.8); c.fillRect(w - lw - 22, 8, lw + 14, 20); c.fillStyle = GOOD; c.fillText(lk, w - 15, 12); c.textAlign = "left"; }
+    if (!calm && prefs.swGlow !== false && running && song.playing && LOCK.streak > 2000 && !lvOn("chill")) { var lk = "Locked on " + (LOCK.streak / 1000).toFixed(1) + " s"; c.font = "700 13px system-ui, sans-serif"; c.textAlign = "right"; c.textBaseline = "top"; var lw = c.measureText(lk).width; c.fillStyle = rgba(TH.chart, 0.8); c.fillRect(w - lw - 22, 8, lw + 14, 20); c.fillStyle = GOOD; c.fillText(lk, w - 15, 12); c.textAlign = "left"; }
     /* note names riding on the song line */
     var ns = vrSongNotes(), t0 = sNow - WIN * nowFrac / 1000, t1 = sNow + WIN * (1 - nowFrac) / 1000, lpc = song.playing && song.loopOn && song.loopB > song.loopA && song.offset < song.loopB, lastX = -99, lastM = null, fs = clamp(Math.round(rowH * 0.42), 10, 15);
     if (lpc) { t1 = Math.min(t1, song.loopB); if (songLaps()) t0 = Math.max(t0, song.loopA); }
-    if (prefs.apOn) apDraw(c, w, h, now, sNow, t0, t1, xOf, yOf, sh);
-    if (prefs.lrBreath !== false) { var brs = songBreaths(); c.font = "700 13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom"; c.fillStyle = rgba("#64b5f6", 0.9); for (var bi = 0; bi < brs.length; bi++) { if (brs[bi].t < t0 || brs[bi].t > t1) continue; c.fillText("ˇ", xOf(now + (brs[bi].t - sNow) * 1000), yOf((brs[bi].m || 60) + sh) - 12); } }
+    if (prefs.apOn && !calm) apDraw(c, w, h, now, sNow, t0, t1, xOf, yOf, sh);
+    if (prefs.lrBreath !== false && !calm) { var brs = songBreaths(); c.font = "700 13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom"; c.fillStyle = rgba("#64b5f6", 0.9); for (var bi = 0; bi < brs.length; bi++) { if (brs[bi].t < t0 || brs[bi].t > t1) continue; c.fillText("ˇ", xOf(now + (brs[bi].t - sNow) * 1000), yOf((brs[bi].m || 60) + sh) - 12); } }
     var lyl = SGV.on ? null : lyChartLine(); if (lyl) { c.save(); c.font = "700 16px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom"; var lw2 = Math.min(w - 50, c.measureText(lyl).width + 20); c.fillStyle = rgba(TH.chart, 0.75); c.fillRect((w + 34) / 2 - lw2 / 2, h - 44, lw2, 24); c.fillStyle = TH.text; c.fillText(lyl, (w + 34) / 2, h - 23, w - 60); c.restore(); }
     if (song.alt && song.alt !== song.track) {
       c.strokeStyle = rgba(TH.text, 0.3); c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); var pen = false, j0 = Math.max(0, Math.floor(t0 / song.hop)), j1 = Math.min(song.alt.length - 1, Math.ceil(t1 / song.hop));
@@ -17938,11 +17962,11 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       c.fillStyle = cur ? GOOD : prefs.lcm && prefs.lcm !== "pitch" ? noteCol(m) : TH.text; c.globalAlpha = nt.t1 < sNow ? 0.45 : 1; c.fillText(lab, x, yy); c.globalAlpha = 1;
       lastX = x; lastM = m;
     }
-    lyWordsDraw(c, ns, t0, t1, sNow, xOf, yOf, sh, rowH, now, w, h);
+    if (!calm) lyWordsDraw(c, ns, t0, t1, sNow, xOf, yOf, sh, rowH, now, w, h);
     /* song time marks along the bottom */
     var stp = WIN <= 6000 ? 1 : WIN <= 12000 ? 2 : WIN <= 20000 ? 5 : 10;
     c.font = "10px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom"; c.fillStyle = TH.muted; c.strokeStyle = TH.grid;
-    for (var tk = Math.ceil(Math.max(0, t0) / stp) * stp; tk <= t1; tk += stp) { var xt = xOf(now + (tk - sNow) * 1000); if (xt < 50 || xt > w - 14) continue; c.fillRect(xt - 0.5, h - 6, 1, 6); c.fillText(fmt(tk), xt, h - 7); }
+    if (!calm) for (var tk = Math.ceil(Math.max(0, t0) / stp) * stp; tk <= t1; tk += stp) { var xt = xOf(now + (tk - sNow) * 1000); if (xt < 50 || xt > w - 14) continue; c.fillRect(xt - 0.5, h - 6, 1, 6); c.fillText(fmt(tk), xt, h - 7); }
     /* progress through the song */
     if (song.dur) { c.fillStyle = rgba(TH.text, 0.12); c.fillRect(34, 0, w - 34, 3); c.fillStyle = GOOD; c.fillRect(34, 0, (w - 34) * clamp(sNow / song.dur, 0, 1), 3); }
     /* live score */
@@ -18025,8 +18049,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx2d.clearRect(0, 0, w, h);
-    songMiniDraw();
-    var now = RP.on ? rpNow() : performance.now(), gl = gliding(), sp = songPath(), nowFrac = 0.5, span = gl ? 16 : 12, WIN = sp ? songWin() : WINDOW;
+    songMiniDraw(); if (SGV.on) sgvNote();
+    var now = RP.on ? rpNow() : performance.now(), gl = gliding(), sp = songPath(), calm = sgvCalm(), nowFrac = sp && SGV.on && prefs.sgvNow === 0.25 ? 0.25 : 0.5, span = gl ? 16 : 12, WIN = sp ? songWin() : WINDOW;
     while (history.length && now - history[0].t > Math.max(WINDOW, 30000) + 500) history.shift();
     var ref = modeRef(now);
     var spT = null;
@@ -18070,7 +18094,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         ctx2d.fillRect(34, fy - rowH / 2, w - 34, rowH - 1);
         if (isAct) { ctx2d.fillStyle = curGood ? rgba(GOOD, 0.3) : "rgba(245,197,24,.3)"; ctx2d.fillRect(0, fy - rowH / 2, w, rowH - 1); }
         if (fpc === 0 && !isAct) { ctx2d.fillStyle = TH.grid; ctx2d.fillRect(34, fy + rowH / 2 - 1, w - 34, 1); }
-        if (sw("plines")) {
+        if (sw("plines") && !calm) {
           ctx2d.globalAlpha = fpc === 0 ? 0.7 : 0.9; ctx2d.fillStyle = fpc === 0 ? TH.text : TH.grid; ctx2d.fillRect(34, Math.round(fy + rowH / 2) - 1, w - 34, fpc === 0 ? 2 : 1); ctx2d.globalAlpha = 1;
           if (bright && !isAct) { ctx2d.font = (fpc === 0 ? "600 " : "") + 9 + MONO; ctx2d.fillStyle = fpc === 0 ? TH.text : TH.muted; ctx2d.textAlign = "right"; ctx2d.fillText(nm(fpc) + (Math.floor((fm + xp) / 12) - 1), w - 3, fy); ctx2d.textAlign = "left"; }
         }
@@ -18124,7 +18148,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       /* the extras of the part being looped only: past its end the loop starts again */
       var lpc = song.playing && song.loopOn && song.loopB > song.loopA && song.offset < song.loopB, lx0 = lpc && songLaps() ? xOf(now + (song.loopA - sNow) * 1000) : 0, lx1 = lpc ? xOf(now + (song.loopB - sNow) * 1000) : w;
       ctx2d.save(); if (lpc) { ctx2d.beginPath(); ctx2d.rect(lx0, 0, Math.max(0, lx1 - lx0), h); ctx2d.clip(); }
-      pwGlow(ctx2d, xOf, yOf, now, sNow, now - WIN * nowFrac, now + WIN * (1 - nowFrac), guideW(h / (hi2 - lo2), 6)); ctx2d.restore();
+      if (!calm) pwGlow(ctx2d, xOf, yOf, now, sNow, now - WIN * nowFrac, now + WIN * (1 - nowFrac), guideW(h / (hi2 - lo2), 6)); ctx2d.restore();
       ctx2d.lineWidth = guideW(h / (hi2 - lo2), 6); ctx2d.strokeStyle = guideColor();
       ctx2d.beginPath();
       var lastPm = null;
@@ -18146,7 +18170,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         }
         ctx2d.stroke(); ctx2d.restore();
       }
-      ghostDraw(ctx2d, xOf, yOf, now, sNow, now - WIN * nowFrac, now + WIN * (1 - nowFrac));
+      if (!calm) ghostDraw(ctx2d, xOf, yOf, now, sNow, now - WIN * nowFrac, now + WIN * (1 - nowFrac));
       songExtras(ctx2d, xOf, yOf, w, h, now, sNow, WIN, nowFrac, h / (hi2 - lo2), full);
       ctx2d.strokeStyle = "rgba(238,241,246,.5)"; ctx2d.lineWidth = 1;
       ctx2d.beginPath(); ctx2d.moveTo(xOf(now), 0); ctx2d.lineTo(xOf(now), h); ctx2d.stroke();
@@ -18174,13 +18198,12 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     lnFlush();
     ctx2d.lineWidth = 4; ctx2d.lineJoin = lnJ;
-    ncDraw(ctx2d, xH, yOf, w, h / (hi2 - lo2), now);
-    vibDraw(ctx2d, xH, yOf, w, now);
+    if (!calm) { ncDraw(ctx2d, xH, yOf, w, h / (hi2 - lo2), now); vibDraw(ctx2d, xH, yOf, w, now); }
     if (VC.on) try { vcDraw(ctx2d, w, h, now, xOf, yOf); } catch (e) {}
     if (bandKind()) band2Draw(ctx2d, w, h, now);
-    if (lvAny()) lv2Draw(ctx2d, w, h, now, xH, yOf, nowFrac < 1 ? xOf(now) : w - 4, hasPitch && now - lastVoice < 120);
-    if (hasPitch || FX2.p.length) fx2Draw(ctx2d, nowFrac < 1 ? xOf(now) : w - 4, yOf(curSm), w, h, now, prefs.lcm && prefs.lcm !== "pitch" ? noteCol(curSm) : lineCol(curSm, curGood), hasPitch && now - lastVoice < 120);
-    holdDraw(ctx2d, nowFrac < 1 ? xOf(now) : w - 4, yOf(curSm), w, h, now);
+    if (lvAny() && !calm) lv2Draw(ctx2d, w, h, now, xH, yOf, nowFrac < 1 ? xOf(now) : w - 4, hasPitch && now - lastVoice < 120);
+    if ((hasPitch || FX2.p.length) && !calm) fx2Draw(ctx2d, nowFrac < 1 ? xOf(now) : w - 4, yOf(curSm), w, h, now, prefs.lcm && prefs.lcm !== "pitch" ? noteCol(curSm) : lineCol(curSm, curGood), hasPitch && now - lastVoice < 120);
+    if (!calm) holdDraw(ctx2d, nowFrac < 1 ? xOf(now) : w - 4, yOf(curSm), w, h, now);
     clockDraw(ref); specDraw();
     if (full && hasPitch) {
       ctx2d.fillStyle = lineCol(curSm, curGood);
@@ -19758,7 +19781,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (k !== LY.cur) {
       [].forEach.call(v.children, function (d, i) { d.classList.toggle("on", i === k); d.classList.toggle("past", i < k); });
       LY.cur = k;
-      if (k >= 0 && $("ly-follow").checked && performance.now() > LY.pauseUntil) { var el = v.children[k]; v.scrollTo({ top: el.offsetTop - v.clientHeight / 3, behavior: "smooth" }); }
+      if (k >= 0 && $("ly-follow").checked && performance.now() > LY.pauseUntil) { var el = v.children[k]; v.scrollTo({ top: el.offsetTop - Math.max(0, Math.min(v.clientHeight / 3, (v.clientHeight - el.offsetHeight) / 2)), behavior: "smooth" }); }
     }
     if (k >= 0) { var L2 = LY.lines[k], a = L2.t, b = lyEnd(k), f = clamp((t - a) / Math.max(0.5, (b - a) * 0.85), 0, 1), spans = v.children[k].children, tot = L2.text.length || 1, acc = 0; for (var s = 0; s < spans.length; s++) { acc += spans[s].textContent.length; spans[s].classList.toggle("sung", acc / tot <= f + 0.02); } }
   }
@@ -23578,13 +23601,37 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function sgvOpen() {
     if (SGV.on || !song.buf || mode !== "song" || SHW.on) return; Object.assign(SGV, { on: true, mic: false, busy: false, was: song.playing, sco: null, top: window.scrollY }); var ly = $("ly-view"); SGV.home = ly.parentNode; SGV.next = ly.nextSibling;
     [["sgv-speed", "sp-speed"], ["sgv-loop", "sp-loop"]].forEach(function (q) { var a = $(q[0]), b = $(q[1]); a.innerHTML = ""; [].forEach.call(b.options, function (o) { a.appendChild(o.cloneNode(true)); }); a.value = b.value; });
-    $("sgv-name").textContent = song.gname || "My song"; $("sgv-res").hidden = true; document.body.classList.add("sgv"); layApply(); $("trace-card").parentNode.insertBefore(ly, $("trace-card")); $("trace-card").parentNode.insertBefore($("sgv-bar"), $("trace-card").nextSibling); $("trace-card").parentNode.insertBefore($("sgv-top"), ly);
+    $("sgv-name").textContent = song.gname || "My song"; $("sgv-res").hidden = true; document.body.classList.add("sgv"); layApply(); $("trace-card").parentNode.insertBefore(ly, $("trace-card")); ly.parentNode.insertBefore($("sgv-note"), $("trace-card")); ly.parentNode.insertBefore($("sgv-nw"), ly); sgvPanel(false); sgvLook(); $("trace-card").parentNode.insertBefore($("sgv-bar"), $("trace-card").nextSibling); $("trace-card").parentNode.insertBefore($("sgv-top"), ly);
     clearInterval(SGV.iv); SGV.iv = setInterval(sgvTick, 200); sgvTick(); $("sgv-sing").focus({ preventScroll: true });
   }
   /* back to the full page; a take sung here opens in the review below the chart, with its score */
   function sgvClose() {
-    if (!SGV.on) return; var mic = SGV.mic && running; if (song.playing) songPause(); clearTimeout(SJ.t); SJ.t = 0; clearInterval(SGV.iv); SGV.on = SGV.light = false; document.body.classList.remove("sgv"); SGV.home.insertBefore($("ly-view"), SGV.next); layApply(); if (mic) stopAll();
+    if (!SGV.on) return; var mic = SGV.mic && running; if (song.playing) songPause(); clearTimeout(SJ.t); SJ.t = 0; clearInterval(SGV.iv); SGV.on = SGV.light = false; document.body.classList.remove("sgv", "sv-open"); sgvLook(); SGV.home.insertBefore($("ly-view"), SGV.next); layApply(); if (mic) stopAll();
     setTimeout(function () { var rv = $("review"); if (mic && !rv.hidden) rv.scrollIntoView({ block: "start" }); else window.scrollTo(0, SGV.top); }, 60);
+  }
+  /* how the singing screen looks: remembered on this device, and changeable while the song plays */
+  var SGV_VW = [["full", "Full chart", "everything on it"], ["simple", "Simple", "just the notes and your line"], ["words", "Big words", "like karaoke, small chart"], ["note", "Big note", "the note to sing, and yours"]];
+  function sgvView() { return SGV_VW.some(function (x) { return x[0] === prefs.sgvView; }) ? prefs.sgvView : "full"; }
+  /* every view but the full one leaves the decorations off the chart, so it's also lighter to draw */
+  function sgvCalm() { return SGV.on && sgvView() !== "full"; }
+  function sgvLook() {
+    var v = sgvView(), b = document.body.classList; SGV_VW.forEach(function (x) { b.toggle("sv-" + x[0], SGV.on && v === x[0]); }); b.toggle("sv-nomap", SGV.on && prefs.sgvMap === false); if (!SGV.on) return;
+    [].forEach.call($("sgv-vb").children, function (e) { var on = e.dataset.v === v; e.className = on ? "big" : "ghost"; e.style.position = "static"; e.style.margin = 0; e.setAttribute("aria-pressed", String(on)); });
+    var n = LY.lines.filter(function (l) { return l.t != null; }).length, t = !LY.lines.length ? "No words for this song yet. Tap Done, then paste them under Lyrics on the Song tab." : !n ? "These words aren't synced yet, so they won't follow the song. Tap Done, then use Auto-sync under Lyrics." : "";
+    $("sgv-nw").textContent = t; $("sgv-nw").hidden = !t; $("sgv-zn").value = zi; $("sgv-zt").value = songWin(); $("sgv-np").value = prefs.sgvNow === 0.25 ? "0.25" : "0.5"; $("sgv-map").checked = prefs.sgvMap !== false; $("sgv-rem").checked = CO.pbo.rem !== false; LY.cur = -1; frameDraw.tr = 0; sgvPill();
+  }
+  /* where a reminder goes on this screen; placed again when the layout changes while it's showing */
+  function sgvPill() { var o = $("ez-pill"); if (!o) return; var h = o.firstChild.offsetHeight, m = $("song-mini").getBoundingClientRect(), b = $("sgv-bar").getBoundingClientRect(); o.style.paddingTop = (m.height ? m.top + (m.height - h) / 2 : b.top - h - 10) + "px"; }
+  function sgvPanel(on) { $("sgv-vp").hidden = !on; $("sgv-v").setAttribute("aria-expanded", String(on)); document.body.classList.toggle("sv-open", on); if (on) sgvLook(); sgvPill(); }
+  /* the big note: what to sing now (or next), what you're singing, and how far apart they are */
+  function sgvNote() {
+    if (sgvView() !== "note") return; var t = performance.now(); if (t - (SGV.nt || 0) < 80) return; SGV.nt = t;
+    var at = songSung(), sh = song.shift || 0, m = trackAt(at), nx = null, ns = vrSongNotes(); for (var i = 0; i < ns.length; i++) if (ns[i].t0 > at + 0.05 && ns[i].t1 - ns[i].t0 >= 0.12 && (m == null || Math.round(ns[i].m + sh) !== Math.round(m))) { nx = ns[i]; break; }
+    setTxt($("sgv-n1"), m != null ? noteLabel(m) : "–"); setTxt($("sgv-n3"), nx && nx.t0 - at < 8 ? "Next: " + noteLabel(nx.m + sh) : "");
+    var me = running && hasPitch && t - lastVoice < 250, ref = me ? modeRef(t) : null, u = $("sgv-nu"), d = null; setTxt($("sgv-n2"), me ? noteLabel(curSm) : "–");
+    if (ref != null) { d = curSm - ref; if (anyOct && !exactNow()) d = (((d + 6) % 12) + 12) % 12 - 6; SGV.nd = SGV.nd == null || Math.abs(d - SGV.nd) > 1 ? d : SGV.nd + (d - SGV.nd) * 0.4; d = SGV.nd; } else SGV.nd = null;
+    u.hidden = d == null; if (d != null) u.style.left = 50 + clamp(d / 2, -1, 1) * 47 + "%";
+    setTxt($("sgv-nt"), d == null ? (running && song.playing && m != null ? "Listening…" : "") : curGood ? "✓ On it" : (Math.abs(d) < 0.6 ? "A little " : "Too ") + (d > 0 ? "high ▼ come down" : "low ▲ go up"));
   }
   function sgvSing() {
     if (song.playing) { songPause(); sgvTick(); return; } if (SGV.busy) return; $("sgv-res").hidden = true; clearTimeout(SJ.t); SJ.t = 0; var go = function () { SWCIN = true; songPlay(); };
@@ -23600,6 +23647,12 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var h = $("sgv-res"), t = ssText(); h.innerHTML = ""; h.hidden = false; var b = document.createElement("b"); b.textContent = t ? "Nice, you finished it!" : "That's the end of the song."; h.appendChild(b); smallP(h, t ? t + "." : "I didn't hear enough singing to score it."); var r = document.createElement("div"); r.className = "row"; r.appendChild(mkBtn("🎤 Again", function () { ssReset(); sgvSing(); }, true)); r.appendChild(mkBtn("See my take", sgvClose)); h.appendChild(r);
   }
   $("sgv-go").addEventListener("click", sgvOpen); $("tc-sing").addEventListener("click", sgvOpen); $("sgv-x").addEventListener("click", sgvClose); $("sgv-sing").addEventListener("click", sgvSing);
+  SGV_VW.forEach(function (x) { var b = document.createElement("button"), q = document.createElement("small"); b.type = "button"; b.dataset.v = x[0]; b.textContent = x[1]; q.textContent = x[2]; b.appendChild(q); b.addEventListener("click", function () { prefs.sgvView = x[0]; savePrefs(); sgvLook(); }); $("sgv-vb").appendChild(b); });
+  SWINS.forEach(function (x) { var o = document.createElement("option"); o.value = x; o.textContent = x / 1000 + " seconds"; $("sgv-zt").appendChild(o); });
+  $("sgv-v").addEventListener("click", function () { sgvPanel($("sgv-vp").hidden); });
+  $("sgv-zn").addEventListener("change", function () { setZoom(+this.value - zi); }); $("sgv-zt").addEventListener("change", function () { prefs.swin = +this.value; savePrefs(); tzUI(); });
+  $("sgv-np").addEventListener("change", function () { prefs.sgvNow = +this.value; savePrefs(); }); $("sgv-map").addEventListener("change", function () { prefs.sgvMap = this.checked; savePrefs(); sgvLook(); });
+  $("sgv-rem").addEventListener("change", function () { CO.pbo.rem = this.checked; coSave(); });
   $("sgv-back").addEventListener("click", function () { songJump(songTime() - 5); });
   [["sgv-speed", "sp-speed"], ["sgv-loop", "sp-loop"]].forEach(function (q) { $(q[0]).addEventListener("change", function () { $(q[1]).value = this.value; $(q[1]).dispatchEvent(new Event("change", { bubbles: true })); }); });
   document.addEventListener("keydown", function (e) { if (SGV.on && e.key === "Escape") sgvClose(); });
@@ -26051,7 +26104,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     ezShow(EZ.T.length >= 5 ? "🥤 Take a short rest" : same >= 2 ? "⬇️ Try it an octave lower" : ["🪶 Lighter", "🤫 Softer, same note", "😌 Loosen your jaw"][(EZ.n - 1) % 3], CO.ezo.how);
   }
   function ezShow(t, how) {
-    var o = $("ez-pill"); if (o) o.remove(); o = mk("div", "position:fixed;inset:0;z-index:75;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;padding-top:max(64px,calc(env(safe-area-inset-top) + 52px));transition:opacity .5s" + (how === "text" ? "" : ";box-shadow:inset 0 0 0 5px #ffb300,inset 0 0 46px rgba(255,179,0,.55)")); o.id = "ez-pill"; o.appendChild(mk("div", "background:#ffb300;color:#1a1200;font-size:22px;font-weight:800;border-radius:999px;padding:10px 20px;box-shadow:0 4px 16px rgba(0,0,0,.35)", t)); document.body.appendChild(o); if (how === "buzz" && navigator.vibrate) try { navigator.vibrate(120); } catch (e) {} setTimeout(function () { o.style.opacity = 0; }, 2200); setTimeout(function () { o.remove(); }, 2800);
+    var o = $("ez-pill"); if (o) o.remove(); o = mk("div", "position:fixed;inset:0;z-index:75;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;padding-top:max(64px,calc(env(safe-area-inset-top) + 52px));transition:opacity .5s" + (how === "text" ? "" : ";box-shadow:inset 0 0 0 5px #ffb300,inset 0 0 46px rgba(255,179,0,.55)")); o.id = "ez-pill"; o.appendChild(mk("div", "background:#ffb300;color:#1a1200;font-size:22px;font-weight:800;border-radius:999px;padding:10px 20px;box-shadow:0 4px 16px rgba(0,0,0,.35)", t)); document.body.appendChild(o);
+    /* on the singing screen it sits over the song map (or the foot of the chart), so it never covers the words or the note to sing */
+    if (SGV.on) sgvPill();
+    if (how === "buzz" && navigator.vibrate) try { navigator.vibrate(120); } catch (e) {} setTimeout(function () { o.style.opacity = 0; }, 2200); setTimeout(function () { o.remove(); }, 2800);
   }
   SK_T.splice(1, 0, ["ease", "Ease up"]);
   SKF.ease = function (b, host) {
