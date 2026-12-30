@@ -166,6 +166,14 @@ per setting in `T.lvs`. **Strongest** (`max`) is the touch-up without an origina
 the coach (`CO.tu`, `tu…`): one entry per recording, whatever strength is picked, for the Overview, the weak-note exercises and the singing
 report. The touched-up sound never counts toward a score, and "This is my voice" on the card turns it off. `tests/strongertouch.test.js`.
 
+**By line** (`match.per`, `vfPerAuto`) gives every line its own strength from how it scored; Compare changes one line (`vfPerSet`). **Vibrato**
+(`vib`, `ptVib`), **Breaths** (`brs`) and **Even out the volume** (`lev`, both in `ptLoud`; with an original it follows their louds and softs)
+are made in the same step as the touch-up. **Sing along with my fixed voice** (`sal…`, in Compare) plays the matched line softly while the line
+is recorded, and scores only the new singing against the original, by the same ruler as the take; the best try per line is kept in `CO.sa`.
+**Which one is more in tune?** (`gw…`) is an ear game with the same lines as sung and matched (`CO.gw`). The coach's Overview shows how much of
+each cover is really the singer's (`tuYouBox`), and **Warm up these notes** (`tuWarm`) builds a short session from the notes that keep needing
+help, with posture first. `tests/fixedvoice.test.js`.
+
 **Match the original** (on a voice's card, or from Compare) moves a voice toward the original singer's timing and notes, by the amounts
 set on two sliders. `ptMatch` lines the two up by words, loudness and melody (dynamic time warping), works out the difference in key, and
 leaves alone any line it can't find in the original; if most lines don't fit, nothing changes. The original sits in the mix as a muted
