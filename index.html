@@ -543,9 +543,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     <details class="builder" id="bsl-box" style="margin:0 0 8px"><summary><span><b>⭐ My best lines</b> · <span id="bsl-sum"></span></span></summary><div id="bsl-in" style="display:flex;flex-direction:column;gap:10px;margin-top:8px"></div></details>
     <details class="builder" id="msd-box" hidden style="margin:0 0 8px"><summary><span><b>📌 My missed notes</b> · <span id="msd-sum"></span></span></summary><div id="msd-in" style="display:flex;flex-direction:column;gap:12px;margin-top:8px"></div></details>
     <div class="row">
-      <label class="filebtn" style="flex:1">1. Original vocals<input type="file" id="cp-f1" accept="audio/*"></label>
-      <label class="filebtn" style="flex:1">2. My cover<input type="file" id="cp-f2" accept="audio/*"></label>
+      <label class="filebtn" style="flex:1">Original vocals<input type="file" id="cp-f1" accept="audio/*"></label>
+      <label class="filebtn" style="flex:1">My cover<input type="file" id="cp-f2" accept="audio/*"></label>
     </div>
+      <p class="small" style="margin:6px 0 0">Just load your cover, and I'll look for its original in your files.</p>
       <p class="small" style="margin:4px 0 0;opacity:.8">Recent files: tap to load as the original (first row) or your cover (second row). The app keeps a copy of your last 15 files on this device. Tap Organize… to label them (vocals, backing, mix, my take) or ⭐ keep one. Files you opened before load instantly (⚡).</p>
       <div id="rc-cp1" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
       <div id="rc-cp2" hidden style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0"></div>
@@ -560,6 +561,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     <div id="bst-box" hidden style="border:2px solid var(--accent);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:10px;margin:0 0 8px"></div>
     <div id="spg-box" hidden style="border:2px solid var(--accent);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:12px;margin:0 0 8px"></div>
     <div id="vs-box" hidden style="border:2px solid var(--accent);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;margin:0 0 8px"></div>
+    <div id="om-box" hidden style="border:2px solid var(--accent);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:8px;margin:0 0 8px"></div>
     <p class="small" id="cp-msg" style="margin:4px 0">Vocal-only files work best (split-out vocals are fine).</p>
     <div id="cp-main" hidden style="display:flex;flex-direction:column;gap:8px">
       <div id="cp-top">
@@ -6365,7 +6367,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function meBuild(parts, o) {
     if (o.feel === "sore" || (o.feel === "ok" && !o.quiet)) return dpBuild(parts, o); if (o.quiet) return meQuiet(o.min * 60); var P = coPlan(), warm = (P[0] || {}).n || "Lip trill fifth slide", S = [], left = o.min * 60 - 120, hw = hwOpen().map(function (h) { return [h, hwEx(h)]; }).filter(function (x) { return x[1]; })[0], f, p = parts[0], e = P.slice(1).filter(function (x) { return !x.done && x.n !== warm; })[0] || P[1], n = 0;
     S.push({ k: "ex", n: warm, why: "Warm up, nice and easy.", s: 60 });
-    f = hw ? { k: "ex", n: hw[1].n, root: hw[1].root, why: "Today's one thing. Homework: " + hwText(hw[0]) + "." } : p ? { k: "song", n: p.label + " · " + p.song, why: "Today's one thing. You were at " + p.score + "%.", key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score } : e ? { k: "ex", n: e.n, root: e.root, why: "Today's one thing. " + e.why } : null;
+    f = hw ? { k: "ex", n: hw[1].n, root: hw[1].root, why: "Today's one thing. Homework: " + hwText(hw[0]) + "." } : p ? { k: "song", n: p.label + " · " + p.song, why: "Today's one thing. " + dpWhy(p), key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score } : e ? { k: "ex", n: e.n, root: e.root, why: "Today's one thing. " + e.why } : null;
     /* the same focus in turns of up to 5 minutes, with a breather between */
     while (f && left >= 60) { var t = Math.min(300, left); if (left - t < 120) t = left; if (n) { S.push({ k: "br", id: "box", n: "Breathing: " + BR_NAMES.box, why: "Rest your voice.", s: 60 }); t = Math.max(60, t - 60); left -= 60; } S.push(Object.assign({ focus: true }, f, { s: t })); left -= t; n++; }
     S.push({ k: "ex", n: "Siren through the break (oo / ng)", why: "Cool down: light and easy.", s: 60 }); return S.filter(function (x) { return x.k !== "ex" || coEx(x.n) >= 0; });
@@ -8000,7 +8002,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function cpDiff(a, b) { var d = b - a; if (cpOctOn()) d = (((d + 6) % 12) + 12) % 12 - 6; return d * 100; }
   function cpLoad(which, file) {
     if (!file) return Promise.resolve();
-    if (!CP.restore) recentRemember(file);
+    omHide(); OM.w = which; var re0 = !!CP.restore; if (!re0) recentRemember(file);
     $("cp-msg").textContent = "Reading " + file.name + "…";
     return ensureContext().then(function () { return file.arrayBuffer(); })
       .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
@@ -8010,7 +8012,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       })
       .then(function () {
         CP.warp = null; pgClear(); SGC.cur = null; SGC.odd = false; sgcNow(); if (prefs.cpTab === "sound") sdxUI();
-        if (!CP.ta || !CP.tb) { $("cp-msg").textContent = (CP.ta ? "Original" : "Cover") + " ready. Now load " + (CP.ta ? "your cover." : "the original."); return; }
+        if (!CP.ta || !CP.tb) { $("cp-msg").textContent = (CP.ta ? "Original" : "Cover") + " ready. Now load " + (CP.ta ? "your cover." : "the original."); if (which === "b" && !re0) omGo(); return; }
         cpLagRange(); if (!cpApplyRestore()) cpAlign(true);
         $("cp-main").hidden = false; $("cp-f-files").open = false; $("cp-fsum").textContent = "🎵 " + CP.a.name + " and " + CP.b.name; cpChrome(); afterPaint(function () { cpDraw(); if (mode === "compare") $("cp-f-files").scrollIntoView({ block: "start" }); }); if (CP.da && CP.da.s) strTell(hmpId(), CP.da.s, "str-cp");
       })
@@ -8537,7 +8539,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function msdUI() {
     var h = $("msd-box"), b = $("msd-in"); if (!h || !SGC) return; var A = msdAll(), n = A.reduce(function (a, q) { return a + q.L.length; }, 0); h.hidden = !A.length; if (h.hidden) return; $("msd-sum").textContent = n ? n + " to practice" : "all done 🎉"; b.innerHTML = "";
-    smallP(b, "The exact spots from your newest cover of each song. Practice one: hear it, sing it back in tune, and it's checked off. If a newer cover misses it again, it comes back.", "margin:0"); patShare(b);
+    smallP(b, "The exact spots from your newest cover of each song. Practice one: hear it, sing it back in tune, and it's checked off. Singing it well at full speed in Sing › Song counts too, and guided practice and the recipes bring these spots up by themselves. If a newer cover misses it again, it comes back.", "margin:0"); patShare(b);
     A.forEach(function (q) {
       var c = mk("div", "border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px"), ok = q.n - q.L.length, has = sgcRec(q.C.o) && sgcRec(q.x.id); c.className = "msd-song"; b.appendChild(c); c.appendChild(mk("b", "overflow-wrap:anywhere", q.C.n + " · " + q.x.n)); lvBar(c, "Checked off", ok / q.n * 100, null, ok + " of " + q.n); if (!q.L.length) { smallP(c, "All of them! Record a new cover and see what's left.", "margin:0"); return; }
       if (has) { var g = mkBtn("🎤 Practice " + (q.L.length > 12 ? "the first 12" : q.L.length === 1 ? "it" : "all " + q.L.length), function () { msdGo(q); }, true); g.style.position = "static"; c.appendChild(g); } else smallP(c, "The files aren't on this device, so I can't play these spots here. You can still practice the notes and check them off.", "margin:0");
@@ -21612,7 +21614,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var all = sgcAll(), C = all.filter(function (x) { return x.o === a; })[0]; if (!C && all.some(function (x) { return x.c.some(function (y) { return y.id === a; }); }) || all.some(function (x) { return x.o === b; })) return;
     var R = sgcScore(); if (!R || R.score == null) return; var old = C && C.c.filter(function (x) { return x.id === b; })[0];
     /* a new original with the last song's cover still loaded, or the wrong file: ask first */
-    if (!old && force !== true && (R.right || 0) < 0.4) { SGC.odd = true; SGC.cur = null; sgcNow(); tkcUI(); return; }
+    if (!old && force !== true && (R.right || 0) < 0.4) { SGC.odd = true; SGC.cur = null; sgcNow(); tkcUI(); if (OM.w === "b") omGo(a); return; }
     SGC.odd = false; C = C || sgcMake(a); var x = old; if (!x) { x = { id: b, n: "Cover " + (C.c.reduce(function (m, y) { var q = /^Cover (\d+)$/.exec(y.n); return Math.max(m, q ? +q[1] : 0); }, 0) + 1), d: Date.now() }; if (SGC.by && SGC.by.id === b) x.by = x.n = SGC.by.n; C.c.push(x); } SGC.by = null;
     var w0 = Object.assign({}, x), re = SGC.re && SGC.re.x === x.id ? SGC.re.w : ""; SGC.re = null;
     x.s = R.score; x.v = SCRV; x.m = sgcSkip(a); sgcHow(x, R); x.p = R.parts; x.r = Math.round(100 * (R.right || 0)); x.w = R.strip || ""; wasPut(x, w0, re); x.k = CP.key; x.l = +CP.lag.toFixed(2); x.oc = $("cp-oct").checked ? 1 : 0; x.u = C.at = Date.now(); SGC.cur = [C.id, x.id]; sgcSave(); sgcNow(); if (CA.ph) { patSave(); caUI(); bslAuto(C, x); } sgcRender(); tkcUI(); tgCheck(); splUI();
@@ -21649,7 +21651,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (P && sgcRec(x.id) && sgcRec(P.id)) h.appendChild(sgcBtn("⚖ Hear " + P.n + " against " + x.n, function () { vsOpen(C, P, x); }, "width:100%"));
     h.appendChild(sgcBtn("👤 This is another singer, not me", function () { var f = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), i = mk("input", "flex:1 1 160px;min-width:0;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--text)"), ok = sgcBtn("Save", function () { x.by = x.n = i.value.trim() || "Another singer"; delete x.pt; delete x.nt; sgcSave(); sgcNow(); if (CA.ph) caUI(); sgcRender(); }); i.type = "text"; i.maxLength = 40; i.placeholder = "Singer's name"; i.setAttribute("aria-label", "Singer's name"); f.appendChild(i); f.appendChild(ok); this.replaceWith(f); i.focus(); }, "width:100%"));
     h.appendChild(sgcBtn("📈 Song progress: what you fixed and what comes back", function () { spgOpen(C); }, "width:100%"));
-    h.appendChild(sgcBtn("All my covers of this song", function () { SGC.open = {}; SGC.open[C.id] = 1; $("cp-f-files").open = true; $("sg-box").open = true; sgcRender(); $("sg-box").scrollIntoView({ block: "start", behavior: "smooth" }); }, "width:100%"));
+    h.appendChild(sgcBtn("All my covers of this song", function () { sgcPage(C); }, "width:100%"));
   }
   /* the scores in the order they were first compared; one line, each point named */
   function sgcSpark(C) {
@@ -21714,7 +21716,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       if (last && sgcRec(last.id)) b.appendChild(sgcBtn("🎧 Listen to " + last.n + " and edit its effects", function () { sgcStudio(C, last); }, "width:100%"));
       row([sc.length ? sgcBtn("📈 Song progress", function () { spgOpen(C); }, "flex:1 1 150px;min-height:44px") : null, sgcRec(C.o) ? sgcBtn("🔥 Warm up for it", function () { songWarmCard(C); }, "flex:1 1 150px;min-height:44px") : null]);
       var VG = vsGood(C).filter(function (x) { return !x.by && !x.j; }); if (VG.length > 1) b.appendChild(sgcBtn("🕰 First and newest, line by line", function () { vsOpen(C, VG[0], VG[VG.length - 1]); }, "width:100%"));
-      vsRow(C, b); bstRows(C, b);
+      sgWork(C, b); vsRow(C, b); bstRows(C, b);
       var fi = document.createElement("input"), ad = document.createElement("select"), al = mk("label", "flex:1 1 200px;min-width:0", "Add a cover"); fi.type = "file"; fi.accept = "audio/*,video/mp4"; fi.hidden = true; al.className = "fld"; ad.setAttribute("data-k", "add"); sgcPick(ad, [["", "Pick one…"], ["+", "＋ A new file from my device…"]], SGC.rec.filter(function (r) { return !used[r.id] && ["take", "vocals", "other", "mix"].indexOf(recKind(r)) >= 0; }).sort(function (x, y) { return (recKind(y) === "take") - (recKind(x) === "take"); })); al.appendChild(ad);
       var take = function (id) { sgcCompare(C, { id: id }); }; ad.addEventListener("change", function () { var v = this.value; this.value = ""; if (v === "+") fi.click(); else if (v) take(v); }); fi.addEventListener("change", function () { var f = this.files && this.files[0]; this.value = ""; if (f) sgcNew(f).then(function () { take(fileId(f)); }); });
       row([al, fi, sgcBtn("🎤 Sing it", function () { sgcSing(C); }, "flex:1 1 100px;align-self:flex-end;min-height:46px")]);
@@ -23327,6 +23329,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function thGuide(s) { var g = {}; for (var q = Math.floor(s.a / song.hop); q < Math.min(song.track.length, s.b / song.hop); q++) if (song.track[q] != null && !ownAt(q * song.hop)) g[Math.floor(q * song.hop * 10)] = 1; return g; }
   function thRecord() {
     if (SPK.song) return;   /* a speed check isn't practice */
+    msdHear();
     var R2 = LR.rec, n = R2.length; if (!SGM.secs || !song.track || !n || SGM.key !== sgmKey() || !(R2[n - 1].w > (SGM.recAt || 0))) return;
     var row = []; SGM.secs.forEach(function (s) { var x = thPass(R2, s.a, s.b, thGuide(s), SGM.recAt || 0); if (x) row.push([+s.a.toFixed(1), +s.b.toFixed(1), x.score]); });
     SGM.recAt = R2[n - 1].w; if (!row.length) return;
@@ -23388,10 +23391,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     addEx((coPlan()[0] || {}).n || "Lip trill fifth slide", "Warm up: air and voice together.", 90);
     hwOpen().map(function (h) { return [h, hwEx(h)]; }).filter(function (x) { return x[1]; }).slice(0, 2).forEach(function (x) { if (!S.some(function (y) { return y.n === x[1].n && y.root === x[1].root; })) S.push({ k: "ex", n: x[1].n, root: x[1].root, why: "Homework: " + hwText(x[0]) + ".", s: 120 }); });
     if (ex0[0]) addEx(ex0[0].n, ex0[0].why, 120);
-    if (parts.length) { pick.push(parts[0]); var p2 = parts.slice(1).filter(function (p) { return p.key === parts[0].key; })[0] || parts[1]; if (p2) pick.push(p2); }
+    if (parts.length) { pick.push(parts[0]); var P0 = parts[0], p2 = parts.slice(1).filter(function (p) { return p.key === P0.key && (!P0.ms && !p.ms || p.b <= P0.a + 1 || p.a >= P0.b - 1); })[0] || parts.slice(1).filter(function (p) { return p.key !== P0.key; })[0] || parts[1]; if (p2) pick.push(p2); }
     pick.forEach(function (p) {
       /* a long part (or a song with no parts marked) is practised from its start, up to 45 s */
-      S.push({ k: "song", n: p.label + " · " + p.song, why: "You were at " + p.score + "%. Slow first, then full speed.", s: pick.length > 1 ? 150 : 240, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score });
+      S.push({ k: "song", n: p.label + " · " + p.song, why: dpWhy(p) + " Slow first, then full speed.", s: pick.length > 1 ? 150 : 240, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score });
     });
     if (!pick.length) { if (ex0[1]) addEx(ex0[1].n, ex0[1].why, 150); addEx("1-5-8-5-1 on goog", "Range, step by step.", 120); if (S.length < 4) addEx("Even volume across the flip", "Smooth, same volume.", 120); }
     if (min > 10) { var P = coPool().focus.filter(function (f) { return !S.some(function (x) { return x.n === f.n; }) && f.n !== "Siren through the break (oo / ng)"; }), n2 = min >= 30 ? 3 : 1; P.slice(0, n2).forEach(function (f, i) { S.splice(3 + i, 0, { k: "ex", n: f.n, why: f.why, s: 150 }); }); if (min >= 30) S.push({ k: "tab", m: "rhythm", n: "Rhythm practice", why: "Timing, by tapping.", s: 240 });}
@@ -23405,10 +23408,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       var parts = dpParts(sgmAll(), have, Date.now()), today = dKey(new Date()), G = {}; CO.goals.forEach(function (g) { if (g.date >= today) G[g.key] = 1; });
       if (Object.keys(G).length) parts.sort(function (x, y) { return (G[y.key] || 0) - (G[x.key] || 0) || x.rank - y.rank; });   /* the song you have a date for comes first */
       var pl = CO.plans[today], f = feelNow(), K = meOn() ? meCk() : {}; if (pl && K.priv !== "no" && K.en !== "low" && K.en !== "down" && !f.replace("good", "")) { var S = dpFromPlan(pl, have, parts); if (S.length) return S; }
-      rcpParts(parts); return rcpFresh(meOn() ? meBuild(parts, { min: meMin(), feel: f, quiet: K.priv === "no" }) : dpBuild(parts, { min: CO.set.min, feel: f }));
+      msdMix(parts, have, Date.now(), G); rcpParts(parts); return rcpFresh(meOn() ? meBuild(parts, { min: meMin(), feel: f, quiet: K.priv === "no" }) : dpBuild(parts, { min: CO.set.min, feel: f }));
     });
   }
-  dpPlan.have = function () { return fdbAll("recent").then(function (all) { var h = {}; all.forEach(function (r) { h[r.id] = (r.label || r.name.replace(/\.[^.]+$/, "")).slice(0, 40); }); return rcpParts(dpParts(sgmAll(), h, Date.now())); }, function () { return []; }); };
+  dpPlan.have = function () { return fdbAll("recent").then(function (all) { var h = {}; all.forEach(function (r) { h[r.id] = (r.label || r.name.replace(/\.[^.]+$/, "")).slice(0, 40); }); return rcpParts(msdMix(dpParts(sgmAll(), h, Date.now()), h, Date.now(), {})); }, function () { return []; }); };
   /* today's plan from the calendar (made here or by your Claude coach) as steps; done items are left out */
   function dpFromPlan(pl, have, parts) {
     var S = [], M = sgmAll(); pl.items.forEach(function (it) {
@@ -23418,7 +23421,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       else if (it.t === "song") {
         var nn = plNorm(it.n).trim(), key = Object.keys(have).filter(function (k) { var h = plNorm(have[k].replace(/[_.]+/g, " ")); return nn && (h.indexOf(nn) >= 0 || nn.indexOf(h) >= 0); })[0]; if (!key) return;
         var p = parts.filter(function (x) { return x.key === key; })[0], sc = M[key] && M[key].secs, end = sc ? sc[sc.length - 1].b : 60;
-        S.push(p ? { k: "song", n: p.label + " · " + p.song, why: it.why || "You were at " + p.score + "%. Slow first, then full speed.", s: s, key: key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score, it: it } : { k: "song", n: have[key], why: it.why || "Sing it through.", s: s, key: key, a: 0, b: end, score: null, full: true, it: it });
+        S.push(p ? { k: "song", n: p.label + " · " + p.song, why: it.why || dpWhy(p) + " Slow first, then full speed.", s: s, key: key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score, it: it } : { k: "song", n: have[key], why: it.why || "Sing it through.", s: s, key: key, a: 0, b: end, score: null, full: true, it: it });
       }
     }); S.plan = S.length > 0; return S;
   }
@@ -26295,7 +26298,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function rcpMain(id, parts, used, n) {
     var X = rcpGet(id), lv = Math.floor(rcpLv(id)), sp = [0.7, 0.75, 0.8, 0.8, 0.9, 0.9][lv + 1], fit = function (L) { L.forEach(function (x) { if (x.k === "ex") { if (id === "high") x.up = lv < 0 ? -2 : lv ? 1 : 0; else if (id === "spot" || id === "play") x.pace = [1.15, 1, 0.92, 0.85, 0.8, 0.75][lv + 1]; else x.pace = [0.9, 1, 1.08, 1.16, 1.24, 1.32][lv + 1]; } else if (x.k === "song" && !x.full && !x.sm) x.sp = sp; }); return L; };
     if (X.own) { var O = []; X.it.forEach(function (q) { if (q.t === "ex" && coEx(q.n) >= 0) O.push({ k: "ex", n: q.n, why: "From your recipe.", s: 120 }); else if (q.t === "br" && BR_NAMES[q.id]) O.push({ k: "br", id: q.id, n: "Breathing: " + BR_NAMES[q.id], why: "From your recipe.", s: 60 }); else { var p = q.t === "song" ? q : q.t === "hard" ? parts[0] : null; if (p) O.push({ k: "song", n: p.label + " · " + p.song, why: "From your recipe.", s: 150, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score == null ? null : p.score, tw: rcpTwist(id) }); } }); return fit(O.slice(0, n)); }
-    var V = X.V[rcpVer(id)], M = [], ex = function (pool, tw) { var q = rcpEx(pool, used); if (q) M.push({ k: "ex", n: q, why: V[0] + ".", s: 120, tw: tw ? rcpTwist(id) : "" }); }, sg = function (i, full, sm) { var p = parts[i]; if (!p || used[p.key + p.a]) return false; used[p.key + p.a] = 1; M.push({ k: "song", n: p.label + " · " + p.song, why: "You were at " + p.score + "%." + (sm === "lad" ? " It gets faster each time you sing it well." : sm === "echo" ? " Hear a line, then sing it back." : full ? " All of it at full speed." : " Slow first, then full speed."), s: 150, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score, full: !!full, sm: sm || "", tw: rcpTwist(id) }); return true; }, tab = function (t) { M.push({ k: "tab", m: "coach", cot: "skills", sk: t[0], n: t[1], why: t[2], s: 120 }); };
+    var V = X.V[rcpVer(id)], M = [], ex = function (pool, tw) { var q = rcpEx(pool, used); if (q) M.push({ k: "ex", n: q, why: V[0] + ".", s: 120, tw: tw ? rcpTwist(id) : "" }); }, sg = function (i, full, sm) { var p = parts[i]; if (!p || used[p.key + p.a]) return false; used[p.key + p.a] = 1; M.push({ k: "song", n: p.label + " · " + p.song, why: dpWhy(p) + (sm === "lad" ? " It gets faster each time you sing it well." : sm === "echo" ? " Hear a line, then sing it back." : full ? " All of it at full speed." : " Slow first, then full speed."), s: 150, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score, full: !!full, sm: sm || "", tw: rcpTwist(id) }); return true; }, tab = function (t) { M.push({ k: "tab", m: "coach", cot: "skills", sk: t[0], n: t[1], why: t[2], s: 120 }); };
     if (id === "song") { var v = rcpVer(id); if (!sg(0, v === 2, v === 3 ? "lad" : v === 4 ? "echo" : "")) M.push({ k: "tab", m: "song", n: "Sing along to a song you like", why: "After that, I know its hard parts and put them in here.", s: 180, tw: rcpTwist(id) }); if (v === 1) sg(1); ex(V[1], true); if (v !== 1) sg(1); ex(V[2]); sg(2); }
     else { if (V[3]) tab(V[3]); ex(V[1]); ex(V[2], true); if (id === "light") M.splice(1, 0, { k: "br", id: rcpVer(id) % 2 ? "tone" : "hiss", n: "Breathing: " + BR_NAMES[rcpVer(id) % 2 ? "tone" : "hiss"], why: "Slow, even air.", s: 60 }); if (id !== "spot" || !V[3]) sg(0); ex(V[1], true); ex(V[2]); }
     return fit(M.slice(0, n));
@@ -26454,9 +26457,95 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function rdyUI() {
     var h = $("rdy-in"); if (!h) return; h.innerHTML = ""; if (!song.track || !SGM.secs) { smallP(h, "Load a song first.", "margin:0"); return; } var S = rdyStat(Date.now()), W = { rest: "🛌 Not today. You said your voice is sore, so let it rest.", "new": "🎵 Sing it through once with Start listening on, then I can tell you.", work: "🔧 Not yet. A few parts still need some work.", almost: "👌 Almost. One part to go.", warm: "🔥 The song is ready. Warm up a few minutes first.", go: "✅ You're ready. Go record it!" };
     var t = mk("b", "font-size:15px", W[S.v]); t.id = "rdy-v"; h.appendChild(t); S.parts.forEach(function (p) { lvBar(h, (p.ok ? "✓ " : "") + p.label, p.v || 0, p.ok ? null : GOAL_PCT, p.v == null ? "not sung yet" : p.v + "%"); }); smallP(h, "A part is solid from " + GOAL_PCT + "%." + (S.parts.length < 2 ? " Mark the parts of the song above to see them one by one." : ""), "margin:0"); smallP(h, (S.warm >= 3 ? "✓ Warmed up: you've sung about " + S.warm + " minutes." : "○ Not warmed up yet." + (S.warm ? " About " + S.warm + (S.warm === 1 ? " minute" : " minutes") + " so far." : "")) + (S.feel === "ok" ? " Your voice is only okay today, so go easy." : ""), "margin:0");
-    var rw = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), add = function (id, tx, fn, big) { var b = mkBtn(tx, fn, big); b.id = id; b.style.cssText = "flex:1 1 140px;width:auto;min-height:44px"; rw.appendChild(b); }, p = S.weak[0] || S.nw[0]; if (S.v === "rest") return; if (p && S.v !== "new") add("rdy-p", "🪜 Practice " + p.label, function () { ladGo(p.a, p.b, p.label); $("lad-box").scrollIntoView({ block: "center" }); }, true); if (S.warm < 3) add("rdy-w", "Warm up for this song", function () { $("lr-warm").click(); }, S.v === "warm"); add("rdy-g", "🎤 Sing it", function () { $("sgv-go").click(); }, S.v === "go" || S.v === "new"); h.appendChild(rw);
+    var rw = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), add = function (id, tx, fn, big) { var b = mkBtn(tx, fn, big); b.id = id; b.style.cssText = "flex:1 1 140px;width:auto;min-height:44px"; rw.appendChild(b); }, p = S.weak[0] || S.nw[0]; if (S.v === "rest") return; if (p && S.v !== "new") add("rdy-p", "🪜 Practice " + p.label, function () { ladGo(p.a, p.b, p.label); $("lad-box").scrollIntoView({ block: "center" }); }, true); if (S.warm < 3) add("rdy-w", "Warm up for this song", function () { $("lr-warm").click(); }, S.v === "warm"); add("rdy-g", "🎤 Sing it", function () { $("sgv-go").click(); }, S.v === "go" || S.v === "new"); h.appendChild(rw); rdyPage(h);
   }
+  function rdyPage(h) { var C = sgcAll().filter(function (c) { return c.o === sgmKey(); })[0]; if (!C) return; var b = mkBtn("📄 This song's page: covers, scores, what to practice", function () { songPause(); sgcPage(C); }); b.id = "rdy-pg"; b.style.cssText = "width:100%;min-height:44px"; h.appendChild(b); }
   $("rdy-box").addEventListener("toggle", function () { if (this.open) rdyUI(); }); setInterval(function () { if (mode === "song" && $("rdy-box").open && !document.hidden && !song.playing && song.track) { var k = JSON.stringify(rdyStat(Date.now())); if (k !== rdyUI.k) { rdyUI.k = k; rdyUI(); } } }, 3000);
+  /* ---------- Missed notes in practice: the spots where the newest cover missed most, as parts for guided practice and the recipes ---------- */
+  function dpWhy(p) { return p.ms ? p.why : "You were at " + p.score + "%."; }
+  /* up to n stretches of 10 s or less, the ones with the most missed notes first */
+  function msdSpots(q, name, n) {
+    var L = q.L.slice().sort(function (a, b) { return a[0] - b[0]; }), out = []; while (L.length && out.length < n) {
+      var b0 = null; L.forEach(function (z, i) { var j = i; while (j + 1 < L.length && L[j + 1][1] - z[0] <= 10) j++; if (!b0 || j - i > b0[1] - b0[0]) b0 = [i, j]; }); var X = L.splice(b0[0], b0[1] - b0[0] + 1), a = Math.max(0, X[0][0] - 1.2), b = Math.max(a + 5, X[X.length - 1][1] + 0.8);
+      if (out.some(function (o) { return a < o.b && b > o.a; })) continue; out.push({ key: q.C.o, song: name, a: +a.toFixed(2), b: +b.toFixed(2), label: "Missed notes " + fmt(a) + " to " + fmt(b), score: null, ms: X.length, why: "Your last cover missed " + (X.length === 1 ? "a note" : X.length + " notes") + " here: " + X.slice(0, 3).map(function (z) { return noteLabel(z[2]) + " " + msdSay(z); }).join(", ") + (X.length > 3 ? " and more" : "") + "." });
+    } return out;
+  }
+  /* into the list of parts: first while the cover is fresh (a week), second after that. A song with a date coming up keeps its place */
+  function msdMix(P, have, now, G) {
+    var A = msdAll().filter(function (q) { return q.L.length && have[q.C.o]; }).sort(function (a, b) { return (b.x.d || 0) - (a.x.d || 0); }), S = []; if (!A.length) return P; S = msdSpots(A[0], have[A[0].C.o], 2); if (A[1]) S = S.concat(msdSpots(A[1], have[A[1].C.o], 1));
+    var first = now - (A[0].x.d || 0) < 7 * 864e5 && (!Object.keys(G).length || G[A[0].C.o]); P.splice(first ? 0 : 1, 0, S[0]); if (S[1]) P.splice(first ? 2 : 3, 0, S[1]); if (S[2]) P.push(S[2]); return P;
+  }
+  /* singing along at full speed checks missed notes off too: one time through the note, 70% of it on pitch */
+  function msdHear() {
+    var C = SGC && sgcAll().filter(function (c) { return c.o === sgmKey(); })[0], O = C && msdOpen(C), t0 = MSD.at || 0, N = 0, R = LR.rec; if (!O || !O.L.length || !R.length) return 0; MSD.at = R[R.length - 1].w; R = R.filter(function (p) { return p.w > t0 && !(p.sp && p.sp < 0.95); });
+    O.L.forEach(function (z) { var g = null, good = false, end = function () { if (g && g.n >= 4 && g.l - g.f >= (z[1] - z[0]) * 0.5 && g.ok / g.n >= 0.7) good = true; g = null; }; R.forEach(function (p) { if (p.st < z[0] || p.st > z[1]) return; if (g && (p.st < g.l - 0.02 || p.w - g.w > 1500)) end(); g = g || { n: 0, ok: 0, f: p.st }; g.n++; if (p.ok) g.ok++; g.l = p.st; g.w = p.w; }); end(); if (good) { msdDone(C, z[0], z[2]); N++; } });
+    if (N) toast("📌 " + (N === 1 ? "A missed note" : N + " missed notes") + " from your cover checked off!"); return N;
+  }
+  /* ---------- One page per song ---------- */
+  function sgcPage(C) { if (mode !== "compare") goTab("compare"); SGC.open = {}; SGC.open[C.id] = 1; $("cp-f-files").open = true; $("sg-box").open = true; $("sg-q").value = ""; sgcRender(); var d = [].filter.call(document.querySelectorAll("#sg-list .sg-card"), function (x) { return x.open; })[0] || $("sg-box"); afterPaint(function () { d.scrollIntoView({ block: "start", behavior: "smooth" }); }); }
+  /* on the song's card: what's left to practice, from the newest cover and from singing along */
+  function sgWork(C, host) {
+    var O = msdOpen(C), h = {}, W; h[C.o] = C.n; W = dpParts(sgmAll(), h, Date.now()); if (!(O && O.n) && !W.length) return; var b = mk("div", "border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px"); b.className = "sg-work"; host.appendChild(b); b.appendChild(mk("b", "", "🎯 What to practice"));
+    if (O && O.n) lvBar(b, "Missed notes fixed", (O.n - O.L.length) / O.n * 100, null, (O.n - O.L.length) + " of " + O.n); W.slice(0, 3).forEach(function (p) { lvBar(b, p.label, p.score, 85, p.score + "%"); });
+    var S = sgSteps(C, O, W); if (!S.some(function (x) { return x.k === "song"; })) { smallP(b, "All fixed! Record a new cover and see what's left.", "margin:0"); return; } if (!sgcRec(C.o)) { smallP(b, "The original isn't on this device, so I can't play these parts here.", "margin:0"); return; }
+    var g = mkBtn("▶ Practice this song, " + Math.round(S.reduce(function (a, x) { return a + x.s; }, 0) / 60) + " min", function () { if (DP.on) { toast("Practice is running. Stop it first."); return; } if (feelNow() === "sore") { toast("You said your voice is sore. Let it rest today."); return; } cpStop(); dpStart(S); }, true); g.className += " sg-prac"; g.style.cssText += ";position:static"; b.appendChild(g);
+  }
+  function sgSteps(C, O, W) {
+    var P = O ? msdSpots(O, C.n, 2) : [], S = [], w = (coPlan()[0] || {}).n || "Lip trill fifth slide"; W.forEach(function (p) { if (P.length < 3 && !P.some(function (q) { return p.a < q.b && p.b > q.a; })) P.push(p); });
+    if (coEx(w) >= 0) S.push({ k: "ex", n: w, why: "Warm up: air and voice together.", s: 60 }); P.forEach(function (p) { S.push({ k: "song", n: p.label + " · " + p.song, why: dpWhy(p) + " Slow first, then full speed.", s: 120, key: p.key, a: p.a, b: Math.min(p.b, p.a + 45), score: p.score }); }); S.push({ k: "ex", n: "Siren through the break (oo / ng)", why: "Cool down: light and easy.", s: 45 }); return S;
+  }
+  /* ---------- Which song is this cover? Its melody next to the melody of every original here, at any start and in any key ----------
+     The notes of files opened before are kept (analyzeCached), so this takes a moment. Files never opened are matched by name, or listened to when I ask. */
+  var OM = { job: 0, L: null, un: [], b: "", key: "", more: false };
+  /* one note every 0.2 s */
+  function omPrep(T, h) { var D = Math.max(1, Math.round(0.2 / h)), O = [], k, q, v; for (k = 0; k < T.length; k += D) { v = []; for (q = k; q < Math.min(T.length, k + D); q++) if (T[q] != null && T[q] === T[q]) v.push(T[q]); v.sort(function (a, b) { return a - b; }); O.push(v.length >= D / 2 ? v[v.length >> 1] : NaN); } return Float32Array.from(O); }
+  /* { r: share of the notes that line up, k: half steps between them }; null with under 5 s of singing */
+  function omFit(A, B) {
+    var nA = A.length, nB = B.length, i, j, k, L, H = new Float32Array(12), best = 0, bL = 0, bK = 0, vA = 0, vB = 0, z; for (i = 0; i < nA; i++) if (A[i] === A[i]) vA++; for (j = 0; j < nB; j++) if (B[j] === B[j]) vB++; z = Math.min(vA, vB); if (z < 25) return null;
+    for (L = -nA + 1; L < nB; L++) { H.fill(0); for (i = Math.max(0, -L), k = Math.min(nA, nB - L); i < k; i++) { j = B[i + L] - A[i]; if (j === j) H[((Math.round(j) % 12) + 12) % 12]++; } for (k = 0; k < 12; k++) if (H[k] > best) { best = H[k]; bL = L; bK = k; } }
+    /* then in pieces of 6 s, so a cover that drifts or comes in late still fits */
+    var ok = 0, all = 0, at = bL, d, m, n, q, o, w, G; for (i = 0; i < nA; i += 30) { q = -1; G = [0, 0, 0]; for (o = -6; o <= 6; o++) { m = n = 0; for (j = i; j < Math.min(nA, i + 30); j++) { d = B[j + at + o] - A[j]; if (d !== d) continue; n++; d = Math.abs((((d - bK) % 12) + 18) % 12 - 6); if (d < 0.7) m++; } w = m - Math.abs(o) * 0.15; if (w > q) { q = w; G = [m, n, o]; } } ok += G[0]; all += G[1]; if (G[0] > 8) at += clamp(G[2], -2, 2); }
+    return { r: ok / Math.max(all, 0.45 * z, 1), k: bK > 6 ? bK - 12 : bK };
+  }
+  function omWords(n) { return sgcPlain(sgcTidy(n)).split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && !/^(the|and|cover|covers|take|takes|mine|mio|final|mix|record\w*|audio|song|new|track|voice|memo|draft|test|copy|vocal\w*|\d+)$/.test(w); }); }
+  function omName(a, b) { var A = omWords(a), B = omWords(b), n = A.filter(function (w, i) { return B.indexOf(w) >= 0 && A.indexOf(w) === i; }).length; return n && n / Math.min(A.length, B.length) >= 0.5 ? 1 : 0; }
+  /* every file that could be an original: the ones on song cards, then vocals and full songs not used as a cover */
+  function omCands(id, not) {
+    var used = {}, out = []; sgcAll().forEach(function (C) { used[C.b] = 1; C.c.forEach(function (x) { used[x.id] = 1; }); if (C.o !== id && C.o !== not && sgcRec(C.o) && !used["o" + C.o]) { used["o" + C.o] = 1; out.push({ o: C.o, C: C, n: C.n }); } });
+    SGC.rec.forEach(function (r) { if (r.id !== id && r.id !== not && !used[r.id] && !used["o" + r.id] && ["vocals", "mix", "other"].indexOf(recKind(r)) >= 0) out.push({ o: r.id, C: null, n: sgcTidy(sgcFile(r.id)) }); }); return out;
+  }
+  function omNotes(id) { var K = prefs.anVox === false ? ["-mix", "", "-ai"] : prefs.anSep === "ai" ? ["-ai", "", "-mix"] : ["", "-ai", "-mix"]; return K.reduce(function (p, k) { return p.then(function (c) { return c || fdbGet("an", id + "|" + AN_V + k); }); }, Promise.resolve(null)).then(function (c) { return c ? omPrep(c.tr, c.hop) : null; }, function () { return null; }); }
+  function omRank(L) { return L.filter(function (q) { return q.r != null || q.nm; }).sort(function (a, b) { return omV(b) - omV(a); }); }
+  function omV(q) { return (q.r == null ? 0.3 : q.r) + (q.nm ? 0.12 : 0) + (q.C ? 0.02 : 0); }
+  /* "sure", "maybe" or "" for the best one */
+  function omSay(L) { var a = L[0], b = L[1]; return !a ? "" : a.known ? "sure" : a.r != null && a.r >= 0.56 && (!b || omV(a) - omV(b) >= 0.12) ? "sure" : a.nm || a.r >= 0.54 ? "maybe" : ""; }
+  function omHide() { OM.job++; OM.key = ""; var h = $("om-box"); h.hidden = true; h.style.display = "none"; h.innerHTML = ""; }
+  function omGo(not, listen) {
+    if (!CP.b || !CP.b.file || !CP.tb) return Promise.resolve(); var id = fileId(CP.b.file), key = id + "|" + (not || ""), me, B; if (!listen && OM.key === key) return Promise.resolve(); if (!listen) omHide(); OM.key = key; me = ++OM.job; OM.b = id; OM.not = not || ""; OM.more = false; B = omPrep(CP.tb, CP.hop); var h = $("om-box"), nmB = CP.b.name, live = function () { return me === OM.job; };
+    h.hidden = false; h.style.display = "flex"; h.innerHTML = ""; h.appendChild(mk("b", "", "🔎 Which song is this?")); var pr = smallP(h, "Looking through your originals…", "margin:0"); pr.id = "om-prog";
+    return fdbAll("recent").then(function (A) { SGC.rec = A; }, function () {}).then(function () {
+      if (!live()) return; var kn = sgcAll().filter(function (C) { return C.o !== not && sgcRec(C.o) && C.c.some(function (x) { return x.id === id; }); })[0]; if (kn) { OM.L = [{ o: kn.o, C: kn, n: kn.n, known: kn.c.filter(function (x) { return x.id === id; })[0], r: null }]; OM.un = []; omUI(); return; }
+      var L = omCands(id, not).slice(0, 80), n = L.length; return L.reduce(function (p, q, i) { return p.then(function () {
+        if (!live()) return; q.nm = omName(nmB, q.n + " " + sgcFile(q.o)); return omNotes(q.o).then(function (A) { if (A || !listen) return A; return new Promise(function (ok) { setTimeout(ok, 0); }).then(function () { return rscLine(q.o, function (f) { if (live() && $("om-prog")) progSay($("om-prog"), "Listening to " + q.n, (i + clamp(f || 0, 0, 1)) / n); }); }).then(function (z) { return omPrep(z.t, z.h); }, function () { q.bad = 1; return null; }); }).then(function (A) {
+          if (!live()) return; if ($("om-prog")) progSay($("om-prog"), "Looking through your originals", (i + 1) / n); if (A) { var f = omFit(A, B); q.hd = 1; if (f) { q.r = f.r; q.k = f.k; } } return new Promise(function (ok) { setTimeout(ok, 0); });
+        }); }); }, Promise.resolve()).then(function () { if (!live()) return; OM.L = omRank(L); OM.un = L.filter(function (q) { return !q.hd && !q.bad; }); omUI(); });
+    });
+  }
+  /* yes: the original opens next to the cover. A pair compared before gets its timing back */
+  function omPick(q) {
+    if (!q) return; var id = OM.b; omHide(); if (q.known && q.known.s != null) { sgcCompare(q.C, q.known); return; }
+    fdbGet("recent", id).then(function (r) { if (r && !r.kind && r.kindAuto !== "take") { r.kindAuto = "take"; fdbPut("recent", r).then(recentRender); } }); cpStop(); recentFile(q.o).then(function (f) { return cpLoad("a", f); }).then(null, function () { $("cp-msg").textContent = "Couldn't open that file."; });
+  }
+  function omUI() {
+    var h = $("om-box"), L = OM.L || [], v = omSay(L), a = L[0], O = (v ? L.slice(1) : L).filter(function (q) { return q.nm || q.r >= 0.4; }).slice(0, 4); h.innerHTML = ""; h.hidden = false; h.style.display = "flex"; if (v === "sure" && prefs.omAuto && !OM.not) { toast("🎵 " + a.n + ": opening its original."); omPick(a); return; }
+    var t = mk("b", "font-size:16px;overflow-wrap:anywhere", v === "sure" ? "🎵 " + (a.known ? "This is your cover of " : "This sounds like ") + a.n : v ? "🎵 Is this " + a.n + "?" : "🤔 I don't know this one"); t.id = "om-t"; h.appendChild(t);
+    if (v) { if (a.known) smallP(h, a.known.n + (a.known.s == null ? "." : ", scored " + a.known.s + "."), "margin:0"); else if (a.r != null) { lvBar(h, "Notes that line up", a.r * 100, null, Math.round(a.r * 100) + "%"); if (a.k) smallP(h, "Yours is sung " + Math.abs(a.k) + (Math.abs(a.k) === 1 ? " half step " : " half steps ") + (a.k > 0 ? "higher" : "lower") + ". That's fine.", "margin:0"); } if (!a.known && a.nm) smallP(h, a.r == null ? "The names match. I haven't listened to that file yet." : "The names match too.", "margin:0"); var y = mkBtn(v === "sure" ? "Yes, compare them" : "Yes, that's it", function () { omPick(a); }, true); y.id = "om-yes"; y.style.cssText += ";position:static"; h.appendChild(y); }
+    else smallP(h, L.length || OM.un.length ? "None of your originals line up well with it. Load the original above, and I'll keep the two together from then on." : "There's no other song here yet. Load the original above, and I'll keep the two together from then on.", "margin:0");
+    if (O.length) { smallP(h, v ? "Or is it one of these?" : "The closest ones:", "margin:0"); var w = mk("div", "display:flex;flex-wrap:wrap;gap:6px"); O.forEach(function (q) { var b = sgcBtn(q.n + (q.r == null ? " · by name" : " · " + Math.round(q.r * 100) + "%"), function () { omPick(q); }); b.className += " om-o"; b.style.minHeight = "44px"; b.style.maxWidth = "100%"; b.style.overflowWrap = "anywhere"; w.appendChild(b); }); h.appendChild(w); }
+    if (OM.un.length && v !== "sure") { var u = mkBtn("👂 Listen to " + (OM.un.length === 1 ? "1 more file" : OM.un.length + " more files"), function () { omGo(OM.not, true); }); u.id = "om-more"; u.style.minHeight = "44px"; h.appendChild(u); smallP(h, "I haven't found the notes in " + (OM.un.length === 1 ? "it" : "those") + " yet. It can take a minute or more for each one.", "margin:0"); }
+    var r = mk("div", "display:flex;flex-wrap:wrap;gap:8px;align-items:center"), x = mkBtn("Close", omHide), l = mk("label", "flex:1 1 200px;margin:0;font-size:13px;display:flex;gap:8px;align-items:center"), c = document.createElement("input"); l.className = "check"; c.type = "checkbox"; c.id = "om-auto"; c.checked = !!prefs.omAuto; c.addEventListener("change", function () { prefs.omAuto = this.checked; savePrefs(); }); l.appendChild(c); l.appendChild(document.createTextNode("When you're sure, open it without asking")); x.id = "om-x"; x.style.minHeight = "44px"; if (v) r.appendChild(l); r.appendChild(x); h.appendChild(r); h.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  if (window.PMTEST) (function () { var pw0 = PMTEST.pw; PMTEST.pw = function () { return Object.assign({ OM: OM, omFit: omFit, omPrep: omPrep, omName: omName, omSay: omSay, omCands: omCands, omNotes: omNotes, fileId: fileId, CP: CP, msdSpots: msdSpots, msdMix: msdMix, msdHear: msdHear, msdAll: msdAll, sgSteps: sgSteps, rcpMake: rcpMake, dpBuild: dpBuild, dpPlan: dpPlan, prefs: prefs, SGC: SGC }, pw0()); }; })();
   if (window.PMTEST) (function () { var pw0 = PMTEST.pw; PMTEST.pw = function () { return Object.assign({ LAD: function () { return LAD; }, ladGo: ladGo, ladNext: ladNext, ecGo: ecGo, passScore: passScore, SPRE: function () { return SPRE; }, songPrep: songPrep, PGV: PGV, pgvInto: pgvInto, rdyStat: rdyStat, rdyUI: rdyUI, rcpLv: rcpLv, rcpUp: rcpUp, rcpWeek: rcpWeek, rcpDays: rcpDays, rcpAll: rcpAll, SGM: SGM, WU: WU, LR: LR, DP: DP, dpStart: dpStart, songShift: songShift }, pw0()); }; })();
   var SK_GR = [["Voice", ["over", "post", "light", "ease", "high", "switch", "push", "vow", "quiet", "sick"]], ["Songs and feeling", ["story", "style", "late", "mic", "keep", "perf", "show", "higher", "cam", "set"]], ["Music", ["play", "harm", "rhy", "ear", "cold", "fill", "write", "inst"]]];
   /* after a tap, bring the skill into view: there are a lot of buttons above it */
