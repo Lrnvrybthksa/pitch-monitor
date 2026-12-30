@@ -159,6 +159,13 @@ or starting another mix keeps this one. Backups carry the voices of every mix.
 **Pitch chart** (`PIT`, `vfp…`) draws a voice as sung, after matching or touch-up, and the original singer's line in the singer's key; it
 follows the song, and is worked out in the background only while it's open.
 
+**Match strengths** (`VF_LV`: Gentle, Natural, Strong, Closest) set the sliders of Match the original in one tap. Closest also follows the
+original's own slides and bends (`tight` in `ptCore`, from `bend` in `ptMatch`) and lets go of the smoothing. **Score all four** (`vfLvAll`)
+makes each one and counts how much of the original's singing it is on the right note for, the same count as the pitch chart's; scores are kept
+per setting in `T.lvs`. **Strongest** (`max`) is the touch-up without an original. What needed fixing, note by note and as it was sung, goes to
+the coach (`CO.tu`, `tu…`): one entry per recording, whatever strength is picked, for the Overview, the weak-note exercises and the singing
+report. The touched-up sound never counts toward a score, and "This is my voice" on the card turns it off. `tests/strongertouch.test.js`.
+
 **Match the original** (on a voice's card, or from Compare) moves a voice toward the original singer's timing and notes, by the amounts
 set on two sliders. `ptMatch` lines the two up by words, loudness and melody (dynamic time warping), works out the difference in key, and
 leaves alone any line it can't find in the original; if most lines don't fit, nothing changes. The original sits in the mix as a muted

@@ -4079,7 +4079,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function coFindings() {
     var st = coMerged(), F = { str: [], weak: [], pats: [] };
     coGroups(F); coSkillFind(F); var cv = patFind(), c0 = cv.L[0]; if (c0 && cv.all[0] >= 25) F.pats.push({ id: "cv_" + c0.k, k: "cv_" + c0.k, text: "In your covers, " + PAT[c0.k][0] + " go wrong most: off " + c0.bad + " of " + c0.n + " times. " + PAT[c0.k][4], ex: PAT[c0.k][2].filter(function (n) { return coEx(n) >= 0; }).slice(0, 2) });
-    var cvN = patNotes().slice(0, 2).map(function (y) { return { text: noteLabel(y.m) + " in your covers: off " + y.bad + " of " + y.n + " times" + (Math.abs(y.c) >= 15 ? ", usually " + (y.c < 0 ? "flat" : "sharp") + " (" + Math.round(Math.abs(y.c)) + "¢)" : "") + ".", m: y.m, kind: y.c <= -15 ? "flat" : y.c >= 15 ? "sharp" : "steady" }; }), cvAdd = function () { cvN.forEach(function (w) { if (!F.weak.some(function (z) { return z.m === w.m; })) F.weak.push(w); }); return F; };
+    var cvN = patNotes().slice(0, 2).map(function (y) { return { text: noteLabel(y.m) + " in your covers: off " + y.bad + " of " + y.n + " times" + (Math.abs(y.c) >= 15 ? ", usually " + (y.c < 0 ? "flat" : "sharp") + " (" + Math.round(Math.abs(y.c)) + "¢)" : "") + ".", m: y.m, kind: y.c <= -15 ? "flat" : y.c >= 15 ? "sharp" : "steady" }; }).concat(tuNotes().slice(0, 2).map(function (y) { return { text: noteLabel(y.m) + " needed fixing " + y.p + "% of the time in Vocal studio, " + tuKind(y) + ".", m: y.m, kind: y.c <= -12 ? "flat" : y.c >= 12 ? "sharp" : "steady" }; })), cvAdd = function () { cvN.forEach(function (w) { if (!F.weak.some(function (z) { return z.m === w.m; })) F.weak.push(w); }); return F; };
     if (!st.length) return cvAdd();
     var tot = st.reduce(function (a, x) { return a + x.t; }, 0);
     st.filter(function (x) { return x.acc >= 0.72 && x.abs < 28; }).sort(function (a, b) { return b.acc - a.acc || b.t - a.t; }).slice(0, 4).forEach(function (x) { F.str.push(noteLabel(x.m) + " is solid: " + Math.round(x.acc * 100) + "% on pitch" + (x.jit < 6 ? ", nice and steady" : "") + "."); });
@@ -10800,12 +10800,12 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
      job: { sr, V (mono), a4, amt: "light" | "medium" | "strong" | "robot", keys: null (find the key) or 12 allowed notes from C,
             harm: scale steps to move every note by, for a harmony (2 = a third above, -7 = an octave below), root: its major key or null,
             fn "ref": only listen, and return what matching needs to know about the original singer,
-            ref: that result (rk: its name), match: { time, notes } from 0 to 1, off: how much later (s) this voice starts than the original,
+            ref: that result (rk: its name), match: { time, notes, tight } from 0 to 1 (tight: follow the original's own bends and slides, not only its notes), off: how much later (s) this voice starts than the original,
             form: voice size (above 1 smaller and brighter, below 1 bigger and deeper), with the notes unchanged,
             an: an empty object to keep what was heard in: the next job on the same voice brings it back and skips the listening } */
   function ptCore(job, prog) {
     var V = job.V, n = V.length, sr = job.sr, D = Math.max(1, Math.round(sr / 15000)), fs = sr / D, i, j, k, f;
-    var P = { light: { g: 0.55, slow: 14, dead: 0.15, vib: 1 }, medium: { g: 0.85, slow: 8, dead: 0.06, vib: 0.85 }, strong: { g: 1, slow: 3, dead: 0, vib: 0.45 }, robot: { g: 1, slow: 0, dead: 0, vib: 0 }, off: { g: 0, slow: 4, dead: 0, vib: 1 } }[job.amt] || { g: 0.85, slow: 8, dead: 0.06, vib: 0.85 };
+    var P = { light: { g: 0.55, slow: 14, dead: 0.15, vib: 1 }, medium: { g: 0.85, slow: 8, dead: 0.06, vib: 0.85 }, strong: { g: 1, slow: 3, dead: 0, vib: 0.45 }, max: { g: 1, slow: 2, dead: 0, vib: 0.3, fast: 1 }, robot: { g: 1, slow: 0, dead: 0, vib: 0 }, off: { g: 0, slow: 4, dead: 0, vib: 1 } }[job.amt] || { g: 0.85, slow: 8, dead: 0.06, vib: 0.85 };
     /* thin out to about 15 kHz (two-pole low-pass first) */
     var A0 = job.an || {}, had = A0.mid && A0.a4 === job.a4, m = Math.floor(n / D), x = new Float32Array(had && (A0.ft || !job.ref) ? 0 : m), z1 = 0, z2 = 0, al = 1 - Math.exp(-2 * Math.PI * 2200 / sr);
     if (x.length) for (i = 0, j = 0; i < n && j < m; i++) { z1 += al * (V[i] - z1); z2 += al * (z1 - z2); if (i % D === D - 1) x[j++] = z2; }
@@ -10836,7 +10836,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* the middle of the wobble: average over about one vibrato cycle (a whole one at the ends of a note too) */
     cen = new Float32Array(F); segs.forEach(function (g) { for (var u = g[0]; u < g[1]; u++) { var lo = Math.max(g[0], Math.min(u - 9, g[1] - 19)), hi = Math.min(g[1] - 1, lo + 18), sm = 0; for (var v = lo; v <= hi; v++) sm += mid[v]; cen[u] = sm / (hi - lo + 1); } });
     A0.a4 = job.a4; A0.mid = mid; A0.segs = segs; A0.cen = cen; A0.ft = A0.marks = A0.map = null; }
-    var RF = job.ref, MT = job.match, map = null; if (job.fn === "ref" || RF) {
+    var RF = job.ref, MT = job.match, map = null, tight = 0, Nt = {}; if (job.fn === "ref" || RF) {
       var ft = A0.ft || (A0.ft = ptFeat(x, hop * 2, Math.ceil(F / 2)));
       if (!RF) {
         /* the original's notes: its tuning first (recordings aren't all at 440), then the nearest half step, held until clearly left */
@@ -10846,7 +10846,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         return { v: ft.v, on: ft.on, env: ft.env, n: ft.n, note: note, tun: tun, cen: cen, hs: hs };
       }
       map = job.rk && A0.map && A0.rk === job.rk ? A0.map : ptMatch(ft, RF, cen, mid, hs, job.off || 0); A0.map = map; A0.rk = job.rk; var na = MT.notes, inf0 = map.info; inf0.no = !inf0.lines || inf0.miss > inf0.lines * 0.6; if (inf0.no) map = null;   /* not the same song: change nothing */
-      if (map) P = { g: na, slow: Math.round(14 - 9 * na), dead: 0.15 * (1 - na), vib: 1 - 0.3 * na };
+      if (map) { tight = MT.tight || 0; P = { g: na, slow: tight ? Math.round(5 - 3 * tight) : Math.round(14 - 9 * na), dead: 0.15 * (1 - na), vib: 1 - 0.3 * na - 0.4 * tight, fast: tight ? 1 : 0 }; }
     }
     /* which notes count: given, or the major/minor key that fits the held notes best (plus any other note used a lot) */
     var MJ = [0, 2, 4, 5, 7, 9, 11], keys = job.keys, best = -1, root = job.root, H = job.harm || 0; if (!keys || (H && root == null)) {
@@ -10863,17 +10863,21 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     segs.forEach(function (g) {
       var A = g[0], B = g[1], tg = new Float32Array(B - A), cur = near(cen[A]), u, v;
       for (u = A; u < B; u++) { var nr = near(cen[u]); if (nr !== cur && Math.abs(cen[u] - nr) + 0.12 < Math.abs(cen[u] - cur)) cur = nr; tg[u - A] = cur; }
-      if (map) { ptAim(map, tg, A, B, cen, job.amt && job.amt !== "off" ? tg.slice() : null); }
+      if (map) { ptAim(map, tg, A, B, cen, job.amt && job.amt !== "off" ? tg.slice() : null, tight >= 0.5); }
       for (u = 0; u < tg.length;) { v = u; while (v < tg.length && tg[v] === tg[u]) v++; if (v - u < (P.slow ? 7 : 4) && (u > 0 || v < tg.length)) { var pvn = u > 0 ? tg[u - 1] : tg[v], nx = v < tg.length ? tg[v] : pvn; for (j = u; j < v; j++) tg[j] = Math.abs(cen[A + j] - pvn) <= Math.abs(cen[A + j] - nx) ? pvn : nx; } u = v; }
+      /* what needed moving, note by note, for the coach: [seconds sung, seconds off (over 25 cents), seconds on another note, how far off each held moment was] */
+      if (!H && (P.g || map)) for (u = A + 3; u < B - 3; u++) { var c9 = cen[u] - tg[u - A]; if (Math.abs(cen[u + 3] - cen[u - 3]) > 0.35 || Math.abs(c9) > 7 || Math.abs(c9) < 1e-6 && map && map.tgt[u] !== map.tgt[u]) continue; var N9 = Nt[Math.round(tg[u - A])] || (Nt[Math.round(tg[u - A])] = [0, 0, 0, []]); N9[0] += hs; if (Math.abs(c9) > 0.25) N9[1] += hs; if (Math.abs(c9) > 0.6) N9[2] += hs; else N9[3].push(c9); }
+      var pn = tg.slice(); if (tight) for (u = A; u < B; u++) { var b9 = map.bend[u]; if (b9 === b9 && Math.abs(tg[u - A] - map.tgt[u] - 12 * Math.round((tg[u - A] - map.tgt[u]) / 12)) < 0.1) tg[u - A] += b9 * tight; }
       var w = new Float32Array(B - A);
-      for (u = A; u < B; u++) { var er = tg[u - A] - cen[u], wob = mid[u] - cen[u]; off += Math.abs(er); offN++; var ae = Math.max(0, Math.abs(er) - P.dead); w[u - A] = (er < 0 ? -ae : ae) * P.g + step(tg[u - A]) + (H ? 0.05 * Math.sin(u * hs * (2.1 + 0.13 * H) + H) : 0); mv[u] = -wob * (1 - P.vib); }
+      for (u = A; u < B; u++) { var er = tg[u - A] - cen[u], wob = mid[u] - cen[u]; off += Math.abs(er); offN++; var ae = Math.max(0, Math.abs(er) - P.dead); w[u - A] = (er < 0 ? -ae : ae) * P.g + step(Math.round(pn[u - A])) + (H ? 0.05 * Math.sin(u * hs * (2.1 + 0.13 * H) + H) : 0); mv[u] = -wob * (1 - P.vib); }
       /* sliding from note to note: glide between the corrections on either side, so slides stay slides */
-      if (P.slow) { var ls = -1; for (u = A; u <= B; u++) { var ok = u < B && Math.abs(cen[Math.min(B - 1, u + 3)] - cen[Math.max(A, u - 3)]) < 0.22; if (!ok && u < B) continue; var wr = u < B ? w[u - A] : ls >= 0 ? w[ls - A] : 0, wl = ls >= 0 ? w[ls - A] : wr; for (j = ls + 1 > A ? ls + 1 : A; j < u; j++) w[j - A] = wl + (wr - wl) * (ls >= 0 ? (j - ls) / (u - ls) : 1); ls = u; } }
+      if (P.slow && !P.fast) { var ls = -1; for (u = A; u <= B; u++) { var ok = u < B && Math.abs(cen[Math.min(B - 1, u + 3)] - cen[Math.max(A, u - 3)]) < 0.22; if (!ok && u < B) continue; var wr = u < B ? w[u - A] : ls >= 0 ? w[ls - A] : 0, wl = ls >= 0 ? w[ls - A] : wr; for (j = ls + 1 > A ? ls + 1 : A; j < u; j++) w[j - A] = wl + (wr - wl) * (ls >= 0 ? (j - ls) / (u - ls) : 1); ls = u; } }
       for (u = A; u < B; u++) { var r = Math.min(P.slow, u - A, B - 1 - u), sm = 0; for (v = u - r; v <= u + r; v++) sm += w[v - A]; mv[u] += sm / (2 * r + 1); mv[u] = Math.max(H ? -16 : map ? -8 : -4, Math.min(H ? 16 : map ? 8 : 4, mv[u])); }
       /* nobody can hear a move of under 5 cents: leave those moments as they were sung */
       for (u = A; u < B;) { if (!mv[u]) { u++; continue; } var big = 0; for (v = u; v < B && mv[v]; v++) big = Math.max(big, Math.abs(mv[v])); if (big < 0.05) for (j = u; j < v; j++) mv[j] = 0; u = v; }
     });
-    var res = { key: best, off: offN ? off / offN * 100 : 0, sung: offN * hs, pitch: job.want ? mid : null };
+    Object.keys(Nt).forEach(function (k9) { var q9 = Nt[k9]; q9[3].sort(function (a, b) { return a - b; }); q9[3] = q9[3].length ? Math.round(q9[3][q9[3].length >> 1] * 100) : 0; for (var i9 = 0; i9 < 3; i9++) q9[i9] = Math.round(q9[i9] * 100) / 100; if (q9[0] < 0.2) delete Nt[k9]; });
+    var res = { nts: Nt, key: best, off: offN ? off / offN * 100 : 0, sung: offN * hs, pitch: job.want ? mid : null };
     /* sh(p): how many samples later the sound at p should come out */
     var S2 = null, sh1 = hop * 2 * D, pad = 0; if (RF) { res.lag = 0; res.info = inf0; } if (map) { res.lag = map.lag; if (MT.time > 0) { S2 = ptShift(map, MT.time, hs * 2); for (i = 0; i < S2.length; i++) S2[i] *= sr; pad = Math.max(0, Math.ceil(S2[S2.length - 1])); } }
     var sAt = function (p) { var q = p / sh1, k0 = Math.floor(q); if (k0 >= S2.length - 1) return S2[S2.length - 1]; return S2[k0] + (S2[k0 + 1] - S2[k0]) * (q - k0); };
@@ -10995,7 +10999,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
     /* what every line shares beyond 1.5 s is a different starting point, not bad timing */
     var al = []; for (u = 0; u < nu; u++) if (sh[u] === sh[u]) al.push(sh[u]); al.sort(function (x, y) { return x - y; }); var mdS = al.length ? Math.round(al[al.length >> 1]) : 0; if (Math.abs(mdS) * h > 1.5) { G += mdS; lagF += mdS; for (u = 0; u < nu; u++) sh[u] -= mdS; } al.forEach(function (x) { late += Math.abs(x - (Math.abs(mdS) * h > 1.5 ? mdS : 0)) * h; lateN++; });
-    var tgt = new Float32Array(cen.length).fill(NaN); L.forEach(function (g) { if (!g.ok) return; for (u = g.a * 2; u < g.b * 2 && u < cen.length; u++) { var q = Math.round((u / 2 + G + (sh[Math.min(g.b - 1, u >> 1)] || 0)) * 2), t = q >= 0 && q < R.note.length ? R.note[q] : -1; if (t > 0) { tgt[u] = t + K + g.oct + (K % 12 === 0 ? R.tun : 0); if (cen[u] > 0) { wrongN++; if (Math.abs(cen[u] - tgt[u]) > 0.6) wrong++; } } } });
+    var tgt = new Float32Array(cen.length).fill(NaN), bend = new Float32Array(cen.length).fill(NaN); L.forEach(function (g) { if (!g.ok) return; for (u = g.a * 2; u < g.b * 2 && u < cen.length; u++) { var q = Math.round((u / 2 + G + (sh[Math.min(g.b - 1, u >> 1)] || 0)) * 2), t = q >= 0 && q < R.note.length ? R.note[q] : -1; if (t > 0) { tgt[u] = t + K + g.oct + (K % 12 === 0 ? R.tun : 0); if (R.cen && R.cen[q] > 0 && Math.abs(R.cen[q] - R.tun - t) < 2) bend[u] = R.cen[q] - R.tun - t; if (cen[u] > 0) { wrongN++; if (Math.abs(cen[u] - tgt[u]) > 0.6) wrong++; } } } });
     /* a report on every short section (lines over 8 s are split at their quietest spot): where it is in both recordings, how late (s),
        how much of it is on another note, and how sharp or flat the rest is (cents) */
     var secs = [], all = [], lts = [], secPts = function (q) { var p = [], l = []; for (var u = q[0] * 2; u < q[1] * 2 && u < cen.length; u++) p.push({ t: u * hs, x: cen[u] > 0 && mid[u] > 0 ? mid[u] : null, r: tgt[u] === tgt[u] ? tgt[u] : null }); for (u = q[0] + 6; u < q[1]; u += 12) if (sh[u] === sh[u]) l.push([-sh[u] * h, 0.24]); return { p: p, l: l }; }; L.forEach(function (g) {
@@ -11006,7 +11010,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         S.sort(function (x, y) { return x - y; }); var Z = secPts(q); all = all.concat(Z.p); lts = lts.concat(Z.l); var Y = scoreTake(Z.p, { kind: "ref", oct: true, late: Z.l }); secs.push({ sco: Y && Y.score != null ? { score: Y.score, parts: Y.parts } : null, a: q[0] * h, b: q[1] * h, ra: (q[0] + G + (sh[q[0]] || 0)) * h, rb: (q[1] + G + (sh[q[1] - 1] || 0)) * h, late: S.length ? -S[S.length >> 1] * h : 0, wrong: no ? wr / no : 0, cents: cn ? ce / cn * 100 : 0 });
       });
     });
-    return { sh: sh, tgt: tgt, lag: lagF * h, L: L, on: U.on, K: K, info: { lines: L.length, miss: miss, late: lateN ? late / lateN : 0, wrong: wrongN ? wrong / wrongN : 0, key: K, bad: L.filter(function (g) { return !g.ok; }).map(function (g) { return [g.a * h, g.b * h]; }), secs: secs, sco: (function () { var Y = scoreTake(all, { kind: "ref", oct: true, late: lts }); return Y && Y.score != null ? { score: Y.score, parts: Y.parts } : null; })() } };
+    return { sh: sh, tgt: tgt, bend: bend, lag: lagF * h, L: L, on: U.on, K: K, info: { lines: L.length, miss: miss, late: lateN ? late / lateN : 0, wrong: wrongN ? wrong / wrongN : 0, key: K, bad: L.filter(function (g) { return !g.ok; }).map(function (g) { return [g.a * h, g.b * h]; }), secs: secs, sco: (function () { var Y = scoreTake(all, { kind: "ref", oct: true, late: lts }); return Y && Y.score != null ? { score: Y.score, parts: Y.parts } : null; })() } };
   }
   /* how much later (s) each 20 ms should come out: amt of the way to the original, never faster than double or slower than half speed */
   function ptShift(M, amt, h) {
@@ -11018,10 +11022,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return y;
   }
   /* the note to aim for, 10 ms at a time, in one sung stretch: the original's, changing where this singer changes note */
-  function ptAim(M, tg, A, B, cen, other) {
+  function ptAim(M, tg, A, B, cen, other, keep) {
     var n = B - A, t = M.tgt.subarray(A, B), u, v, j; for (u = 0; u < n; u++) tg[u] = t[u];
     for (u = 0; u < n;) { if (tg[u] === tg[u]) { u++; continue; } v = u; while (v < n && tg[v] !== tg[v]) v++; var pa = u ? tg[u - 1] : NaN, nx = v < n ? tg[v] : NaN; if (v - u <= 15) for (j = u; j < v; j++) tg[j] = pa !== pa ? nx : nx !== nx ? pa : j - u < (v - u) / 2 ? pa : nx; u = v; }
-    for (u = 1; u < n; u++) if (tg[u] !== tg[u - 1] && tg[u] === tg[u] && tg[u - 1] === tg[u - 1]) {
+    if (!keep) for (u = 1; u < n; u++) if (tg[u] !== tg[u - 1] && tg[u] === tg[u] && tg[u - 1] === tg[u - 1]) {
       var up = tg[u] - tg[u - 1], bv = 0.25, bi = -1; for (j = Math.max(3, u - 14); j <= Math.min(n - 4, u + 14); j++) { var d = (cen[A + j + 3] - cen[A + j - 3]) * (up > 0 ? 1 : -1) - Math.abs(j - u) * 0.01; if (d > bv) { bv = d; bi = j; } }
       if (bi < 0 || bi === u) continue; var x = tg[u], w = tg[u - 1]; if (bi < u) { for (j = u - 1; j >= bi && tg[j] === w; j--) tg[j] = x; } else { for (j = u; j < bi && tg[j] === x; j++) tg[j] = w; u = bi; }
     }
@@ -23268,9 +23272,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     else if (k === "pm.earBest") both(function (n) { A[n] = Math.max(+A[n] || 0, +B[n] || 0); }); else if (/^pm\.heat/.test(k)) both(function (n) { if (B[n] && A[n] && B[n][0] > A[n][0]) A[n] = B[n]; }); else if (k === "pm.daily") both(function (n) { if (B[n] && A[n] && (B[n].min || 0) > (A[n].min || 0)) A[n] = B[n]; });
     else if (k === "pm-lyrics" || k === "pm.maps" || guest && k === "pm.days") both(); else if (k === "pm.people") A = join(A, B, function (x) { return x && x.id; });
     else if (k === "pm.coach" && obj(A) && obj(B)) {
-      if (!(A.eh || []).length && !(A.db || []).length && !Object.keys(A.n || {}).length && !(A.fin || []).length && !A.finb && !(A.rcl || []).length && !Object.keys(A.rcr || {}).length && !Object.keys(A.rcu || {}).length) return b;
+      if (!(A.eh || []).length && !(A.db || []).length && !Object.keys(A.n || {}).length && !(A.fin || []).length && !A.finb && !(A.rcl || []).length && !Object.keys(A.rcr || {}).length && !Object.keys(A.rcu || {}).length && !Object.keys(A.tu || {}).length) return b;
       plMix(A, plClean(plOf(B, who || "old-backup")), DEV.id);
-      /* how much I like each recipe, and my own recipes: the newest one counts */ ["rcr", "rcu"].forEach(function (f) { if (!obj(B[f])) return; if (!obj(A[f])) A[f] = {}; Object.keys(B[f]).forEach(function (q) { if (obj(B[f][q]) && (!A[f][q] || (B[f][q].at || 0) > (A[f][q].at || 0))) A[f][q] = B[f][q]; }); }); if (obj(B.wkm) && (!obj(A.wkm) || B.wkm.w > A.wkm.w || B.wkm.w === A.wkm.w && B.wkm.at > A.wkm.at)) A.wkm = B.wkm;
+      /* how much I like each recipe, and my own recipes: the newest one counts */ ["rcr", "rcu"].forEach(function (f) { if (!obj(B[f])) return; if (!obj(A[f])) A[f] = {}; Object.keys(B[f]).forEach(function (q) { if (obj(B[f][q]) && (!A[f][q] || (B[f][q].at || 0) > (A[f][q].at || 0))) A[f][q] = B[f][q]; }); }); /* what touch-ups had to fix: one entry per recording, the newest one counts */ if (obj(B.tu)) { if (!obj(A.tu)) A.tu = {}; Object.keys(B.tu).forEach(function (q) { if (obj(B.tu[q]) && obj(B.tu[q].L) && (!A.tu[q] || (B.tu[q].at || 0) > (A.tu[q].at || 0))) A.tu[q] = B.tu[q]; }); Object.keys(A.tu).sort(function (x, y) { return A.tu[x].at - A.tu[y].at; }).slice(0, -20).forEach(function (q) { delete A.tu[q]; }); } if (obj(B.wkm) && (!obj(A.wkm) || B.wkm.w > A.wkm.w || B.wkm.w === A.wkm.w && B.wkm.at > A.wkm.at)) A.wkm = B.wkm;
       [["db", 20], ["rt", 20], ["tn", 1e3], ["notes", 60], ["wr", 300], ["pf", 60], ["sf", 300], ["cam", 60], ["pb", 60], ["lt", 60], ["rcl", 300]].forEach(function (q) { A[q[0]] = join(A[q[0]] || [], B[q[0]] || []).slice(-q[1]); });
       A.letters = join(A.letters || [], B.letters || [], function (x) { return x.wk; }).slice(-12); A.goals = join(A.goals || [], B.goals || [], function (x) { return x.key; }); 
       finMix(A, B); A.pw = A.pw || {}; Object.keys(B.pw || {}).forEach(function (n) { A.pw[n] = join(A.pw[n] || [], B.pw[n] || []).slice(-20); });
@@ -23593,7 +23597,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     mega: { n: "Megaphone", hp: 600, lo: 0, mf: 2200, mg: 10, hi: 0, lp: 4500, cr: 8, dr: 1, et: 0.09, ef: 0.1, eg: 0.14, rt: "small", rg: 0.1, tr: 0.47 },
     under: { n: "Underwater", hp: 40, lo: 3, mf: 500, mg: 2, hi: 0, lp: 800, cr: 3, wb: 2.4, rt: "dream", rg: 0.35, tr: 0.41 }
   };
-  var VF_TUNE = [["off", "Off"], ["light", "Light (just the worst notes)"], ["medium", "Medium"], ["strong", "Strong"], ["robot", "Robot (the famous autotune sound)"]];
+  var VF_TUNE = [["off", "Off"], ["light", "Light (just the worst notes)"], ["medium", "Medium"], ["strong", "Strong"], ["max", "Strongest (right on every note)"], ["robot", "Robot (the famous autotune sound)"]];
   /* automatic harmonies: scale steps from the lead, where they sit left to right */
   var VF_HARM = [[2, "Third above", -45], [4, "Fifth above", 45], [-2, "Third below", 35], [-3, "Fourth below", -35], [5, "Sixth above", 60], [7, "Octave above", -60], [-7, "Octave below", 0]];
   /* movement; voice size (how the voice is made smaller or bigger, the notes stay); moments that lead into a line */
@@ -23623,7 +23627,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function vfAt(T) { var S = vfSrc(T); return (S ? vfAt(S) + 0.014 : (T.at || 0) + (T.mlag && vfMatch(T) ? T.mlag : 0)) + (T.nudge || 0) / 1000; }
   /* matching to an original (another track, usually a silent "guide"): on, and with that track still here? Harmonies follow
      their lead's. While a line is being fixed, that track plays as it was sung */
-  function vfMatch(T) { var S = vfSrc(T) || T, m = S.match; if (!m || m.off || VF.hold === S || (VF.fix && VF.fix.T === S)) return null; var R = VF.tracks.filter(function (x) { return x.id === m.ref; })[0]; return R && R !== S ? { R: R, time: m.time / 100, notes: m.notes / 100, off: (S.at || 0) - (R.at || 0) - (R.nudge || 0) / 1000 } : null; }
+  function vfMatch(T) { var S = vfSrc(T) || T, m = S.match; if (!m || m.off || VF.hold === S || (VF.fix && VF.fix.T === S)) return null; var R = VF.tracks.filter(function (x) { return x.id === m.ref; })[0]; return R && R !== S ? { R: R, time: m.time / 100, notes: m.notes / 100, tight: (m.tight || 0) / 100, off: (S.at || 0) - (R.at || 0) - (R.nudge || 0) / 1000 } : null; }
   function vfKids(T) { return VF.tracks.filter(function (x) { return x.src === T.id; }); }
   function vfEnd() { var d = vfDur(), b = VF.trim.b; return b != null && b < d ? b : d; }
 
@@ -23783,7 +23787,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function vfPut(vals) { return bkPut("pitchy-vocal", "kv", vals); }
   function vfGet(k) { return bkDb("pitchy-vocal", "kv").then(function (db) { return new Promise(function (res, rej) { var r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = function () { db.close(); res(r.result); }; r.onerror = function () { db.close(); rej(r.error); }; }); }); }
   function vfDel(ks) { return bkDb("pitchy-vocal", "kv").then(function (db) { return new Promise(function (res) { var tx = db.transaction("kv", "readwrite"); ks.forEach(function (k) { tx.objectStore("kv").delete(k); }); tx.oncomplete = tx.onerror = function () { db.close(); res(); }; }); }).then(null, function () {}); }
-  var VF_KEEP = ["id", "name", "kind", "vol", "pan", "mute", "fx", "amt", "tune", "clean", "at", "nudge", "dur", "info", "infoKey", "harm", "src", "rev", "recd", "fixed", "match", "mlag", "minfo", "guide", "form", "mv", "parts", "voc", "chd", "chf", "fxs"];
+  var VF_KEEP = ["id", "name", "kind", "vol", "pan", "mute", "fx", "amt", "tune", "clean", "at", "nudge", "dur", "info", "infoKey", "harm", "src", "rev", "recd", "fixed", "match", "mlag", "minfo", "guide", "form", "mv", "parts", "voc", "chd", "chf", "fxs", "lvs", "nts", "nome"];
   function vfMeta(T) { [T].concat(T.parts || []).forEach(function (x) { if (/^my:/.test(x.fx)) x.fxs = vfP(x); }); var o = {}; VF_KEEP.forEach(function (k) { if (T[k] !== undefined) o[k] = T[k]; }); return o; }
   function vfProj() { return { id: VF.mid || (VF.mid = vfNewId("m")), name: VF.mname || "", date: Date.now(), key: VF.key, trim: VF.trim, beat: VF.beat, duck: VF.duck, fin: VF.fin, cov: VF.cov, tracks: VF.tracks.map(vfMeta) }; }
   function vfNewId(c) { return c + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -23800,7 +23804,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* ---------- undo: the mix's settings after each change. Sound stays on the device for as long as undo might need it ---------- */
   function vfuSnap() { return JSON.stringify({ key: VF.key, trim: VF.trim, beat: VF.beat, duck: VF.duck, fin: VF.fin, tracks: VF.tracks.map(vfMeta) }); }
   /* what counts as a change: not what the app worked out by itself, and not switching a track on and off to listen */
-  function vfuKey(p) { return JSON.stringify({ key: p.key, trim: p.trim, beat: p.beat, duck: p.duck, fin: p.fin || "", tracks: p.tracks.map(function (T) { var o = Object.assign({}, T, { info: 0, infoKey: 0, minfo: 0, mlag: 0, dur: 0, mute: 0, fxs: 0, chd: 0 }); if (o.match) o.match = [o.match.ref, o.match.time, o.match.notes]; else o.match = 0; ["parts", "form", "mv", "nudge", "fixed", "rev", "src"].forEach(function (k) { if (!o[k] || o[k].length === 0) delete o[k]; }); return o; }) }); }
+  function vfuKey(p) { return JSON.stringify({ key: p.key, trim: p.trim, beat: p.beat, duck: p.duck, fin: p.fin || "", tracks: p.tracks.map(function (T) { var o = Object.assign({}, T, { info: 0, infoKey: 0, minfo: 0, mlag: 0, lvs: 0, nts: 0, nome: 0, dur: 0, mute: 0, fxs: 0, chd: 0 }); if (o.match) o.match = [o.match.ref, o.match.time, o.match.notes]; else o.match = 0; ["parts", "form", "mv", "nudge", "fixed", "rev", "src"].forEach(function (k) { if (!o[k] || o[k].length === 0) delete o[k]; }); return o; }) }); }
   var VFU_N = { vol: "the volume of", pan: "left / right of", fx: "the effect on", amt: "the effect amount on", tune: "the pitch touch-up on", clean: "the clean-up of", nudge: "the timing of", harm: "the harmony of", match: "the matching of", form: "the voice size of", mv: "the movement on", parts: "effects on parts of", name: "the name of", kind: "the type of", fixed: "the fixed line on", rev: "the fixed line on", chf: "the chords of" };
   function vfuWhat(a, b) {
     var ia = a.tracks.map(function (T) { return T.id; }), ib = b.tracks.map(function (T) { return T.id; }), add = b.tracks.filter(function (T) { return ia.indexOf(T.id) < 0; }), gone = a.tracks.filter(function (T) { return ib.indexOf(T.id) < 0; }), i, k;
@@ -23910,13 +23914,67 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function vfpStat() {
     var T = vfpT(), D = T && PIT.d[T.id]; if (!D || !D.raw) { vfpUI(); return; } var A = vfpAt(T), O = D.orig, n = 0, a = 0, b = 0, t, x, y, z, i, h, dif = [], fold = function (d) { return Math.abs(d - 12 * Math.round(d / 12)); };
     if (O) { for (t = O.at; t < O.at + O.cen.length * O.hs; t += 0.05) if ((z = vfpP(O, O.at, t)) > 0 && (y = vfpP(D.fit, A.fit, t)) > 0) dif.push(y - z - O.key); dif.sort(function (p, q) { return p - q; }); O.sh = O.key + 12 * Math.round((dif[dif.length >> 1] || 0) / 12); }
-    var end = Math.max(A.raw + D.raw.cen.length * D.raw.hs, D.fit ? A.fit + D.fit.cen.length * D.fit.hs : 0), B = [], bl = Math.ceil(end / 0.5); for (i = 0; i < bl; i++) B.push(0);
-    if (O) for (t = O.at; t < O.at + O.cen.length * O.hs; t += 0.02) { if (!((z = vfpP(O, O.at, t)) > 0)) continue; n++; if ((x = vfpP(D.raw, A.fit, t)) > 0 && fold(x - z - O.sh) < 0.35) a++; if ((y = vfpP(D.fit, A.fit, t)) > 0 && fold(y - z - O.sh) < 0.35) b++; }
+    var gp = 0, end = Math.max(A.raw + D.raw.cen.length * D.raw.hs, D.fit ? A.fit + D.fit.cen.length * D.fit.hs : 0), B = [], bl = Math.ceil(end / 0.5); for (i = 0; i < bl; i++) B.push(0);
+    if (O) for (t = O.at; t < O.at + O.cen.length * O.hs; t += 0.02) { if (!((z = vfpP(O, O.at, t)) > 0)) continue; n++; if ((x = vfpP(D.raw, A.fit, t)) > 0 && fold(x - z - O.sh) < 0.35) a++; if ((y = vfpP(D.fit, A.fit, t)) > 0) { if (fold(y - z - O.sh) < 0.35) b++; } else gp++; }
     else { var na = 0, nb = 0; for (t = 0; t < end; t += 0.02) { if ((x = vfpP(D.raw, A.raw, t)) > 0) { na++; if (Math.abs(x - Math.round(x)) < 0.25) a++; } if ((y = vfpP(D.fit, A.fit, t)) > 0) { nb++; if (Math.abs(y - Math.round(y)) < 0.25) b++; } } n = na; b = nb ? b * na / nb : 0; }
     /* how far the voice was moved, every half second */
     if (D.fit) for (i = 0; i < bl; i++) { h = 0; for (t = i * 0.5; t < i * 0.5 + 0.5; t += 0.02) { x = vfpP(D.raw, A.fit, t); y = vfpP(D.fit, A.fit, t); if (x > 0 && y > 0) h += Math.min(2, Math.abs(x - y)); } B[i] = h / 25; }
-    D.big = B; D.st = n ? { a: Math.round(100 * a / n), b: Math.round(100 * b / n), o: !!O } : null; vfpUI();
+    D.big = B; D.st = n ? { a: Math.round(100 * a / n), b: Math.round(100 * b / n), o: !!O, g: Math.round(100 * gp / n) } : null; if (D.st && D.st.o && D.fk === vfKey(T)) vfLvSet(T, D.fk, D.st); vfpUI();
   }
+  /* ---------- how strongly to match: four strengths, each with the share of the original's notes it reaches ---------- */
+  var VF_LV = [["Gentle", 50, 50, 0], ["Natural", 85, 80, 0], ["Strong", 100, 100, 0], ["Closest", 100, 100, 60]];
+  function vfLvIs(m, q) { return m.time === q[1] && m.notes === q[2] && (m.tight || 0) === q[3]; }
+  function vfLvT(T, q) { return Object.assign({}, T, { tmp: 1, buf: null, bufKey: null, alt: null, mk: null, match: { ref: T.match.ref, time: q[1], notes: q[2], tight: q[3] } }); }
+  function vfLvSet(T, k, s) { var O = T.lvs = T.lvs || {}, was = JSON.stringify(O[k]); delete O[k]; O[k] = [s.a, s.b, s.g || 0]; var K = Object.keys(O); if (K.length > 12) delete O[K[0]]; if (was !== JSON.stringify(O[k])) { vfSave(); vfLvDraw(T); } }
+  function vfLvDraw(T) {
+    var h = document.querySelector('[data-lv="' + T.id + '"]'); if (!h || !T.match) return; h.innerHTML = ""; var A = T.lvs || {}, all = true, cur = A[vfKey(T)] || null;
+    VF_LV.forEach(function (q, i) {
+      var r = A[vfKey(vfLvT(T, q))], on = vfLvIs(T.match, q), b = mk("button", "display:block;width:100%;min-height:44px;padding:6px 10px;text-align:left;border:" + (on ? "2px solid var(--accent)" : "1px solid var(--line)")); if (!r) all = false; b.type = "button"; b.className = "ghost vf-lv"; b.setAttribute("data-k", "lv" + i + T.id); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", q[0] + (r ? ": on the original's notes " + r[1] + "% of the time, from " + r[0] + "%" : "") + (on ? ", picked" : ""));
+      lvBar(b, (on ? "✓ " : "") + q[0], r ? r[1] : 0, null, r ? r[1] + "%" : "tap", r ? { was: r[0] } : null); b.disabled = !!VF.rec || VF.busy; b.addEventListener("click", function () { if (VF.rec || VF.busy) return; T.match.time = q[1]; T.match.notes = q[2]; T.match.tight = q[3]; T.match.off = false; vfAgain(); vfCards(); if (!VF.playing) vfPlay(); }); h.appendChild(b);
+    });
+    var any = cur || VF_LV.map(function (q) { return A[vfKey(vfLvT(T, q))]; }).filter(Boolean)[0];
+    smallP(h, any ? "How much of the time you're on the original's notes. The thin line is you before matching (" + any[0] + "%)." + (any[2] >= 4 ? " About " + any[2] + "% of the original has no singing from you (skipped words, shorter notes), and no touch-up can fill that in." : "") : "Tap a strength to hear it. The stronger it is, the closer it gets, and the more it can sound like autotune.", "margin:0");
+    if (!all) { var g = mkBtn("📊 Score all four", function () { vfLvAll(T); }); g.disabled = VF.busy || !!VF.rec; h.appendChild(g); }
+  }
+  /* tries every strength once and measures each one, without changing what's picked */
+  function vfLvAll(T) {
+    if (VF.busy || VF.rec || !vfMatch(T)) return Promise.resolve(); vfStop(); VF.busy = true; var me = ++VF.run, M = vfMatch(T), todo = VF_LV.filter(function (q) { return !(T.lvs || {})[vfKey(vfLvT(T, q))]; }), n = todo.length + 1, at = 0, nm = "your take", say = function (f) { if (me === VF.run) progSay($("vf-msg"), "Trying " + nm + "…", (at + f) / n); }, D = {}, bad = false; vfCards();
+    var line = function (b, a, w) { return vcRun({ fn: "ref", sr: b.sampleRate, V: vcMono(b), a4: a4 }, function (f) { say(a + w * f); }).then(function (d) { return { cen: d.cen, hs: d.hs }; }); }, P0 = PIT.d[T.id], rk = (T.rev || 0) + "|" + a4;
+    return (P0 && P0.raw && P0.rk === rk ? Promise.resolve(P0.raw) : vfRaw(T).then(audioToBuffer).then(function (b) { return line(b, 0, 0.5); })).then(function (x) { D.raw = x; return vfRef(M.R, function (f) { say(0.5 + f); }); }).then(function (o) {
+      return todo.reduce(function (p, q, i) { return p.then(function () {
+        if (me !== VF.run || mode !== "vfx" || bad) return; at = i + 1; nm = q[0]; var X = vfLvT(T, q), k = vfKey(X);
+        return vfMake(X, function (f) { say(f * 0.6); }).then(function (b) { if (X.minfo && X.minfo.no) { bad = true; return; } return line(b, 0.6, 0.4).then(function (f) { var s = vfpCount(D.raw, f, { cen: o.cen, hs: o.hs, at: vfAt(M.R), key: X.minfo ? X.minfo.key || 0 : 0 }, (T.at || 0) + (T.nudge || 0) / 1000 + (X.mlag || 0)); if (s) vfLvSet(T, k, s); }); });
+      }); }, Promise.resolve());
+    }).then(function () { VF.busy = false; if (me === VF.run) vfMsg(bad ? "These two don't sound like the same song, so there's nothing to score." : "Done. Tap a strength to hear it."); vfCards(); vfTime(); }, function () { VF.busy = false; if (me === VF.run) vfMsg("Couldn't score them. Try again."); vfCards(); });
+  }
+  /* the same count as the chart's: how much of the original's singing each version is on the right note for */
+  function vfpCount(raw, fit, O, at) {
+    var dif = [], t, x, y, z, n = 0, a = 0, b = 0, g = 0, end = O.at + O.cen.length * O.hs, fold = function (d) { return Math.abs(d - 12 * Math.round(d / 12)); }; for (t = O.at; t < end; t += 0.05) if ((z = vfpP(O, O.at, t)) > 0 && (y = vfpP(fit, at, t)) > 0) dif.push(y - z - O.key); dif.sort(function (p, q) { return p - q; }); var sh = O.key + 12 * Math.round((dif[dif.length >> 1] || 0) / 12);
+    for (t = O.at; t < end; t += 0.02) { if (!((z = vfpP(O, O.at, t)) > 0)) continue; n++; if ((x = vfpP(raw, at, t)) > 0 && fold(x - z - sh) < 0.35) a++; if ((y = vfpP(fit, at, t)) > 0) { if (fold(y - z - sh) < 0.35) b++; } else g++; } return n ? { a: Math.round(100 * a / n), b: Math.round(100 * b / n), g: Math.round(100 * g / n) } : null;
+  }
+  /* ---------- what the touch-up had to fix, for the coach ----------
+     Per track: every note, as it was sung (never after the touch-up): [seconds, seconds over 25 cents off, seconds on another note, how sharp or flat].
+     One entry per recording, so trying many settings never counts twice. */
+  function tuSend(T) {
+    var U = CO.tu = CO.tu || {}, N = T.nts, was = U[T.id]; if (T.nome || !N || !Object.keys(N.L).length) return; var J = JSON.stringify(N.L); if (Object.keys(U).some(function (k) { return k !== T.id && JSON.stringify(U[k].L) === J; })) return;   /* the same recording in a copied mix */
+    if (was && was.r === N.r && was.m && !N.m) return;
+    U[T.id] = { at: was && was.r === N.r ? was.at : Date.now(), n: T.name, r: N.r, m: N.m, sc: N.sc, L: N.L }; var K = Object.keys(U).sort(function (a, b) { return U[a].at - U[b].at; }); while (K.length > 20) delete U[K.shift()]; coSave();
+  }
+  function tuShare(x) { var s = 0, o = 0; Object.keys(x.L).forEach(function (k) { s += x.L[k][0]; o += x.L[k][1]; }); return s ? Math.round(100 * (1 - o / s)) : 0; }
+  function tuList() { var U = CO.tu || {}; return Object.keys(U).map(function (k) { return U[k]; }).filter(function (x) { return x && x.L; }).sort(function (a, b) { return a.at - b.at; }); }
+  /* the notes that needed the most help, over the newest 10 recordings */
+  function tuNotes(only) {
+    var S = {}; (only || tuList().slice(-10)).forEach(function (x) { Object.keys(x.L).forEach(function (k) { var t = x.L[k], y = S[k] = S[k] || { m: +k, s: 0, o: 0, w: 0, c: 0, cs: 0 }; y.s += t[0]; y.o += t[1]; if (x.m) y.w += t[2]; var h = Math.max(0, t[0] - t[2]); y.c += t[3] * h; y.cs += h; }); });
+    return Object.keys(S).map(function (k) { var y = S[k]; y.c = y.cs ? y.c / y.cs : 0; y.p = Math.round(100 * y.o / y.s); return y; }).filter(function (y) { return y.s >= 1 && y.o / y.s >= 0.35; }).sort(function (a, b) { return b.o - a.o; });
+  }
+  function tuKind(y) { return y.w > y.o * 0.5 ? "often on another note" : y.c <= -12 ? "usually flat (" + Math.round(-y.c) + "¢)" : y.c >= 12 ? "usually sharp (" + Math.round(y.c) + "¢)" : "sometimes sharp, sometimes flat"; }
+  function tuBox(h) {
+    var L = tuList(); if (!L.length) return; var N = tuNotes().slice(0, 5), b = mk("div", CO_BOX); b.id = "tu-box"; b.appendChild(mk("b", "", "🎯 What your touch-ups had to fix"));
+    if (!N.length) smallP(b, "No note needed much help. Nice singing!"); else { smallP(b, "Notes that were off most in Vocal studio, before any touch-up. Tap one to practice it."); N.forEach(function (y) { var r = mk("button", "display:block;width:100%;min-height:44px;padding:6px 10px;text-align:left"); r.type = "button"; r.className = "ghost tu-n"; r.setAttribute("aria-label", "Practice " + noteLabel(y.m) + ", off " + y.p + "% of the time, " + tuKind(y)); lvBar(r, noteLabel(y.m), y.p, null, y.p + "% off"); r.appendChild(mk("span", "font-size:12.5px;color:var(--muted)", tuKind(y))); r.addEventListener("click", function () { coGo("Long tone", y.m, true); }); b.appendChild(r); }); }
+    if (L.length > 1) { b.appendChild(mk("b", "font-size:14px;margin-top:4px", "In tune before the touch-up")); L.slice(-6).forEach(function (x) { var v = tuShare(x); lvBar(b, x.n + " · " + new Date(x.at).toLocaleDateString(undefined, { month: "short", day: "numeric" }), v, null, v + "%"); }); }
+    smallP(b, "This is your own singing. The touched-up version never counts toward your scores.", "opacity:.8"); h.appendChild(b);
+  }
+  function tuReport() { var L = tuList(); if (!L.length) return []; var N = tuNotes().slice(0, 5); return ["- Pitch touch-up in Vocal studio (measured on my own singing, before the touch-up): " + L.slice(-4).map(function (x) { return "“" + x.n + "” (" + dKey(new Date(x.at)) + ") " + tuShare(x) + "% in tune"; }).join("; ") + "." + (N.length ? " Notes that needed the most fixing: " + N.map(function (y) { return noteLabel(y.m) + " off " + y.p + "%, " + tuKind(y); }).join("; ") + "." : "")]; }
   function vfpUI() {
     var box = $("vf-pit"), T = vfpT(), L = vfpList(); box.hidden = !T; if (!T) return; var D = PIT.d[T.id] || {}, S = D.st, w = $("vfp-who"), mv = vfpMoves(T); if (!box.open) { $("vfp-sum").textContent = T.match ? "you, matched, and the original" : "before and after"; return; }
     $("vfp-whow").hidden = L.length < 2; w.innerHTML = ""; L.forEach(function (x) { var o = document.createElement("option"); o.value = x.id; o.textContent = x.name; w.appendChild(o); }); w.value = T.id;
@@ -23957,7 +24015,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* what a voice's cleaned and tuned copy was made with; music and untouched voices need no copy */
   function vfKey(T) {
     var c = T.clean || "off", t = T.tune || "off", S = vfSrc(T), rev = (S || T).rev || 0, M = vfVoice(T) ? vfMatch(T) : null; if (!vfVoice(T) || (c === "off" && t === "off" && !T.harm && !M && !T.form && !T.voc)) return "";
-    return (M ? "4|" : "2|") + c + "|" + t + (t === "off" && !T.harm ? "" : "|" + VF.key + "|" + a4) + (T.harm ? "|h" + T.harm : "") + (rev ? "|r" + rev : "") + (M ? "|m" + [M.R.id, M.R.rev || 0, M.time, M.notes, Math.round(M.off * 1000), a4].join(",") : "") + (T.form ? "|f" + T.form : "") + (T.voc ? "|v1," + a4 + (T.chd ? JSON.stringify(T.chd) : VF.key) : "");
+    return (M ? "4|" : "2|") + c + "|" + t + (t === "off" && !T.harm ? "" : "|" + VF.key + "|" + a4) + (T.harm ? "|h" + T.harm : "") + (rev ? "|r" + rev : "") + (M ? "|m" + [M.R.id, M.R.rev || 0, M.time, M.notes, Math.round(M.off * 1000), a4].concat(M.tight ? ["b" + M.tight] : []).join(",") : "") + (T.form ? "|f" + T.form : "") + (T.voc ? "|v1," + a4 + (T.chd ? JSON.stringify(T.chd) : VF.key) : "");
   }
   /* the sound to play for a track, made (or fetched) when needed */
   function vfBuf(T, prog) {
@@ -23982,10 +24040,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var S = vfSrc(T) || T, M = vfMatch(T), tn = (T.tune || "off") !== "off" || T.harm || M || T.form || T.voc, keys = VF.key === "auto" ? null : VF.key === "any" ? new Array(12).fill(1) : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (pc) { return [0, 2, 4, 5, 7, 9, 11].indexOf((pc - VF.key + 12) % 12) >= 0 ? 1 : 0; });
     return (M ? vfRef(M.R, prog) : Promise.resolve(null)).then(function (rf) {
       /* a harmony, or the same voice with another setting, starts from what the worker already has */
-      var job = { vk: S.id + "|" + (S.rev || 0) + "|" + (T.clean || "off"), clean: T.clean || "off", a4: a4 }; if (tn) Object.assign(job, { fn: "tune", ref: rf, rk: M ? [M.R.id, M.R.rev || 0, M.off].join("|") : "", match: M ? { time: M.time, notes: M.notes } : null, off: M ? M.off : 0, amt: T.tune || "off", keys: keys, harm: T.harm || 0, root: typeof VF.key === "number" ? VF.key : null, form: +T.form || 0 }, T.voc ? { voc: 1, want: 1, chd: T.chd || null } : {});
+      var job = { vk: S.id + "|" + (S.rev || 0) + "|" + (T.clean || "off"), clean: T.clean || "off", a4: a4 }; if (tn) Object.assign(job, { fn: "tune", ref: rf, rk: M ? [M.R.id, M.R.rev || 0, M.off].join("|") : "", match: M ? { time: M.time, notes: M.notes, tight: M.tight } : null, off: M ? M.off : 0, amt: T.tune || "off", keys: keys, harm: T.harm || 0, root: typeof VF.key === "number" ? VF.key : null, form: +T.form || 0 }, T.voc ? { voc: 1, want: 1, chd: T.chd || null } : {});
       return vcSame(job, function () { return vfRaw(T).then(audioToBuffer).then(function (b) { return { sr: b.sampleRate, V: vcMono(b) }; }); }, prog);
     }).then(function (r) {
-      if (tn) { T.info = Math.round(r.off); T.infoKey = r.key; if (M && !T.src) { T.minfo = r.info; T.mlag = r.lag; } }
+      if (tn) { T.info = Math.round(r.off); T.infoKey = r.key; if (M && !T.src) { T.minfo = r.info; T.mlag = r.lag; } if (!T.tmp && !T.src && !T.harm && !T.voc && (M || T.tune !== "off") && r.nts && !(r.info && r.info.no) && vfKey(T) === k) { T.nts = { r: T.rev || 0, m: M ? 1 : 0, L: r.nts, sc: M && r.info && r.info.sco ? r.info.sco.score : null }; tuSend(T); } }
       var o = ac.createBuffer(1, r.v.length, r.sr); o.copyToChannel(r.v, 0); keep(o); vfSave();
       if (T.tmp) return o; var v = {}; v["p:" + T.id] = { key: k, blob: new Blob([r.wav], { type: "audio/wav" }) }; vfPut(v).then(null, function () {}); return o;
     });
@@ -24154,13 +24212,14 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     });
     l.appendChild(s); U.row([l]); if (!m || !vfMatch(T) && !m.off) return;
     var pct = function (v) { return v ? v + "%" : "off"; }, sl = function (lab, k) { return U.slide(lab, k, 0, 100, 5, pct, vfAgain, m); };
-    U.row([sl("Timing", "time"), sl("Notes", "notes")]);
+    if (m.tight == null) m.tight = 0; var lh = U.el("div", "display:flex;flex-direction:column;gap:6px"); lh.setAttribute("data-lv", T.id); d.appendChild(lh); setTimeout(function () { vfLvDraw(T); }, 0);
+    U.row([sl("Timing", "time"), sl("Notes", "notes"), sl("Slides and bends like theirs", "tight")]);
     var I = T.minfo, tx = ""; if (I && T.buf && T.bufKey === vfKey(T)) tx = I.no ? "These two don't sound like the same song, so nothing was changed." : "Matched " + (I.lines - I.miss) + " of " + I.lines + (I.lines === 1 ? " line" : " lines") + ". You were " + (I.late < 0.03 ? "right on time" : I.late.toFixed(2) + " s off") + " on average, with " + (I.wrong < 0.02 ? "almost no wrong notes" : Math.round(I.wrong * 100) + "% on another note") + "." + (I.key ? " Kept in your own key (" + Math.abs(I.key) + (Math.abs(I.key) === 1 ? " half step " : " half steps ") + (I.key > 0 ? "above" : "below") + " theirs)." : "") + (I.miss ? " Left alone, because I couldn't find it in the original: " + I.bad.slice(0, 4).map(function (b) { return fmt(b[0] + vfAt(T)); }).join(", ") + (I.bad.length > 4 ? "…" : "") + "." : "");
     if (m.off) tx = "You're hearing your voice before matching."; if (tx) { var p = U.el("div", "margin:0", tx); p.className = "small"; d.appendChild(p); }
     var b = U.btn(m.off ? "Hear it matched" : "Hear it before matching", function () { if (VF.rec) return; m.off = !m.off; vfSave(); vfCards(); vfTime(); if (VF.playing) vfAgain(); else vfPlay(); }), cb = U.btn("🔍 Compare line by line", function () { vfcOpen(T); }); U.row([cb, b]);
   }
   function vfMatchTo(T, ref) {
-    T.match = { ref: ref, time: T.match ? T.match.time : 85, notes: T.match ? T.match.notes : 80 }; T.mlag = 0; vfSave(); vfUI(); if (VF.playing) { vfAgain(); return Promise.resolve(); }
+    T.match = { ref: ref, time: T.match ? T.match.time : 85, notes: T.match ? T.match.notes : 80, tight: T.match ? T.match.tight || 0 : 0 }; T.mlag = 0; vfSave(); vfUI(); if (VF.playing) { vfAgain(); return Promise.resolve(); }
     if (VF.busy) return Promise.resolve(); VF.busy = true; var me = ++VF.run;
     return vfReady(VF.tracks).then(function () { VF.busy = false; if (me !== VF.run || mode !== "vfx") return; vfUI(); if (prefs.vfPit !== 0) $("vf-pit").open = true; if (T.minfo && T.buf) vfMsg(T.minfo.no ? "These two don't sound like the same song, so nothing was changed. Check that you picked the right original." : "Matched. Tap Play. For 🔍 Compare line by line, open 🎯 Pitch on the " + T.name + " card."); }, function () { VF.busy = false; });
   }
@@ -24442,6 +24501,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
           if (T.voc) { var vp = el("div", "margin:0", "The choir sings the chords you pick above, so there's no pitch to touch up."); vp.className = "small"; d.appendChild(vp); } else row([pick("Pitch touch-up", "tune", VF_TUNE, function () { vfAgain(); vfCards(); })]);
           if (T.harm && T.buf && T.infoKey != null && VF.key === "auto") { var p3 = el("div", "margin:0", T.infoKey >= 0 ? "Key it heard: " + vfKeyName(T.infoKey) + "." : "The key isn't clear in this one. If the harmony sounds wrong, pick the key below."); p3.className = "small"; d.appendChild(p3); }
           else if (!T.voc && T.tune !== "off" && T.buf && T.bufKey === vfKey(T) && T.info != null) { var p = el("div", "margin:0", "You were " + T.info + "¢ off on average (100¢ is one half step)." + (VF.key === "auto" ? T.infoKey >= 0 ? " Key it heard: " + vfKeyName(T.infoKey) + "." : " It couldn't tell the key, so it used the nearest note." : "")); p.className = "small"; d.appendChild(p); }
+          if (!T.harm && !T.voc && (T.tune !== "off" || T.match)) {
+            var ml = el("label", "margin:0;font-size:13.5px"), mc = document.createElement("input"), my = CO.tu && CO.tu[T.id] ? tuNotes([CO.tu[T.id]]).slice(0, 3) : []; ml.className = "check"; mc.type = "checkbox"; mc.checked = !T.nome; mc.setAttribute("data-k", "tu" + ti); mc.addEventListener("change", function () { T.nome = this.checked ? undefined : 1; if (T.nome) { if (CO.tu) delete CO.tu[T.id]; coSave(); } else tuSend(T); vfSave(); vfCards(); }); ml.appendChild(mc); ml.appendChild(document.createTextNode(" This is my voice: tell my coach which notes needed fixing")); d.appendChild(ml);
+            if (my.length && !T.nome) { var mp = el("div", "margin:0", "Your coach will work on " + my.map(function (y) { return noteLabel(y.m) + " (" + tuKind(y) + ")"; }).join(", ") + "."); mp.className = "small"; d.appendChild(mp); }
+          }
           if (!T.harm && !T.voc) {
             var hs = el("select", ""); hs.setAttribute("aria-label", "Make a harmony from " + T.name); [["", "＋ Make a harmony…"], ["all", "Choir: third, fifth and low octave"], ["robot", "🤖 Robot choir (your words, the song's chords)"]].concat(VF_HARM.map(function (h) { return [h[0], h[1]]; })).forEach(function (o) { var p = document.createElement("option"); p.value = o[0]; p.textContent = o[1]; hs.appendChild(p); }); hs.setAttribute("data-k", "mk" + ti);
           hs.addEventListener("change", function () { var v = this.value; this.value = ""; if (v === "robot") vfRobot(T); else if (v) vfHarm(T, v === "all" ? [2, 4, -7] : [+v]); }); var hl = el("label", "flex:1 1 150px;min-width:0"); hl.className = "fld"; hl.appendChild(document.createTextNode("Automatic harmony")); hl.appendChild(hs);
@@ -25238,8 +25301,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       if (p) { var m = Math.round(p.m + f.sh), q = V && V.st.filter(function (x) { return x.m === m; })[0]; if (big) sc += 20 * clamp(p.b / 0.45, 0, 1) + 10 * (q ? q.acc : 0.4); W.push("🔥 " + (p.b >= 0.3 ? "It builds to a big moment" : "Its strongest moment is") + " on " + noteLabel(m) + (q && q.acc >= 0.7 ? ", one of your solid notes." : q ? ", a note you're still building (" + Math.round(q.acc * 100) + "%)." : ".")); } else if (big) sc += 12; return { k: k, n: s.n, sc: sc, why: W };
     }).sort(function (a, b) { return b.sc - a.sc; });
   }
-  function vpReport() { var L = [], V = vpNow(), C = cvLive().slice(-1)[0]; if (V) L.push("- My vocal profile: " + vpLines(V).slice(0, 7).map(function (x) { return x[1]; }).join(" ")); L = L.concat(vkReport().concat(spReport(), hlReport(), ezReport(), pbReport(), rcpReport(), bhReport(), stReport(), gpReport(), csReport(), kgReport(), ssnReport())); L.push("- Voice battery (rough guess): " + vbLevel() + "%"); if (C) { var x = cvNext(C); if (x) L.push("- Cover I'm working on: “" + C.n + "”, next step: " + x.n + ". " + x.t); } var k = Object.keys(CO.own).length; if (song.track && ownL().length) L.push("- Parts of this song I change on purpose: " + ownL().map(function (o) { return fmt(o.a) + " to " + fmt(o.b); }).join(", ")); return L; }
-  function vpTop(h) { ssnBox(h); vbBox(h); var hd = bhDue().filter(function (n) { return lyAll()[n]; }); if (hd.length) { var hb = mk("div", CO_BOX); hb.id = "bh-over"; hb.appendChild(mk("b", "", "🧠 Time to sing “" + hd[0] + "” from memory again")); smallP(hb, "A quick round now helps it stick."); hb.appendChild(mkBtn("Open By heart", function () { BH.pick = hd[0]; coTab("heart"); })); h.appendChild(hb); } var C = cvLive().slice(-1)[0], x = C && cvNext(C); if (x) { var b = mk("div", CO_BOX); b.id = "cv-over"; b.appendChild(mk("b", "", "🎬 “" + C.n + "”, next: " + x.n)); smallP(b, x.t); b.appendChild(mkBtn("See the path", function () { coTab("cover"); })); h.appendChild(b); } }
+  function vpReport() { var L = [], V = vpNow(), C = cvLive().slice(-1)[0]; if (V) L.push("- My vocal profile: " + vpLines(V).slice(0, 7).map(function (x) { return x[1]; }).join(" ")); L = L.concat(vkReport().concat(spReport(), hlReport(), ezReport(), pbReport(), rcpReport(), tuReport(), bhReport(), stReport(), gpReport(), csReport(), kgReport(), ssnReport())); L.push("- Voice battery (rough guess): " + vbLevel() + "%"); if (C) { var x = cvNext(C); if (x) L.push("- Cover I'm working on: “" + C.n + "”, next step: " + x.n + ". " + x.t); } var k = Object.keys(CO.own).length; if (song.track && ownL().length) L.push("- Parts of this song I change on purpose: " + ownL().map(function (o) { return fmt(o.a) + " to " + fmt(o.b); }).join(", ")); return L; }
+  function vpTop(h) { ssnBox(h); vbBox(h); tuBox(h); var hd = bhDue().filter(function (n) { return lyAll()[n]; }); if (hd.length) { var hb = mk("div", CO_BOX); hb.id = "bh-over"; hb.appendChild(mk("b", "", "🧠 Time to sing “" + hd[0] + "” from memory again")); smallP(hb, "A quick round now helps it stick."); hb.appendChild(mkBtn("Open By heart", function () { BH.pick = hd[0]; coTab("heart"); })); h.appendChild(hb); } var C = cvLive().slice(-1)[0], x = C && cvNext(C); if (x) { var b = mk("div", CO_BOX); b.id = "cv-over"; b.appendChild(mk("b", "", "🎬 “" + C.n + "”, next: " + x.n)); smallP(b, x.t); b.appendChild(mkBtn("See the path", function () { coTab("cover"); })); h.appendChild(b); } }
 
   /* ================= Your sound: what a voice sounds like in numbers, next to the original's, and an effect that gets closer =================
      Read only while someone sings, so silence and gaps don't count. Low, bright and air are how strong those parts of the sound are next to
@@ -26706,7 +26769,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     smallP(b, "A guess from how long, high and loud you sang and how pressed it sounded. " + (ssnOff(x) ? "It's adjusted to how you usually rate. " : "Rate 3 sessions and it learns how you feel it. ") + "It can't feel your throat: if it hurts or you're hoarse, stop, even at a 2.", "opacity:.8");
   }
   function ssnReport() { var L = CO.ss.filter(function (x) { return x.v >= SSN_MIN && Date.now() - x.s < 7 * 864e5; }).slice(-7); if (!L.length) return []; var x = L[L.length - 1]; return ["- Session strain, 1 (light) to 10 (too much). The app's number is a guess from sound; my own rating counts more. Latest (" + dKey(new Date(x.s)) + "): app " + ssnScore(x) + (x.f ? ", I felt " + x.f : ", I haven't rated it") + ". " + ssnWhy(x)].concat(L.length > 1 ? ["- Earlier this week: " + L.slice(0, -1).map(function (y) { return dKey(new Date(y.s)).slice(5) + " app " + ssnScore(y) + (y.f ? ", me " + y.f : ""); }).join("; ")] : []); }
-  if (window.PMTEST) (function () { var pw0 = PMTEST.pw; PMTEST.pw = function () { return Object.assign({ ssnRaw: ssnRaw, ssnScore: ssnScore, ssnOff: ssnOff, ssnTick: ssnTick, ssnWhy: ssnWhy, ssnCur: ssnCur, coCard: coCard, CO: CO }, pw0()); }; })();
+  if (window.PMTEST) (function () { var pw0 = PMTEST.pw; PMTEST.pw = function () { return Object.assign({ tuSend: tuSend, tuNotes: tuNotes, tuList: tuList, tuReport: tuReport, tuBox: tuBox, vfLvAll: vfLvAll, VF_LV: VF_LV, ssnRaw: ssnRaw, ssnScore: ssnScore, ssnOff: ssnOff, ssnTick: ssnTick, ssnWhy: ssnWhy, ssnCur: ssnCur, coCard: coCard, CO: CO }, pw0()); }; })();
 })();
 </script>
 </body>
