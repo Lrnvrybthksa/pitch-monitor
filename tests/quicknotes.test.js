@@ -20,3 +20,12 @@ test("quick mistakes still cost: wrong notes, half a step off, left out, flat, a
   const ok = score("quick", GOOD), S = {}; for (const [n, edit, max] of [["wrong", (x, i) => i % 5 === 3 ? { ...x, m: x.m + (i % 2 ? 2 : -3) } : x, ok - 12], ["half a step", (x, i) => i % 3 === 1 ? { ...x, m: x.m + 1 } : x, ok - 8], ["left out", (x, i) => i % 4 === 2 ? null : x, ok - 3], ["flat", (x) => ({ ...x, m: x.m - 0.4 }), ok - 14], ["another tune", (x, i) => ({ ...x, m: 57 + [0, 4, 7, 2, 9, 5][(i * 7) % 6] }), 45], ["one note", (x) => ({ ...x, m: 62 }), 45]]) { S[n] = [Math.round(score("quick", { ...GOOD, edit })), Math.round(max)]; }
   for (const n in S) assert.ok(S[n][0] <= S[n][1], n + " " + JSON.stringify(S));
 });
+
+test("natural singing costs little: scoops, falls, glides, little flips, gaps for consonants, a bit behind the beat", () => {
+  const each = (f) => (X, N, R) => { const Y = X.slice(); N.forEach((n, i) => f(Y, Math.round(n.a / H), Math.round(n.b / H), n, N[i + 1], R, N[i - 1])); return Y; }, bend = (Y, i, d) => { if (Y[i] != null) Y[i] += d; };
+  const T = { scoops: each((Y, a, b, n, w, R) => { if (R() < 0.5) { const L = Math.min(8, (b - a) * 0.5); for (let i = 0; i < L; i++) bend(Y, a + i, -(1 - i / L)); } }), "deep scoops at line starts": each((Y, a, b, n, w, R, p) => { if (!p || p.p !== n.p) { const L = Math.min(10, (b - a) * 0.6); for (let i = 0; i < L; i++) bend(Y, a + i, -2 * (1 - i / L)); } }),
+    falls: each((Y, a, b, n, w) => { if (!w || w.p !== n.p) { const L = Math.min(10, (b - a) * 0.5); for (let i = 0; i < L; i++) bend(Y, b - 1 - i, -3 * (1 - i / L)); } }), flips: each((Y, a, b, n, w, R) => { if (w && w.p === n.p && b - a > 14 && R() < 0.33) for (let i = 0; i < 4; i++) if (Y[b - 1 - i] != null) Y[b - 1 - i] = Math.max(n.m, w.m) + 1.5; }),
+    consonants: each((Y, a, b, n, w, R) => { if (R() < 0.6) for (let i = -1; i < 2; i++) Y[a + i] = null; }), "behind the beat": (X) => [null, null, null, ...X].slice(0, X.length), glides: (X) => X };
+  const run = (len, k) => { let a = 0; for (let i = 1; i <= 6; i++) { const R = rng(i * 977), N = mel(R, LEN[len]), A = sing(N, R, PRO), B = sing(N, R, k === "glides" ? { ...GOOD, lag: 0.07 } : GOOD); a += sgcCalc(A, k ? T[k](B, N, R) : B, H, 0, 0).raw / 6; } return a; };
+  for (const len in LEN) { const base = run(len); for (const k in T) { const v = run(len, k); assert.ok(v >= base - 8, len + " " + k + ": " + v.toFixed(1) + " against " + base.toFixed(1)); } }
+});
