@@ -1,0 +1,22 @@
+/* Quick notes: the same singer, with the same skill, gets about the same score on a fast melody as on a slow one. Mistakes still cost. */
+const test = require("node:test"), assert = require("node:assert"), fs = require("fs"), { HTML } = require("./helpers/app");
+const s = fs.readFileSync(HTML, "utf8"), cut = (a, b) => s.slice(s.indexOf(a), s.indexOf(b)), H = 0.02;
+const { sgcCalc } = new Function("function median(a){a=a.slice().sort((x,y)=>x-y);return a[a.length>>1];}" + cut("  function scoCurve(", "  /* runs vcCore, or ptCore") + cut("  function sgcFit(", "  function sgcHow(") + ";return { sgcCalc };")();
+const rng = (q) => { const r = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }; r.g = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.2832 * r()); return r; };
+/* phrases of notes between lo and hi seconds long */
+const mel = (R, [lo, hi]) => { const S = [0, 2, 4, 5, 7, 9, 11, 12], N = []; let t = 0.8, k = 3, p = 0; while (t < 60) { for (let i = 0; i < Math.max(4, Math.round(6 / (lo + hi))); i++) { let st; do st = Math.floor(R() * 5) - 2; while (!st); k = Math.max(0, Math.min(7, k + st)); const d = lo + (hi - lo) * R(); N.push({ m: 57 + S[k], a: t, b: t + d, p }); t += d; } p++; t += 0.45; } return N; };
+/* a voice glides to each note (so a short one hardly arrives), starts a little early or late, and is a little off: on (s), cents, lag (s), drift (cents) */
+const sing = (N, R, { on, cents, lag, drift, edit }) => { const X = new Array(Math.ceil((N[N.length - 1].b + 1) / H)).fill(null); let M = N.map((n) => ({ m: n.m + R.g() * cents / 100, a: n.a + R.g() * on, b: n.b, p: n.p })); M.forEach((n, i) => { const w = M[i + 1]; n.b = w && w.p === n.p ? w.a : n.b + R.g() * on; }); if (edit) M = M.map(edit).filter(Boolean);
+  let y = null, z = 0, last = -1; for (let i = 0; i < X.length; i++) { const t = i * H, n = M.find((q) => t >= q.a && t < q.b); if (!n) { y = null; continue; } if (y == null || last !== n.p) y = n.m; last = n.p; for (let k = 0; k < 10; k++) y += (n.m - y) * H / 10 / lag; z = z * 0.95 + R.g() * drift / 100 * 0.31; X[i] = y + z + (n.b - n.a > 0.5 && t - n.a > 0.2 ? 0.35 * Math.sin(2 * Math.PI * 5.6 * t) : 0); } return X; };
+const LEN = { quick: [0.12, 0.22], medium: [0.22, 0.4], long: [0.4, 0.9] }, PRO = { on: 0.015, cents: 7, lag: 0.022, drift: 3 }, GOOD = { on: 0.035, cents: 15, lag: 0.035, drift: 6 }, ROUGH = { on: 0.08, cents: 45, lag: 0.05, drift: 14 };
+const score = (len, v) => { let a = 0; for (let i = 1; i <= 6; i++) { const R = rng(i * 977), N = mel(R, LEN[len]), A = sing(N, R, PRO), r = sgcCalc(A, sing(N, R, v), H, 0, 0); a += (r && r.raw || 0) / 6; } return a; };
+
+test("the same singer scores about the same on quick notes as on long ones", () => {
+  for (const [n, v] of [["very good", PRO], ["good", GOOD], ["rough", ROUGH]]) { const q = score("quick", v), m = score("medium", v), l = score("long", v); assert.ok(Math.abs(q - l) <= 5 && Math.abs(m - l) <= 5, n + ": quick " + q + ", medium " + m + ", long " + l); }
+  assert.ok(score("quick", PRO) > score("quick", GOOD) && score("quick", GOOD) > score("quick", ROUGH) + 8, "better singing still scores better");
+});
+
+test("quick mistakes still cost: wrong notes, half a step off, left out, flat, another tune, one note all the way", () => {
+  const ok = score("quick", GOOD), S = {}; for (const [n, edit, max] of [["wrong", (x, i) => i % 5 === 3 ? { ...x, m: x.m + (i % 2 ? 2 : -3) } : x, ok - 12], ["half a step", (x, i) => i % 3 === 1 ? { ...x, m: x.m + 1 } : x, ok - 8], ["left out", (x, i) => i % 4 === 2 ? null : x, ok - 3], ["flat", (x) => ({ ...x, m: x.m - 0.4 }), ok - 14], ["another tune", (x, i) => ({ ...x, m: 57 + [0, 4, 7, 2, 9, 5][(i * 7) % 6] }), 45], ["one note", (x) => ({ ...x, m: 62 }), 45]]) { S[n] = [Math.round(score("quick", { ...GOOD, edit })), Math.round(max)]; }
+  for (const n in S) assert.ok(S[n][0] <= S[n][1], n + " " + JSON.stringify(S));
+});

@@ -246,6 +246,8 @@ on its own instead of counting as wobble. Parts that can't be judged (no song, n
 extra. While singing it covers the last 45 seconds; after a take it's compared with the last one of the same song (kept on this device
 only). The old "On pitch" percentage still follows the tolerance setting. Tests: `tests/score.test.js`.
 
+**Quick notes.** A note that flies by isn't judged like a held one. The song's line gets the same 0.18 s blur the singer's line gets before the two are compared, the note may start 0.06 s early or late, and there are up to 12 cents of slack at a tenth of a second (none from 0.35 s) (`scoQuick`, `scoBlur`). A run of quick notes isn't read as one held note that wanders. The marks on the coach's lines (`ppNotes`) give quick notes the same room. Before this the same singer lost about 16 points on a fast melody. Wrong and skipped notes still cost the same kind of points. Tests: `tests/quicknotes.test.js`.
+
 **Vibrato in Compare.** Match, the good and bad spots, the line colors, Pinpoint and the coach's “right note” number all judge the middle of a held note, with the vibrato averaged out in both voices (`cpMid`). A note held straight and in tune isn't marked down because the singer lets it wave. The coach shows vibrato on its own under each line, and it never changes the score.
 
 **Breaths and tiny bits.** Compare leaves out breaths and very short specks in both pitch lines (`cpTidy`), so they aren't drawn or counted. The line under the chart says how many, and **Show** brings them back (also in Setup). Tests: `tests/vibratomarks.test.js`.
