@@ -23622,7 +23622,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   /* where a reminder goes on this screen; placed again when the layout changes while it's showing */
   function sgvPill() { var o = $("ez-pill"); if (!o) return; var h = o.firstChild.offsetHeight, m = $("song-mini").getBoundingClientRect(), b = $("sgv-bar").getBoundingClientRect(); o.style.paddingTop = (m.height ? m.top + (m.height - h) / 2 : b.top - h - 10) + "px"; }
-  function sgvPanel(on) { $("sgv-vp").hidden = !on; $("sgv-v").setAttribute("aria-expanded", String(on)); document.body.classList.toggle("sv-open", on); if (on) sgvLook(); sgvPill(); }
+  function sgvPanel(on) { $("sgv-vp").hidden = !on; $("sgv-v").setAttribute("aria-expanded", String(on)); document.body.classList.toggle("sv-open", on); if (on) sgvLook(); sgvPill(); LY.cur = -1; /* the words have a new height: put the line in place again */ }
   /* the big note: what to sing now (or next), what you're singing, and how far apart they are */
   function sgvNote() {
     if (sgvView() !== "note") return; var t = performance.now(); if (t - (SGV.nt || 0) < 80) return; SGV.nt = t;
