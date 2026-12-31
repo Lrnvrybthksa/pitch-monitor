@@ -6,6 +6,7 @@ const os = require("os");
 const path = require("path");
 const { chromium } = require("playwright");
 const { serve } = require("./helpers/server");
+const RULES = +/var SCRV = (\d+);/.exec(require("fs").readFileSync(require("./helpers/app").HTML, "utf8"))[1]; /* the app's current scoring rules */
 
 const sr = 44100;
 let seed = 5; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2147483648 - 1; };
@@ -92,7 +93,7 @@ test("a cover of part of the song is scored on that part, and says so", async ()
 });
 test("updating old scores cleans the missed notes and patterns too, even for a score that's already current", async () => {
   for (const [a, b, open2] of [[orig2, part, true], [orig, changed, false]]) {
-    const o = await start(a, b), { p, errs } = o; await p.waitForFunction(() => Object.values(PMTEST.vf().SGC.d)[0].c[0].mv === 6); const pick = (x) => [x.s, x.pc, x.ms || [], x.pt, x.nt], was = pick((await card(p)).c[0]);
+    const o = await start(a, b), { p, errs } = o; await p.waitForFunction((v) => Object.values(PMTEST.vf().SGC.d)[0].c[0].mv === v, RULES); const pick = (x) => [x.s, x.pc, x.ms || [], x.pt, x.nt], was = pick((await card(p)).c[0]);
     await p.evaluate(() => { const C = Object.values(PMTEST.vf().SGC.d)[0], x = C.c[0]; delete x.mv; x.ms = Array.from({ length: 30 }, (_, i) => [15 + i, 15.5 + i, 60, "miss", 0, null]); x.pt = { all: [60, 45], high: [20, 18] }; x.nt = { 60: [30, 30, 0] }; localStorage.setItem("pm.cards", JSON.stringify(PMTEST.vf().SGC.d)); });
     await p.reload(); await o.tab("compare"); await p.evaluate(() => { document.getElementById("cp-f-files").open = true; document.getElementById("sg-box").open = true; }); await p.waitForSelector("#rsc-go"); assert.match(await p.textContent("#rsc-box"), /1 cover has a missed-notes list from before/); await o.shot("#rsc-box", "rsc2");
     const cp = () => p.evaluate(() => { const C = PMTEST.vf().CP; return JSON.stringify([C.hop, C.lag, C.key, !!C.ta, !!C.tb, C._held, C._oid]); }), c0 = await cp(); await p.click("#rsc-go"); await p.waitForFunction(() => /Updated 1 score, with the missed notes/.test(document.getElementById("rsc-box").textContent), null, { timeout: 30000 });
