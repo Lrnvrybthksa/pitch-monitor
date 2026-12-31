@@ -223,6 +223,10 @@ lined up. The mix remembers its cover (`cov`), so the next time the same mix ope
 
 **Coach › My sound › Measure my sound** is a 20-second test (or pick a file): clear tone, even volume, steady pitch, soft to loud, ring. The thin mark is the time before, and a small line shows the change over time. Use the same spot and the same mic each time.
 
+**Coach › My sound › My tone and style** listens to your covers (or uses the 20-second test) and says in words what your tone is like, how you deliver a song (soft to loud, slides, vibrato, long lines), and which styles sit nearest to that, with why, what to lean into, and a groove to try (`mtyFit`, `MTY_G`). It takes the middle of the last ten recordings, one reading per file (`CO.mty`). **Compare › Sound** shows the same words for you and the original. The styles are rules of thumb, and the app measures what carries a feeling, not the feeling.
+
+**🎨 What this does to my tone** in Vocal studio (under a voice's 🎛 Sound) listens to your busiest 12 seconds as recorded, after clean-up and touch-up, and with the effect, and shows how much still sounds like you and what moved. Tests: `tests/tonestyle.test.js`.
+
 **🎧 Try effects on one line** in Vocal studio (under a voice's 🎛 Sound) plays one line through each effect, one after another. Tap the one you like, then Use.
 
 The numbers are estimates: the mic, the room and leftover music in a file change them.
