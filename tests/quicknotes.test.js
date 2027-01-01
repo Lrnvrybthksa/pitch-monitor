@@ -36,3 +36,16 @@ test("a little flip on fast notes, or an echo on the original's last word, isn't
   for (const len in LEN) { const base = avg(len, id, id); assert.ok(avg(len, id, flip) >= base - 5, len + " flips " + avg(len, id, flip) + " against " + base); assert.ok(avg(len, ring, id) >= base - 3, len + " echo " + avg(len, ring, id) + " against " + base); }
   assert.ok(avg("long", id, (X, N) => sing(N.map((n, i) => ({ ...n, m: 57 + [1, 4, 8, 2, 10, 6][(i * 7) % 6] })), rng(5), GOOD)) < 45);
 });
+
+test("another speed and a longer or shorter break are followed, a skipped part is missed, and part of a song stays where it is", () => {
+  for (const len in LEN) {
+    const R = rng(977), N = mel(R, LEN[len]), A = sing(N, R, PRO), B = sing(N, R, GOOD), m = A.findIndex((x, i) => i > A.length / 2 && x == null), sc = (Y) => { const r = sgcCalc(A, Y, H, 0, 0); return r && r.score || 0; }, base = sc(B), at = (f) => { const o = []; for (let i = 0; i < B.length / f; i++) { const v = B[Math.round(i * f)]; o.push(v == null ? null : v); } return o; };
+    for (const f of [0.9, 1.1]) assert.ok(sc(at(f)) >= base - 7, len + " speed " + f + ": " + sc(at(f)) + " against " + base);
+    for (const g of [4, 15]) { const Y = [...B.slice(0, m), ...Array(g / H).fill(null), ...B.slice(m)]; assert.ok(sc(Y) >= base - 3, len + " break " + g + ": " + sc(Y) + " against " + base); }
+    const cut = sc([...B.slice(0, m), ...B.slice(m + 300)]); assert.ok(cut < base - 4 && cut > base - 35, len + " skipped 6 s: " + cut + " against " + base); const end = sgcCalc(A, B.map((x, i) => (i < B.length * 2 / 3 ? null : x)), H, 0, 0); assert.ok(end.span && !end.brk && !end.slow && end.score >= base - 14, len + " last third " + end.score);
+  }
+});
+
+test("a short, fast clip gets a score, and the same singer's fast takes score alike", () => {
+  const S = []; for (let t = 1; t <= 8; t++) { const N = mel(rng(38), LEN.quick); S.push(sgcCalc(sing(N, rng(91), PRO), sing(N, rng(t * 77), GOOD), H, 0, 0).score); const c = sgcCalc(sing(N, rng(91), PRO).slice(0, 750), sing(N, rng(t * 77), GOOD).slice(0, 750), H, 0, 0); assert.ok(c && c.score > 70, "15 s: " + (c && c.score)); } assert.ok(Math.max(...S) - Math.min(...S) <= 10, S.join(" "));
+});

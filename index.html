@@ -7859,12 +7859,12 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* a cover whose backing track runs at another speed: the chart, Play both and the coach follow it too. It's found once for these two files and this key;
      moving the timing by hand afterwards moves everything along */
   function cpTempo() {
-    if (!CP.ta || !CP.tb) return null; var M = CP.tmo; if (M && M.a === CP.ta && M.b === CP.tb && M.k === CP.key) return M.s ? M : null;
-    var V = sgcTempo(CP.ta, CP.tb, Math.round(CP.lag / CP.hop), CP.hop, CP.key); M = CP.tmo = { a: CP.ta, b: CP.tb, k: CP.key, s: V.s || 0, g: V.g || 0, mid: V.mid || 0 }; return M.s ? M : null;
+    if (!CP.ta || !CP.tb) return null; var M = CP.tmo; if (M && M.a === CP.ta && M.b === CP.tb && M.k === CP.key) return M.s || M.J ? M : null;
+    var V = sgcTempo(CP.ta, CP.tb, Math.round(CP.lag / CP.hop), CP.hop, CP.key); M = CP.tmo = { a: CP.ta, b: CP.tb, k: CP.key, s: V.s || 0, g: V.g || 0, mid: V.mid || 0, J: V.J || null }; return M.s || M.J ? M : null;
   }
-  function cpLin(i) { var M = cpTempo(); return i + Math.round(CP.lag / CP.hop + (M ? M.g + M.s * (i - M.mid) : 0)); }
+  function cpLin(i) { var M = cpTempo(), x = M && M.J ? sgcAdd(M.J, i) : 0; if (x == null) return null; /* a part I skipped */ return i + Math.round(x * (1 + (M ? M.s : 0)) + CP.lag / CP.hop + (M ? M.g + M.s * (i - M.mid) : 0)); }
   /* how much later than in the original something comes in my cover, in seconds */
-  function cpLagAt(t) { var M = cpTempo(); return CP.lag + (M ? (M.g + M.s * (t / CP.hop - M.mid)) * CP.hop : 0); }
+  function cpLagAt(t) { var M = cpTempo(), x = 0, i = Math.round(t / CP.hop); if (M && M.J) for (var q = 0; q < M.J.length && (!q || M.J[q][0] <= i); q++) if (M.J[q][1] != null) x = M.J[q][1]; return CP.lag + (M ? (x * (1 + M.s) + M.g + M.s * (t / CP.hop - M.mid)) * CP.hop : 0); }
   function cpJ(i) { return CP.warp && cpWarpOn() ? CP.warp[i] : cpLin(i); }
   function cpB(i) { var j = cpJ(i); return j != null && j >= 0 && j < CP.tb.length && CP.tb[j] != null ? CP.tb[j] - CP.key : null; }
   function cpBA(i) { var j = cpJ(i), B = cpMid(CP.tb); return j != null && j >= 0 && j < B.length && B[j] != null ? B[j] - CP.key : null; }
@@ -7872,7 +7872,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function cpOffAt(i) { var a = cpMid(CP.ta)[i], b = cpBA(i); return a == null || b == null ? null : cpDiff(a, b); }
   /* time-warp: dynamic time warping on 50 ms frames, inside ±4 s of the straight line-up, cost = how far apart the note names are */
   function cpWarp() {
-    var A = CP.ta, B = CP.tb, S = 5, na = Math.ceil(A.length / S), nb = Math.ceil(B.length / S), lag = function (x) { return Math.round((cpLin(x * S) - x * S) / S); }, W = 120, INF = 1e9, i, j;
+    var A = CP.ta, B = CP.tb, S = 5, na = Math.ceil(A.length / S), nb = Math.ceil(B.length / S), lag = function (x) { return Math.round(cpLagAt(x * S * CP.hop) / CP.hop / S); }, W = 120, INF = 1e9, i, j;
     function pick(T, k) { var v = [], z; for (z = k * S; z < Math.min(T.length, k * S + S); z++) if (T[z] != null) v.push(T[z]); return v.length >= 2 ? median(v) : null; }
     var a = [], b = []; for (i = 0; i < na; i++) a.push(pick(A, i)); for (j = 0; j < nb; j++) b.push(pick(B, j));
     var oct = cpOctOn(), key = CP.key, LG = []; for (i = 0; i < na; i++) LG.push(lag(i));
@@ -8310,7 +8310,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* where each moment is in my cover. The time-warp may hide a wrong note by stretching the right one next to it, so only its middle drift over a phrase is used */
   function ppShift(i, lo, hi) {
     var g = PP.sig + "|w"; if (!PP.W || PP.Wk !== g || PP.Wa !== CP.ta || PP.Wb !== CP.tb) { PP.W = CP.warp || cpWarp(); PP.Wk = g; PP.Wa = CP.ta; PP.Wb = CP.tb; } var L = [], R = Math.round(1.6 / CP.hop);
-    for (var k = Math.max(lo, i - R); k <= Math.min(hi, i + R); k += 3) if (PP.W && PP.W[k] != null && CP.ta[k] != null) L.push(PP.W[k] - k); return L.length ? Math.round(median(L)) : cpLin(i) - i;
+    for (var k = Math.max(lo, i - R); k <= Math.min(hi, i + R); k += 3) if (PP.W && PP.W[k] != null && CP.ta[k] != null) L.push(PP.W[k] - k); return L.length ? Math.round(median(L)) : cpLin(i) == null ? -1e7 : cpLin(i) - i;
   }
   /* every note of the original between two moments, by line, each compared with mine: kind is ok, miss, note, flat, sharp, or own (changed on purpose) */
   function ppNotes(ra, rb) {
@@ -8812,11 +8812,16 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var sr = buf.sampleRate, i0 = Math.floor(t0 * sr), i1 = Math.max(i0 + 1, Math.floor(t1 * sr)), c0 = buf.getChannelData(0), c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null, x = new Float32Array(i1 - i0);
     for (var i = 0; i < x.length; i++) x[i] = c1 ? (c0[i0 + i] + c1[i0 + i]) * 0.5 : c0[i0 + i];
     if (spd === 1) { var o1 = ac.createBuffer(1, x.length, sr); o1.getChannelData(0).set(x); return Promise.resolve(CP.segCache[key] = o1); }
-    return stretchMono(x, 1 / spd, function (p) { progSay($("cp-msg"), (Math.abs(spd - 1) <= 0.06 ? "Matching the speed of" : spd < 1 ? "Slowing down" : "Speeding up") + " the " + (which === "a" ? "original" : "cover") + "…", p); }).then(function (y) {
+    return stretchMono(x, 1 / spd, function (p) { progSay($("cp-msg"), (Math.abs(spd - 1) <= 0.15 && spd !== 0.9 ? "Matching the speed of" : spd < 1 ? "Slowing down" : "Speeding up") + " the " + (which === "a" ? "original" : "cover") + "…", p); }).then(function (y) {
       var nb = ac.createBuffer(1, y.length, sr); nb.getChannelData(0).set(y);
       var ks = Object.keys(CP.segCache); if (ks.length > 6) delete CP.segCache[ks[0]];
       CP.segCache[key] = nb; return nb;
     });
+  }
+  /* both voices from one moment of the original to another, with the cover's parts moved to where they belong and silence where I skipped one */
+  function cpJoin(M, from, to, spd, rt) {
+    var h = CP.hop, E = M.J.map(function (q, i) { return { a: Math.max(from, i ? q[0] * h : 0), b: Math.min(to, M.J[i + 1] ? M.J[i + 1][0] * h : to), on: q[1] != null }; }).filter(function (q) { return q.on && q.b - q.a > 0.05; }), P = E.map(function (q) { var t = q.a + cpLagAt(q.a + h), e = t + (q.b - q.a) * rt; q.sk = t < 0 ? -t / rt : 0; return Math.min(e, CP.b.buf.duration) - Math.max(0, t) < 0.05 ? null : cpSeg("b", CP.b.buf, t, e, spd * rt); });
+    return Promise.all([cpSeg("a", CP.a.buf, from, to, spd)].concat(P)).then(function (R) { var sr = R[0].sampleRate, O = ac.createBuffer(1, R[0].length, sr), y = O.getChannelData(0), f = Math.round(0.01 * sr); R.slice(1).forEach(function (b, k) { if (!b) return; var x = b.getChannelData(0), i0 = Math.round((E[k].a - from + E[k].sk) / spd * sr); for (var i = 0; i < x.length && i0 + i < y.length; i++) y[i0 + i] += x[i] * Math.min(1, i / f, (x.length - i) / f); }); return [R[0], O]; });
   }
   function cpPlay() {
     if (!CP.a || !CP.b) return; pgStop();
@@ -8840,7 +8845,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         metStart(); cnStart();
         (function tick() { if (!CP.playing) { cpDraw(); return; } cpDraw(); requestAnimationFrame(tick); })();
       }
-      if (spd === 1 && rt === 1) go(CP.a.buf, from, CP.b.buf, pa, [from, to], [pa, Math.max(pa + 0.1, pz)]);
+      if (spd === 1 && rt === 1 && !(tm && tm.J)) go(CP.a.buf, from, CP.b.buf, pa, [from, to], [pa, Math.max(pa + 0.1, pz)]);
+      else if (tm && tm.J) cpJoin(tm, from, to, spd, rt).then(function (r) { if (spd === 1 && !L) $("cp-msg").textContent = "Playing both in step. Your version has a longer or shorter break" + (rt !== 1 ? " and another speed" : "") + ", so I line up each part."; lead = 0; go(r[0], 0, r[1], 0, [0, r[0].duration], [0, r[1].duration]); });
       else Promise.all([cpSeg("a", CP.a.buf, from, to, spd), cpSeg("b", CP.b.buf, pa, pz, spd * rt)]).then(function (r) { if (rt !== 1 && spd === 1 && !L) $("cp-msg").textContent = "Playing both in step. Your cover runs " + Math.abs(tm.s * 100).toFixed(1) + "% " + (tm.s > 0 ? "slower" : "faster") + ", so I match its speed (same pitch)."; go(r[0], 0, r[1], 0, [0, r[0].duration], [0, r[1].duration]); });
     });
   }
@@ -11169,6 +11175,21 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       D.sort(function (a, b) { return a - b; }); var m = D[D.length >> 1], c = Math.abs(m) + Math.abs(k) * dt * 0.5; if (c < bc) { bc = c; best = m; }
     } return best;
   }
+  /* fast runs: notes that fly by never hold still, so they don't come out as notes and used to go unjudged. Where I sing 0.3 s or more without one
+     held note, and the original moves quickly there too, it's judged in pieces of about 0.2 s */
+  /* the early or late blink that fits a run best is the one where the two lines have the same shape, not the one that looks most in tune:
+     singing flat all the way stays flat */
+  function scoRun(Cx, Cr, M, dt, fold) {
+    var W = Math.round(0.06 / dt), n = Cx.length, i, k, best = null, bc = 1e9, e = Math.round(0.1 / dt); for (k = -W; k <= W; k++) {
+      var D = []; for (i = Math.max(0, M.a - e); i < Math.min(n, M.b + e); i++) { var q = i + k >= 0 && i + k < n ? Cr[i + k] : NaN; if (q === q && Cx[i] === Cx[i]) D.push(fold(Cx[i] - q)); } if (D.length < (M.b - M.a) * 0.5) continue;
+      D.sort(function (a, b) { return a - b; }); var m = D[D.length >> 1], c = 0; D.forEach(function (x) { c += Math.abs(x - m) / D.length; }); c += Math.abs(m) * 0.05 + Math.abs(k) * dt * 0.5; if (c < bc) { bc = c; best = m; }
+    } return best;
+  }
+  function scoRuns(L, X, Rr, Cx, dt) {
+    var n = X.length, H = new Uint8Array(n), O = [], i, j, a = -1; L.forEach(function (M) { for (i = M.a; i < M.b; i++) H[i] = 1; }); for (i = 0; i <= n; i++) {
+      var on = i < n && !H[i] && X[i] === X[i] && Rr[i] === Rr[i]; if (on && a < 0) a = i; if (on || a < 0) continue; var len = i - a; if (len * dt >= 0.3) { var mv = 0, c = Math.round(len * dt / 0.2), w = Math.round(0.06 / dt); for (j = a + w; j < i; j++) if (Math.abs(Rr[j] - Rr[j - w]) > 0.5) mv++; if (mv > len * 0.25) for (j = 0; j < c; j++) { var p = a + Math.round(len * j / c), q = a + Math.round(len * (j + 1) / c); O.push({ a: p, b: q, d: (q - p) * dt, m: Cx[(p + q) >> 1], run: 1 }); } } a = -1;
+    } return O;
+  }
   /* a line averaged over 0.18 s (that also takes the vibrato out), never across a silence */
   function scoBlur(Y, dt) {
     var h = Math.round(0.09 / dt), n = Y.length, C = new Float32Array(n).fill(NaN), i, j, s, m; for (i = 0; i < n; i++) { if (Y[i] !== Y[i]) continue; s = Y[i]; m = 1; for (j = i - 1; j >= 0 && j >= i - h && Y[j] === Y[j]; j--) { s += Y[j]; m++; } for (j = i + 1; j < n && j <= i + h && Y[j] === Y[j]; j++) { s += Y[j]; m++; } C[i] = s / m; } return C;
@@ -11196,7 +11217,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       M.a1 = scoLand(X, M, dt); if (!song) return; if (M.a1 > M.a) { var y = 0; for (i = M.a1; i < M.b; i++) y += X[i]; M.m = y / (M.b - M.a1); }
       var N2 = L[q + 1], go = X[M.b - 1] - X[M.a]; M.sl = !!N2 && M.d <= 0.3 && (N2.a - M.b) * dt < 0.12 && Math.abs(go) > 0.6 && Math.sign(go) === Math.sign(N2.m - M.m) && Math.abs(N2.m - M.m) < 3.5; for (i = M.b; M.sl && i < N2.a; i++) if (X[i] !== X[i]) M.sl = false;
     });
+    if (song) L = L.concat(scoRuns(L, X, Rr, Cx, dt)).sort(function (a, b) { return a.a - b.a; });
     L.forEach(function (M) {
+      if (M.run) { var dr = scoRun(Cx, Cr, M, dt, fold); if (dr == null) return; M.ok = Math.abs(dr) <= 0.8; /* a blink early or late bends a fast line this much by itself */ M.off = dr * 100; G.push(M); tot += M.d; if (!M.ok) return; right += M.d; var cr = scoCurve(SCO.P, Math.max(0, Math.abs(dr) * 100 - 12)); pc += cr * M.d; pw += M.d; lean += dr * 100 * M.d; return; }
       var tg = null, d, ok = true, v = []; hold = Math.max(hold, M.d); if (o.kind === "song" || o.kind === "ref") { for (i = M.a; i < M.b; i++) if (Rr[i] === Rr[i]) v.push(Rr[i]); if (v.length < (M.b - M.a) * 0.5) return; v.sort(function (a, b) { return a - b; }); tg = v[v.length >> 1]; if (song) { var z0 = 1e9, z1 = -1e9, ed = M.d >= 0.45 ? Math.round(0.12 / dt) : 0; /* a held note's own way in and out isn't movement */ for (i = M.a + ed; i < M.b - ed; i++) if (Cr[i] === Cr[i]) { z0 = Math.min(z0, Cr[i]); z1 = Math.max(z1, Cr[i]); } M.mv = z1 - z0; } } else tg = Math.round(M.m);
       d = fold(M.m - tg); if (song && (M.d < 0.3 || M.mv > 0.8)) { var dq = scoQuick(Cx, Cr, M, dt, fold); if (dq != null) d = dq; } if (o.kind === "song" || o.kind === "ref") { ok = Math.abs(d) <= 0.6; if (!ok && M.sl) return; } else if (o.kind === "key") ok = o.inKey(Math.round(M.m)); M.ok = ok; M.off = d * 100; G.push(M); tot += M.d; if (ok) right += M.d; else if (o.kind !== "key") return;
       /* the shorter the note, the less exactly anyone hears its pitch: up to 12 cents of slack at a tenth of a second, none from 0.35 s */
@@ -11317,7 +11340,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* runs vcCore, or ptCore when job.fn is "tune", or vcVoice when job.vk is set */
   function vcRun(job, prog) {
     if (!VCW.w && !VCW.bad) try {
-      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ",ptCore=" + ptCore.toString() + ";" + [ptFeat, ptMatch, ptShift, ptAim, ptVib, ptLoud, scoK, scoCurve, vibOf, scoNotes, scoStrip, scoHits, scoLand, scoQuick, scoBlur, scoFlip, scoreTake, vcVoice, vocCore, chdCore, vcWav, vcAny].map(String).join(";") + ";var K={k:''};onmessage=function(e){var j=e.data;try{var r=vcAny(j,function(p){postMessage({id:j.id,p:p});},K);r.id=j.id;postMessage(r,r.wav?[r.v.buffer,r.wav]:[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
+      VCW.w = new Worker(URL.createObjectURL(new Blob(["var vcCore=" + vcCore.toString() + ",ptCore=" + ptCore.toString() + ";" + [ptFeat, ptMatch, ptShift, ptAim, ptVib, ptLoud, scoK, scoCurve, vibOf, scoNotes, scoStrip, scoHits, scoLand, scoQuick, scoRun, scoRuns, scoBlur, scoFlip, scoreTake, vcVoice, vocCore, chdCore, vcWav, vcAny].map(String).join(";") + ";var K={k:''};onmessage=function(e){var j=e.data;try{var r=vcAny(j,function(p){postMessage({id:j.id,p:p});},K);r.id=j.id;postMessage(r,r.wav?[r.v.buffer,r.wav]:[r.v.buffer]);}catch(x){postMessage({id:j.id,err:String(x)});}};"], { type: "text/javascript" })));
       VCW.w.onmessage = function (e) { var m = e.data, j = VCW.jobs[m.id]; if (!j) return; if (m.p != null) { if (j.prog) j.prog(m.p); return; } delete VCW.jobs[m.id]; if (m.err) j.rej(new Error(m.err)); else j.res(m); };
       VCW.w.onerror = function () { VCW.bad = true; VCW.w = null; VCW.hold = ""; Object.keys(VCW.jobs).forEach(function (k) { VCW.jobs[k].rej(new Error("worker")); }); VCW.jobs = {}; };
     } catch (e) { VCW.bad = true; }
@@ -21152,9 +21175,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       S = S || new Int16Array(n); var f = x ? (R[x - 1][1] + q[0]) >> 1 : 0, t = x < R.length - 1 ? (q[1] + R[x + 1][0]) >> 1 : n; for (var j = f; j < t; j++) S[j] = k;
     }); return S;
   }
-  var SCRV = 8; /* the scoring rules a cover was scored with (x.v). 2: timing after lining up. 3: my own version isn't judged, and echo isn't lateness.
+  var SCRV = 9; /* the scoring rules a cover was scored with (x.v). 2: timing after lining up. 3: my own version isn't judged, and echo isn't lateness.
      4: a slide into a note is judged by its landing, stray notes in the original don't count, and a cover of part of the song is scored on that part. 5: a backing track with another speed isn't bad timing.
-     6: a line sung early or late costs timing, not its notes and pitch too. 7: quick notes are compared the way the ear hears them (scoQuick) */
+     6: a line sung early or late costs timing, not its notes and pitch too. 7: quick notes are compared the way the ear hears them (scoQuick). 8: flips and echo aren't mistakes. 9: another speed up to 14%, longer or shorter breaks, and fast runs are judged too (scoRuns) */
   /* parts that don't count: other singers (hmpCut) and lines I marked as my own version. x.m remembers which ones a score left out */
   function sgcRef(T, id, h) { var L = id ? ownL(id) : [], O; T = hmpCut(T, id, h); if (!L.length) return T; O = T.slice(); L.forEach(function (x) { for (var i = Math.max(0, Math.round(x.a / h)); i < Math.min(O.length, Math.round(x.b / h)); i++) O[i] = undefined; }); return O; }
   function sgcSkip(id) { return id ? ownL(id).map(function (x) { return x.a + "-" + x.b; }).concat(hmpL(id).map(function (x) { return x[0] + "~" + x[1]; }), (STR.d[id] && STR.d[id].k || []).map(function (t) { return "^" + t; }), prefs.strays === false ? ["^all"] : []).join(" ") : ""; }
@@ -21163,12 +21186,48 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
      lines drift seconds away. The song is cut in 5 s pieces, each tried at every shift, and the steady speed that fits them all best is found. It's used
      only when it clearly explains more than one line-up does: loose timing stays loose timing. Returns the cover on the original's clock:
      { B: line, L: where the original's start is in it, s: how much slower (0.01 = 1%) } */
-  function sgcTempo(A, B, L0, h, key) {
-    var n = A.length, dur = n * h, o = { B: B, L: L0, s: 0 }, w = Math.round(5 / h), st = 4, lim = 0.05, mid = n / 2, K = Math.ceil((lim * dur + 0.6) / h / st), C = [], c, i, k, q; if (dur < 30) return o;
-    for (c = 0; c < n; c += w) { var e = Math.min(n, c + w), on = 0; for (i = c; i < e; i++) if (A[i] != null) on++; if (on * h < 1.2) continue; var F = new Float32Array(2 * K + 1), top = 0; for (k = -K; k <= K; k++) top = Math.max(top, F[k + K] = sgcFit(A, B, L0 + k * st, c, e, 8, key)); if (top > 0.45) C.push([(c + e) / 2 - mid, F]); } if (C.length < 5) return o;
+  function sgcPace(A, B, L0, h, key) {
+    var n = A.length, dur = n * h, o = { B: B, L: L0, s: 0, f: 1 }, w = Math.round(5 / h), st = 4, lim = 0.05, mid = n / 2, K = Math.ceil((lim * dur + 0.6) / h / st), C = [], c, i, k, q; if (dur < 30) return o;
+    for (c = 0; c < n; c += w) { var e = Math.min(n, c + w), on = 0; for (i = c; i < e; i++) if (A[i] != null) on++; if (on * h < 1.2) continue; var F = new Float32Array(2 * K + 1), top = 0; for (k = -K; k <= K; k++) top = Math.max(top, F[k + K] = sgcFit(A, B, L0 + k * st, c, e, 8, key)); if (top > 0.45) C.push([(c + e) / 2 - mid, F]); } if (C.length < 5) { o.f = C.length ? 0 : 1; return o; }
     var gm = Math.floor((lim * dur / 2 + 0.6) / h / st), ds = 0.08 / dur, sm = Math.floor(lim / ds), b0 = -1, b1 = -1, g1 = 0, s1 = 0;
     for (q = -sm; q <= sm; q++) for (k = -gm; k <= gm; k++) { var v = 0; for (i = 0; i < C.length; i++) { var x = Math.round(k + q * ds * C[i][0] / st) + K; if (x >= 0 && x <= 2 * K) v += C[i][1][x]; } v /= C.length; if (!q && v > b0) b0 = v; if (v > b1) { b1 = v; g1 = k * st; s1 = q * ds; } }
-    if (Math.abs(s1) * dur < 0.3 || b1 - b0 < 0.04) return o; var P = Math.round(10 / h), O = new Array(n + 2 * P); for (i = 0; i < O.length; i++) { var a = i - P, j = Math.round(a + L0 + g1 + s1 * (a - mid)); O[i] = j >= 0 && j < B.length ? B[j] : null; } return { B: O, L: P, s: s1, g: g1, mid: mid };
+    o.f = b0; if (Math.abs(s1) * dur < 0.3 || b1 - b0 < 0.04) return o; var P = Math.round(10 / h), O = new Array(n + 2 * P); for (i = 0; i < O.length; i++) { var a = i - P, j = Math.round(a + L0 + g1 + s1 * (a - mid)); O[i] = j >= 0 && j < B.length ? B[j] : null; } return { B: O, L: P, s: s1, g: g1, mid: mid, f: b1 };
+  }
+  /* the cover on the original's clock: l(i) is where moment i of the original is in the cover (null: I skipped that part) */
+  function sgcLay(A, B, h, l) { var P = Math.round(10 / h), O = new Array(A.length + 2 * P); for (var i = 0; i < O.length; i++) { var j = l(i - P); O[i] = j != null && j >= 0 && j < B.length ? B[Math.round(j)] : null; if (O[i] === undefined) O[i] = null; } return { B: O, L: P }; }
+  /* much faster or slower than the original (5 to 14%): the cover is brought nearer first, lined up again, and the same steady search does the rest */
+  function sgcFar(A, B, L0, h, key, f0) {
+    var n = A.length, mid = n / 2, best = null; [-0.095, 0.095].forEach(function (b) {
+      var R = new Array(Math.floor(B.length / (1 + b))), i, k, st = Math.round(0.12 / h), t = -1, L1 = 0; for (i = 0; i < R.length; i++) R[i] = B[Math.round(i * (1 + b))]; for (k = -n; k < R.length; k += st) { var g = 0; for (i = 0; i < n; i += st) { var j = i + k; if (j < 0 || j >= R.length || A[i] == null || R[j] == null) continue; var d = R[j] - key - A[i]; d = Math.abs(d - 12 * Math.round(d / 12)); g += d < 0.4 ? 1 : d < 1.2 ? (1.2 - d) / 0.8 : 0; } if (g > t) { t = g; L1 = k; } }
+      var V = sgcPace(A, R, L1, h, key); if (!(V.f > 0.62 && V.f > f0 + 0.15) || best && V.f <= best.f) return; best = { f: V.f, s: (1 + b) * (1 + V.s) - 1, g: (1 + b) * (mid + L1 + (V.g || 0)) - mid - L0, mid: mid };
+    }); if (!best) return null; var Y = sgcLay(A, B, h, function (a) { return a + L0 + best.g + best.s * (a - mid); }); best.B = Y.B; best.L = Y.L; return best;
+  }
+  /* another version of the song can have a longer or shorter break, or skip a verse. When a good part of the singing doesn't fit where it should, every 3 s
+     is tried up to 30 s away, and the fewest moves that explain it are kept: each one has to make 8 s or more of singing fit well. What was skipped stays
+     missed. Returns [[from, extra steps, or null for a skipped part], ...] on the original's clock, or null */
+  function sgcBreak(A, B, L, h, key) {
+    var n = A.length, w = Math.round(3 / h), st = Math.max(1, Math.round(0.08 / h)), K = Math.round(30 / h / st), S = 2 * K + 1, C = [], i, k, c, all = 0, off = 0, nr = Math.round(0.5 / h / st); if (n * h < 30) return null;
+    for (c = 0; c < n; c += w) { var e = Math.min(n, c + w), on = 0; for (i = c; i < e; i++) if (A[i] != null) on++; if (on * h < 0.8) continue; var z = 0; for (k = -nr; k <= nr; k++) z = Math.max(z, sgcFit(A, B, L + k * st, c, e, 4, key)); all += on * h; if (z < 0.5) off += on * h; C.push({ a: c, b: e, w: on * h }); } if (off < 8 || off < all * 0.12 || C.length < 6) return null;
+    var V = new Float32Array(S), From = [], m = 0; C.forEach(function (q, x) { var F = new Float32Array(S), N = new Float32Array(S), bt = 0, bv = -1, fr = new Int16Array(S); for (k = 0; k < S; k++) { F[k] = sgcFit(A, B, L + (k - K) * st, q.a, q.b, 6, key); if (V[k] > bv) { bv = V[k]; bt = k; } } for (k = 0; k < S; k++) { var f = F[k]; for (i = 1; i <= 3; i++) f = Math.max(f, (F[k - i] || 0) - 0.03 * i, (F[k + i] || 0) - 0.03 * i); var stay = V[k], go = x ? bv - 6 : -1; fr[k] = x && go > stay ? bt : k; N[k] = Math.max(stay, go) + f * q.w; } From.push(fr); V = N; }); for (k = 0; k < S; k++) if (V[k] > V[m]) m = k;
+    for (i = C.length - 1; i >= 0; i--) { C[i].k = m; m = From[i][m]; } var G = []; C.forEach(function (q) { var g = G[G.length - 1]; if (g && Math.abs(g.k - q.k) * st * h < 0.8) { g.b = q.b; g.w += q.w; } else G.push({ a: q.a, b: q.b, k: q.k, w: q.w }); }); if (G.length < 2 && Math.abs(G[0].k - K) * st * h < 0.8) return null;
+    G.forEach(function (g) { var b = -1, t; for (k = -6; k <= 6; k++) { t = sgcFit(A, B, L + (g.k - K + k) * st, g.a, g.b, 3, key) - Math.abs(k) * 0.002; if (t > b) { b = t; g.x = (g.k - K + k) * st; } } g.f = b; }); if (G.length > 6 || G.some(function (g) { return g.w < 8 || g.f < 0.6; })) return null;
+    var one = function (i, x) { var a = A[i], j = i + L + x, b = j >= 0 && j < B.length ? B[j] : null, d; if (a == null) return b == null ? 0 : -0.3; if (b == null) return 0; d = b - key - a; d = Math.abs(d - 12 * Math.round(d / 12)); return d < 0.6 ? 1 : -0.5; };
+    var join = function (G) { var J = [[0, G[0].x]]; for (var c = 1; c < G.length; c++) { var p = G[c - 1], q = G[c], D = Math.max(0, p.x - q.x), lo = Math.max(J[J.length - 1][0] + 1, p.b - w), hi = Math.min(n, q.a + w + D), sl = [0], sr = [0], bs = -1e9, at = lo; for (i = lo; i < hi; i++) { sl.push(sl[i - lo] + one(i, p.x)); sr.push(sr[i - lo] + one(i, q.x)); } for (i = lo; i + D <= hi; i++) { var v = sl[i - lo] + sr[hi - lo] - sr[i + D - lo]; if (v > bs) { bs = v; at = i; } } if (D) J.push([at, null]); J.push([at + D, q.x]); } return J; };
+    /* seconds of singing that fit in each part. A song that repeats itself can lend a skipped verse the singing of an earlier one: a part that brings less
+       than 6 s of its own is dropped, and the whole has to fit 6 s more than no move at all */
+    var fits = function (J) { return J.map(function (q, c) { if (q[1] == null) return 0; var e = J[c + 1] ? J[c + 1][0] : n, t = 0; for (var i = q[0]; i < e; i++) if (A[i] != null && one(i, q[1]) === 1) t++; return t * h; }); }, sum = function (F) { return F.reduce(function (a, b) { return a + b; }, 0); };
+    while (G.length) { var J = join(G), F = fits(J), lo2 = -1, g2 = 0; J.forEach(function (q, c) { if (q[1] == null) return; if (F[c] < 6 && (lo2 < 0 || F[c] < lo2)) { lo2 = F[c]; G.bad = g2; } g2++; }); if (lo2 < 0) break; G.splice(G.bad, 1); G = G.filter(function (g, c) { return !c || Math.abs(g.x - G[c - 1].x) * h >= 0.8; }); }
+    if (!G.length || G.length < 2 && Math.abs(G[0].x) * h < 0.8 || sum(F) < sum(fits([[0, 0]])) + 6) return null; return J;
+  }
+  /* how much of what I sang is the original's note at that moment */
+  function sgcUsed(A, B, L, key) { var n = 0, g = 0; for (var j = 0; j < B.length; j += 2) { if (B[j] == null) continue; n++; var a = A[j - L]; if (a == null) continue; var d = B[j] - key - a; if (Math.abs(d - 12 * Math.round(d / 12)) < 0.6) g++; } return n ? g / n : 0; }
+  function sgcAdd(J, i) { var x = J[0][1]; for (var q = 1; q < J.length && J[q][0] <= i; q++) x = J[q][1]; return x; }
+  /* the whole line-up: speed first, then breaks. Asked for the same pair again and again, so the last few answers are kept */
+  var SGT = [];
+  function sgcTempo(A, B, L0, h, key) {
+    for (var q = 0; q < SGT.length; q++) if (SGT[q].A === A && SGT[q].B === B && SGT[q].k === L0 + "|" + h + "|" + key) return SGT[q].V; var V = sgcPace(A, B, L0, h, key), u = V.f < 0.6 ? sgcUsed(A, V.B, V.L, key) : 1, F = u < 0.6 ? sgcFar(A, B, L0, h, key, V.f) : null, J; /* a cover of one verse leaves most of the song empty, and that isn't another speed: what I did sing has to fit */ if (F && (J = sgcUsed(A, F.B, F.L, key)) >= 0.5 && J > u + 0.15) V = F; J = sgcBreak(A, V.B, V.L, h, key);
+    if (J) { var U = V, Y = sgcLay(A, V.B, h, function (i) { var x = sgcAdd(J, i); return x == null ? null : i + U.L + x; }); V = { B: Y.B, L: Y.L, s: U.s, g: U.g || 0, mid: U.mid == null ? A.length / 2 : U.mid, J: J }; }
+    SGT.push({ A: A, B: B, k: L0 + "|" + h + "|" + key, V: V }); if (SGT.length > 4) SGT.shift(); return V;
   }
   /* a cover of only part of the song: what I sang from the first to the last sung moment, on the original's clock. [from, to, how much of the singing
      it covers], or null when it's (nearly) all of it. Short misses at the ends still count as missed: only 8 s or more of singing left off does this */
@@ -21178,10 +21237,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     a -= L + Math.round(0.6 / h); b -= L - Math.round(0.6 / h); for (i = 0; i < A.length; i++) if (A[i] != null) { all++; if (i < a) pre++; else if (i >= b) post++; } if (pre * h < 8) { pre = 0; a = 0; } if (post * h < 8) { post = 0; b = A.length; } var got = all - pre - post; return !pre && !post || got * h < 10 ? null : [Math.max(0, a) * h, Math.min(A.length, b) * h, got / all];
   }
   function sgcPart(A, S, h) { if (!S) return A; var O = A.slice(), a = Math.round(S[0] / h), b = Math.round(S[1] / h), i; for (i = 0; i < O.length; i++) if (i < a || i >= b) O[i] = undefined; return O; }
-  function sgcPts(A, B, h, lag, key) { var V = sgcTempo(A, B, Math.round(lag / h), h, key); B = V.B; var S = sgcSpan(A, B, V.L, h); A = sgcPart(A, S, h); var P = [], i, j, T = sgcTime(A, B, V.L, h, key), L = T.G, Z = sgcLate(A, B, T, h, key); for (i = 0; i < A.length; i++) { j = i + L + (Z ? Z[i] : 0); P.push({ t: i * h, x: A[i] !== undefined && j >= 0 && j < B.length && B[j] != null ? B[j] - key : null, r: A[i], s: i * h }); } return { P: P, L: T.L, A: A, h: h, S: S, s: V.s }; }
+  function sgcPts(A, B, h, lag, key) { var V = sgcTempo(A, B, Math.round(lag / h), h, key); B = V.B; var S = sgcSpan(A, B, V.L, h); A = sgcPart(A, S, h); var P = [], i, j, T = sgcTime(A, B, V.L, h, key), L = T.G, Z = sgcLate(A, B, T, h, key); for (i = 0; i < A.length; i++) { j = i + L + (Z ? Z[i] : 0); P.push({ t: i * h, x: A[i] !== undefined && j >= 0 && j < B.length && B[j] != null ? B[j] - key : null, r: A[i], s: i * h }); } return { P: P, L: T.L, A: A, h: h, S: S, s: V.s, J: V.J }; }
   function sgcRate(Q) { return scoreTake(Q.P, { kind: "song", oct: true, late: Q.L.length >= 5 ? Q.L : null, ref: function (t) { var q = Q.A[Math.round(t / Q.h)]; return q == null ? null : q; } }); }
-  function sgcCalc(A, B, h, lag, key) { var Q = sgcPts(A, B, h, lag, key), R = sgcRate(Q); if (R && Q.S) R.span = Q.S; if (R && Q.s) R.slow = Q.s; return R; }
-  function sgcHow(x, R) { if (R.span || x.skp) x.pc = Math.max(1, Math.round((R.span ? R.span[2] : 1) * (1 - (x.skp || 0)) * 100)); else delete x.pc; if (R.slow) x.sl = Math.round(R.slow * 1000) / 10; else delete x.sl; }
+  function sgcCalc(A, B, h, lag, key) { var Q = sgcPts(A, B, h, lag, key), R = sgcRate(Q); if (R && Q.S) R.span = Q.S; if (R && Q.s) R.slow = Q.s; if (R && Q.J) R.brk = Q.J.length; return R; }
+  function sgcHow(x, R) { if (R.span || x.skp) x.pc = Math.max(1, Math.round((R.span ? R.span[2] : 1) * (1 - (x.skp || 0)) * 100)); else delete x.pc; if (R.slow) x.sl = Math.round(R.slow * 1000) / 10; else delete x.sl; if (R.brk) x.bk = 1; else delete x.bk; }
   function sgcScore() { return CP.ta && CP.tb ? sgcCalc(sgcRef(CP.ta, hmpId(), CP.hop), CP.tb, CP.hop, CP.lag, CP.key) : null; }
   /* ---------- Why this score? ----------
      Where the missing points went (the score's own sum, part by part), and the lines that cost the most. A line's cost isn't guessed: the whole
@@ -21435,7 +21494,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* ---------- What changed in a score ----------
      When the rules or an answer above change a score, the card remembers what it was and why it moved. x.was: { s: before, t: after, d: when, w: [reasons] } */
   function wasWhy(x, o, re) {
-    var L = re ? [re] : [], p = x.p || {}, q = o.p || {}; if (x.sl && !o.sl) L.push("your backing track runs " + Math.abs(x.sl) + "% " + (x.sl > 0 ? "slower" : "faster") + ", and now I follow it"); if (x.pc && x.pc !== o.pc && !re) L.push("I only score the " + x.pc + "% of the song you sang");
+    var L = re ? [re] : [], p = x.p || {}, q = o.p || {}; if (x.sl && !o.sl) L.push("your backing track runs " + Math.abs(x.sl) + "% " + (x.sl > 0 ? "slower" : "faster") + ", and now I follow it"); if (x.bk && !o.bk) L.push("your version has a longer or shorter break than the original, and now I follow it"); if (x.pc && x.pc !== o.pc && !re) L.push("I only score the " + x.pc + "% of the song you sang");
     var D = Object.keys(p).filter(function (k) { return q[k] != null && Math.abs(p[k] - q[k]) >= 3; }).sort(function (a, b) { return Math.abs(p[b] - q[b]) - Math.abs(p[a] - q[a]); }).slice(0, 3).map(function (k) { return SCO_L[k].toLowerCase() + " " + q[k] + " → " + p[k]; }); if (D.length) L.push(D.join(", ")); if (!re && (o.v || 0) < 7 && x.s - o.s >= 2) L.unshift("quick notes aren't held to the same ruler as long ones anymore"); if (!L.length) L.push("small changes in how I read the notes"); return L;
   }
   function wasPut(x, o, re) { if (o.s == null || !re && (o.v || 0) >= SCRV) return; if (o.s === x.s) { delete x.was; return; } x.was = { s: o.s, t: x.s, d: Date.now(), w: wasWhy(x, o, re) }; }
@@ -21658,7 +21717,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     return phrasesOf(A, H).filter(function (q) { return q.b - q.a >= 1; }).map(function (q) { var v = ["x", "y"].map(function (k) { var T = P[k], best = 0, n = 0, i0 = Math.round(q.a / H), i1 = Math.round(q.b / H), j; for (j = i0; j < i1; j++) if (A[j] != null) n++; for (var sh = -20; sh <= 20; sh += 2) { var ok = 0; for (j = i0; j < i1; j++) if (A[j] != null && Math.abs(T[j + sh] - A[j]) < 0.5) ok++; best = Math.max(best, ok / Math.max(1, n)); } return Math.round(best * 100); }); return { a: q.a, b: q.b, x: v[0], y: v[1], g: v[1] - v[0] }; });
   }
   function vsLinesUI(h, I) {
-    var L = vsLineList(), x = VS.x, y = VS.y; if (L.length < 2 || x.sl || y.sl) return; var up = L.filter(function (q) { return q.g >= 8; }).sort(function (a, b) { return b.g - a.g; }), dn = L.filter(function (q) { return q.g <= -8; }).sort(function (a, b) { return a.g - b.g; }), c = caCard(h, "Line by line"); c.id = "vs-lines"; smallP(c, up.length + (up.length === 1 ? " line" : " lines") + " got better, " + dn.length + " slipped, " + (L.length - up.length - dn.length) + " about the same.", "margin:0;color:var(--text)");
+    var L = vsLineList(), x = VS.x, y = VS.y; if (L.length < 2 || x.sl || y.sl || x.bk || y.bk) return; var up = L.filter(function (q) { return q.g >= 8; }).sort(function (a, b) { return b.g - a.g; }), dn = L.filter(function (q) { return q.g <= -8; }).sort(function (a, b) { return a.g - b.g; }), c = caCard(h, "Line by line"); c.id = "vs-lines"; smallP(c, up.length + (up.length === 1 ? " line" : " lines") + " got better, " + dn.length + " slipped, " + (L.length - up.length - dn.length) + " about the same.", "margin:0;color:var(--text)");
     var row = function (q) { var w = mk("div", "border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:5px"), r2 = mk("div", "display:flex;gap:6px;flex-wrap:wrap"), hear = function (k) { vsPick(k); VS.loop = { a: q.a, b: q.b + 0.2 }; vsState(); vsPlay(Math.max(0, q.a - 0.3)); }; w.className = "vs-ln"; w.appendChild(mk("b", "font-size:14px", fmt(q.a) + "–" + fmt(q.b) + " · " + (q.g > 0 ? "▲ " : "▼ ") + Math.abs(q.g))); lvBar(w, x.n, q.x, null, q.x + "%", { c: I.x }); lvBar(w, y.n, q.y, null, q.y + "%", { c: I.y }); r2.appendChild(sgcBtn("▶ Then", function () { hear("x"); }, "flex:1 1 90px;min-height:44px")); r2.appendChild(sgcBtn("▶ Now", function () { hear("y"); }, "flex:1 1 90px;min-height:44px")); w.appendChild(r2); c.appendChild(w); };
     if (up.length) c.appendChild(mk("b", "", "🎉 Most improved")); up.slice(0, 4).forEach(row); if (dn.length) c.appendChild(mk("b", "", "These slipped")); dn.slice(0, 3).forEach(row); smallP(c, "The bars show how much of the line was on the right note.", "margin:0");
   }
