@@ -401,6 +401,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     <button type="button" data-mode="guitar" aria-pressed="false">Guitar</button>
   </div>
 
+  <button type="button" class="ghost" id="vpn-free" style="margin:0 0 10px;min-height:44px;width:100%">🎨 Paint with my voice (test)</button>
   <section class="card" id="card" aria-live="polite">
     <button type="button" class="ghost" id="ex-back" hidden style="margin:0 0 8px;min-height:40px;font-size:14px;overflow-wrap:anywhere"></button>
     <div class="note">
@@ -2163,6 +2164,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         <label class="fld">View<select id="vr-view"></select></label>
         <div class="row"><button type="button" id="vr-go">Enter VR</button><button type="button" class="ghost" id="vr-prev">3D preview</button></div>
         <p class="small" id="vr-msg" style="margin:0"></p>
+        <button type="button" class="ghost" id="vpn-dr">🎨 Paint with my voice (test)</button>
         <p class="small" style="margin:0;opacity:.8">In VR: trigger clicks the menu on your left · grip grabs the chart to scrub (both grips zoom) · left stick walks · right stick turns · A/X plays or pauses · B/Y hides the menu.</p>
       </div></details>
       <p class="dgrp">Practice</p>
@@ -4679,7 +4681,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   function coToneAdd(M, k, T, db, w) { var s = M[k] || (M[k] = { t: 0, hnr: 0, cen: 0, h12: 0, db: 0 }); s.t += w; s.hnr += T.hnr * w; s.cen += T.cen * w; s.h12 += T.h12 * w; s.db += db * w; }
   /* called every analysis frame from the main loop */
   function coFrame(now, dt, f, lvl) {
-    pdTick(now, f); vkTick(now, f); ezTick(now, f); bhTick(now, dt, f); mcTick(now, f); pbTick(now, f); fiTick(now, f); stTick(now, f); gpTick(now); tmTick(now, f); csTick(now, dt, f); kgTick(now, dt, f); qpTick(now, f); if (f > 0) vbTick(now, dt); brTick(now, dt, f, lvl); vwTick(f); wdTick(now, f); vprTick(now); pgTick(now, f); fxTick(now, f); vbtTick(now, f);
+    pdTick(now, f); vkTick(now, f); ezTick(now, f); bhTick(now, dt, f); mcTick(now, f); pbTick(now, f); fiTick(now, f); stTick(now, f); gpTick(now); tmTick(now, f); csTick(now, dt, f); kgTick(now, dt, f); qpTick(now, f); if (f > 0) vbTick(now, dt); brTick(now, dt, f, lvl); vwTick(f); wdTick(now, f); vprTick(now); pgTick(now, f); fxTick(now, f); vbtTick(now, f); vpnTick(now, f);
     if (!(f > 0) || ungraded()) return;
     if (now - (COS.tAt || 0) >= 100) {
       COS.tAt = now;
@@ -17758,6 +17760,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* run after the screen has been painted: the tab shows at once, its drawings follow */
   function afterPaint(fn) { requestAnimationFrame(function () { setTimeout(fn, 0); }); }
   function setMode(m) {
+    $("vpn-free").hidden = m !== "free";
     if (TG_OF) { tgShow(TG_OF[m] || "sing"); prefs.tgLast = prefs.tgLast || {}; prefs.tgLast[TG_OF[m] || "sing"] = m; }
     if (m !== "exercise") { exStop(); if (pv.on) pvStop(); }
     if (EXB) setTimeout(exBack, 0); setTimeout(coLast, 0);
@@ -22384,6 +22387,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       btn("exit", w - 250, h - 90, 230, 70, "Exit VR");
       return;
     }
+    if (VR.view === "vpn") { vpnMenu(g, w, h, btn); return; }
     g.fillText("Pitchy VR", 20, 14);
     var pl = VR_PLACES.filter(function (p) { return p[0] === VR.place; })[0];
     btn("pprev", 20, 60, 70, 70, "◀"); btn("pnext", 470, 60, 70, 70, "▶");
@@ -22517,7 +22521,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     }
     /* mic stand off to the right so it never blocks the chart */
     function mic(x, z) { x = 0.42; z = -0.45; vrCyl(E, 0.015, 0.015, 1.3, "#222", x, 0.65, z); vrCyl(E, 0.18, 0.2, 0.03, "#222", x, 0.015, z); var hd = vrCyl(E, 0.035, 0.028, 0.17, "#666", x - 0.06, 1.33, z + 0.05, 12); hd.rotation.z = 0.9; hd.rotation.x = 0.4; }
-    if (id === "skin") {
+    if (id === "vpn") vpnEnv(E);
+    else if (id === "skin") {
       vrSky(E, mix(acc, bg, 0.55), bg, 50);
       var fc = vrCanvas(512, 512), fg = fc.getContext("2d"); fg.fillStyle = mix(bg, "#000000", 0.2); fg.fillRect(0, 0, 512, 512); fg.strokeStyle = rgba(note, 0.45); fg.lineWidth = 2;
       for (var gi = 0; gi <= 512; gi += 32) { fg.beginPath(); fg.moveTo(gi, 0); fg.lineTo(gi, 512); fg.stroke(); fg.beginPath(); fg.moveTo(0, gi); fg.lineTo(512, gi); fg.stroke(); }
@@ -23057,7 +23062,8 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   /* ---------- menu actions ---------- */
   function vrAct(id, v) {
     var i;
-    if (id === "pprev" || id === "pnext") { i = VR_PLACES.map(function (p) { return p[0]; }).indexOf(VR.place); i = (i + (id === "pnext" ? 1 : VR_PLACES.length - 1)) % VR_PLACES.length; VR.place = VR_PLACES[i][0]; prefs.vrPlace = VR.place; savePrefs(); vrBuildPlace(VR.place); }
+    if (id.indexOf("vpn:") === 0) vpnAct(id);
+    else if (id === "pprev" || id === "pnext") { i = VR_PLACES.map(function (p) { return p[0]; }).indexOf(VR.place); i = (i + (id === "pnext" ? 1 : VR_PLACES.length - 1)) % VR_PLACES.length; VR.place = VR_PLACES[i][0]; prefs.vrPlace = VR.place; savePrefs(); vrBuildPlace(VR.place); }
     else if (id.indexOf("view:") === 0) { VR.view = id.slice(5); prefs.vrView = VR.view; savePrefs(); vrShowView(); }
     else if (id === "play") { if (!song.buf) return; if (song.playing) songPause(); else songPlay(); }
     else if (id === "cplay") { if (!(CP.ta && CP.tb)) return; if (CP.playing) cpStop(); else cpPlay(); }
@@ -23089,7 +23095,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (VR.view === "ring" && !VR.ringM) vrRingBuild(); if (VR.ringM) VR.ringM.visible = VR.view === "ring";
     if (VR.view === "keys" && !VR.kb) vrKeysBuild(); if (VR.kb) VR.kb.visible = VR.view === "keys";
     if (VR.view === "cmp") vrCompareBuild();
-    if (VR.cmpWall) VR.cmpWall.visible = VR.view === "cmp";
+    if (VR.cmpWall) VR.cmpWall.visible = VR.view === "cmp"; if (VR.lv) VR.lv.visible = VR.view !== "vpn";
     VR.menuDirty = true;
   }
   function vrMenuHit(uv, click, frac) {
@@ -23126,9 +23132,9 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
         var c = r.xr.getController(i), line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(0, 0, -1)]), new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }));
         line.scale.z = 3; c.add(line); c.add(new T.Mesh(new T.BoxGeometry(0.03, 0.03, 0.1), new T.MeshLambertMaterial({ color: 0x333333 })));
         c.userData = { i: i, line: line, grip: false, sel: false };
-        c.addEventListener("selectstart", function () { c.userData.sel = true; vrPoint(c, true); });
+        c.addEventListener("selectstart", function () { c.userData.sel = true; if (!vrPoint(c, true) && VPN.on) { VPN.hand = i; if (VPN.aim !== "hand") vpnAct("vpn:aim:hand"); } });
         c.addEventListener("selectend", function () { c.userData.sel = false; });
-        c.addEventListener("squeezestart", function () { c.userData.grip = true; c.userData.g0 = c.position.clone(); c.userData.s0 = song.track ? songTime() : 0; c.userData.z0 = VR.zoom; });
+        c.addEventListener("squeezestart", function () { if (VPN.on) { vpnAct("vpn:pal:" + (VPN.pal + 1) % VPN_P.length); return; } c.userData.grip = true; c.userData.g0 = c.position.clone(); c.userData.s0 = song.track ? songTime() : 0; c.userData.z0 = VR.zoom; });
         c.addEventListener("squeezeend", function () { c.userData.grip = false; });
         c.addEventListener("connected", function (e) { c.userData.src = e.data; });
         VR.rig.add(c); return c;
@@ -23136,21 +23142,21 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       /* desktop preview controls */
       var el = r.domElement, drag = null; VR.yaw = 0; VR.pitch = 0; VR.keys = {};
       el.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY, moved: false }; });
-      el.addEventListener("pointermove", function (e) { VR.mouse = { x: e.clientX / el.clientWidth * 2 - 1, y: -(e.clientY / el.clientHeight) * 2 + 1 }; if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; VR.yaw -= dx * 0.005; VR.pitch = clamp(VR.pitch - dy * 0.005, -1.2, 1.2); drag.x = e.clientX; drag.y = e.clientY; });
+      el.addEventListener("pointermove", function (e) { VR.mouse = { x: e.clientX / el.clientWidth * 2 - 1, y: -(e.clientY / el.clientHeight) * 2 + 1 }; if (!drag || VPN.on && VPN.aim === "hand") return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; VR.yaw -= dx * 0.005; VR.pitch = clamp(VR.pitch - dy * 0.005, -1.2, 1.2); drag.x = e.clientX; drag.y = e.clientY; });
       el.addEventListener("pointerup", function () { if (drag && !drag.moved) VR.mouseClick = true; drag = null; });
-      el.addEventListener("wheel", function (e) { e.preventDefault(); vrAct(e.deltaY > 0 ? "zout" : "zin"); }, { passive: false });
+      el.addEventListener("wheel", function (e) { e.preventDefault(); if (VPN.on) VPN.dist = clamp(VPN.dist + (e.deltaY > 0 ? 0.3 : -0.3), 0.7, 8); else vrAct(e.deltaY > 0 ? "zout" : "zin"); }, { passive: false });
       window.addEventListener("keydown", function (e) { if (VR.on && !VR.xr) VR.keys[e.key.toLowerCase()] = true; });
       window.addEventListener("keyup", function (e) { VR.keys[e.key.toLowerCase()] = false; });
       window.addEventListener("resize", vrResize);
     }
     VR.rig.position.set(0, 0, 0); VR.rig.rotation.set(0, 0, 0); VR.camM = null;
-    vrBuildPlace(VR.place); vrShowView(); VR.menuDirty = true;
+    if (VPN.on) vpnOff(); if (VPN.want) { VPN.want = false; vpnOn(); } else { if (VR.view === "vpn") VR.view = prefs.vrView || "wall"; vrBuildPlace(VR.place); vrShowView(); } VR.menuDirty = true;
   }
   function vrResize() { if (!VR.renderer || VR.xr) return; var w = window.innerWidth, h = window.innerHeight; VR.renderer.setSize(w, h, false); VR.cam.aspect = w / h; VR.cam.updateProjectionMatrix(); }
   function vrPoint(c, click) {
     var T = VR.T, m = new T.Matrix4().extractRotation(c.matrixWorld);
     VR.ray.ray.origin.setFromMatrixPosition(c.matrixWorld); VR.ray.ray.direction.set(0, 0, -1).applyMatrix4(m);
-    var hits = VR.ray.intersectObject(VR.menu, false);
+    var hits = VR.menu.visible ? VR.ray.intersectObject(VR.menu, false) : [];
     c.userData.line.scale.z = hits.length ? hits[0].distance : 3;
     if (hits.length) { vrMenuHit(hits[0].uv, click); return true; }
     if (click && VR.view === "keys" && VR.kbKeys) { var kh = VR.ray.intersectObjects(VR.kbKeys, false); if (kh.length) { vrKeyHit(kh[0].object.userData.m); return true; } }
@@ -23164,6 +23170,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       if (src.handedness === "left") {
         if (Math.abs(ax[0]) > 0.15 || Math.abs(ax[1]) > 0.15) { var sp = 1.6 * dt, f = VR.cam.getWorldDirection(new VR.T.Vector3()); f.y = 0; if (f.lengthSq() < 1e-6) return; f.normalize(); VR.rig.position.x += (f.x * -ax[1] + -f.z * ax[0]) * sp; VR.rig.position.z += (f.z * -ax[1] + f.x * ax[0]) * sp; }
       } else if (src.handedness === "right") {
+        if (VPN.on && Math.abs(ax[1]) > 0.3) VPN.dist = clamp(VPN.dist - ax[1] * dt * 2.5, 0.7, 8);
         if (Math.abs(ax[0]) > 0.7) { if (!VR.snapped) { VR.rig.rotation.y -= Math.sign(ax[0]) * Math.PI / 6; VR.snapped = true; } } else VR.snapped = false;
       }
       var bA = gp.buttons[4], bB = gp.buttons[5], key = src.handedness + "ab";
@@ -23198,9 +23205,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
       VR.cam.position.set(0, 1.6, 0); VR.cam.rotation.set(VR.pitch, VR.yaw, 0, "YXZ");
       var k = VR.keys, sp = 2 * dt, mv = new T.Vector3((k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), 0, (k.s || k.arrowdown ? 1 : 0) - (k.w || k.arrowup ? 1 : 0));
       if (mv.lengthSq()) { mv.normalize().multiplyScalar(sp).applyAxisAngle(new T.Vector3(0, 1, 0), VR.yaw); VR.rig.position.add(mv); }
-      if (VR.mouse) { VR.ray.setFromCamera(VR.mouse, VR.cam); var h = VR.ray.intersectObject(VR.menu, false); if (h.length) vrMenuHit(h[0].uv, VR.mouseClick); else { if (VR.hover) { VR.hover = null; VR.menuDirty = true; } if (VR.mouseClick && VR.view === "keys" && VR.kbKeys) { var kh2 = VR.ray.intersectObjects(VR.kbKeys, false); if (kh2.length) vrKeyHit(kh2[0].object.userData.m); } } }
+      if (VR.mouse) { VR.ray.setFromCamera(VR.mouse, VR.cam); var h = VR.menu.visible ? VR.ray.intersectObject(VR.menu, false) : []; if (h.length) vrMenuHit(h[0].uv, VR.mouseClick); else { if (VR.hover) { VR.hover = null; VR.menuDirty = true; } if (VR.mouseClick && VR.view === "keys" && VR.kbKeys) { var kh2 = VR.ray.intersectObjects(VR.kbKeys, false); if (kh2.length) vrKeyHit(kh2[0].object.userData.m); } } }
       VR.mouseClick = false;
-    } else { vrPads(dt); VR.ctrls.forEach(function (c) { vrPoint(c, false); }); vrGrab(); }
+    } else { vrPads(dt); VR.ctrls.forEach(function (c) { c.userData.onM = vrPoint(c, false); }); if (!VPN.on) vrGrab(); }
+    if (VPN.on) { try { vpnFrame(dt); } catch (e) { if (!VPN.err) { VPN.err = String(e); console.error(e); } } }
     vrEnergy(dt); vrCrowdPose(now / 1000); vrStepParticles(dt); vrFx(dt); try { vrLv(dt); } catch (e) {} try { vrBand(dt); } catch (e) {} try { vrCoach(dt); } catch (e) {}
     (VR.beams || []).forEach(function (b, i) { var a = now / 1000 * 0.6 + b.ph; b.m.rotation.z = Math.sin(a) * 0.35; b.m.rotation.x = Math.cos(a * 0.8) * 0.25; b.m.material.opacity = 0.06 + VR.energy * 0.14; });
     if (VR.view === "wall" && VR.frameN % (VR.xr ? 2 : 1) === 0) { vrDrawWall(VR.wallC, now); VR.wallT.needsUpdate = true; }
@@ -23211,9 +23219,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     if (VR.view === "cmp") vrCompareStep();
     if (VR.menuDirty || VR.frameN % 15 === 0) { vrDrawMenu(VR.menuC); VR.menuT.needsUpdate = true; VR.menuDirty = false; }
     VR.renderer.render(VR.scene, VR.cam);
+    if (VPN.snap) { VPN.snap = false; VPN.say = "Picture saved! It's in the app"; VR.menuDirty = true; setTimeout(function () { VPN.say = ""; VR.menuDirty = true; }, 2500); vpnShot(); }
   }
   function vrBegin(xr) {
-    VR.on = true; VR.xr = !!xr; VR.last = 0;
+    VR.on = true; VR.xr = !!xr; VR.last = 0; if (VPN.on) VR.menu.visible = VR.xr; vpnBar();
     VR.host.style.display = xr ? "none" : "block";
     if (!xr) vrResize();
     VR.renderer.setAnimationLoop(vrFrame);
@@ -23225,7 +23234,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function vrEnd() {
     if (!VR.on) return;
-    VR.on = false; VR.xr = false;
+    VR.on = false; VR.xr = false; if (VPN.on) { vpnOff(); VR.view = prefs.vrView || "wall"; }
     if (VR.renderer) VR.renderer.setAnimationLoop(null);
     if (VR.host) VR.host.style.display = "none";
     if (VR.tickFn) { var f = VR.tickFn; VR.tickFn = null; requestAnimationFrame(f); }
@@ -25492,7 +25501,7 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     var L = whoList(); L.forEach(function (p) { if (p.id === (id || WHO.id)) p.at = Date.now(); }); whoPut(L); try { if (id) WHO.real.setItem("pmx-who", id); else WHO.real.removeItem("pmx-who"); } catch (e) { toast("This browser won't let me save, so I can't switch."); return; } setTimeout(function () { location.reload(); }, 250);
   }
   function whoAdd(n) { n = String(n || "").trim().slice(0, 30); if (!n) return; var L = whoList(), p = L.filter(function (x) { return x.n.toLowerCase() === n.toLowerCase(); })[0]; if (!p) { p = { id: "p" + Date.now().toString(36), n: n, at: Date.now() }; L.push(p); if (!whoPut(L)) { toast("There's no room left to save another person."); return; } } whoGo(p.id); }
-  function whoDrop(p) { whoPut(whoList().filter(function (x) { return x.id !== p.id; })); var pre = "pm.who." + p.id + "|", K = []; for (var i = 0; i < WHO.real.length; i++) { var k = WHO.real.key(i); if (k.indexOf(pre) === 0) K.push(k); } K.forEach(function (k) { WHO.real.removeItem(k); }); ["pitchy-takes", "pitchy-notebook", "pitchy-looper", "pitchy-check", "pitchy-fills", "pitchy-best"].forEach(function (n) { try { indexedDB.deleteDatabase(n + "-" + p.id); } catch (e) {} }); whoRender(); }
+  function whoDrop(p) { whoPut(whoList().filter(function (x) { return x.id !== p.id; })); var pre = "pm.who." + p.id + "|", K = []; for (var i = 0; i < WHO.real.length; i++) { var k = WHO.real.key(i); if (k.indexOf(pre) === 0) K.push(k); } K.forEach(function (k) { WHO.real.removeItem(k); }); ["pitchy-takes", "pitchy-notebook", "pitchy-looper", "pitchy-check", "pitchy-fills", "pitchy-paint", "pitchy-best"].forEach(function (n) { try { indexedDB.deleteDatabase(n + "-" + p.id); } catch (e) {} }); whoRender(); }
   function whoSum(p) { try { var D = JSON.parse(WHO.real.getItem("pm.who." + p.id + "|pm.days") || "{}"), s = 0, k = Object.keys(D).filter(function (d) { s += D[d].sing || 0; return D[d].sing > 0; }).length; return s < 6e4 ? "Not much singing yet" : Math.round(s / 6e4) + " min of singing on " + k + (k === 1 ? " day" : " days"); } catch (e) { return ""; } }
   function whoRender() {
     var h = $("who-body"), L = whoList().sort(function (a, b) { return b.at - a.at; }), me = L.filter(function (p) { return p.id === WHO.id; })[0]; h.innerHTML = "";
@@ -27365,6 +27374,94 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
   }
   function ssnReport() { var L = CO.ss.filter(function (x) { return x.v >= SSN_MIN && Date.now() - x.s < 7 * 864e5; }).slice(-7); if (!L.length) return []; var x = L[L.length - 1]; return ["- Session strain, 1 (light) to 10 (too much). The app's number is a guess from sound; my own rating counts more. Latest (" + dKey(new Date(x.s)) + "): app " + ssnScore(x) + (x.f ? ", I felt " + x.f : ", I haven't rated it") + ". " + ssnWhy(x)].concat(L.length > 1 ? ["- Earlier this week: " + L.slice(0, -1).map(function (y) { return dKey(new Date(y.s)).slice(5) + " app " + ssnScore(y) + (y.f ? ", me " + y.f : ""); }).join("; ")] : []); }
   if (window.PMTEST) (function () { var pw0 = PMTEST.pw; PMTEST.pw = function () { return Object.assign({ tuWarmMake: tuWarmMake, tuWarm: tuWarm, vfPerAuto: vfPerAuto, vfPerSet: vfPerSet, vfcOpen: vfcOpen, gwShare: gwShare, tuSend: tuSend, tuNotes: tuNotes, tuList: tuList, tuReport: tuReport, tuBox: tuBox, vfLvAll: vfLvAll, VF_LV: VF_LV, ssnRaw: ssnRaw, ssnScore: ssnScore, ssnOff: ssnOff, ssnTick: ssnTick, ssnWhy: ssnWhy, ssnCur: ssnCur, coCard: coCard, CO: CO }, pw0()); }; })();
+  /* ================= Voice painting (small test): your voice is the paint, your eyes or your controller are the brush =================
+     Pitch picks the shade and lifts the brush, loudness is the width, airy is soft, bright is glowing, vibrato ripples, holding a note makes it bloom.
+     The sky and ground drift with how you've sung in the last half minute. Nothing here is made by an AI. */
+  var VPN = { on: false, aim: prefs.vpnAim || "look", pal: prefs.vpnPal || 0, world: prefs.vpnWorld || 0, size: 1, dist: 2.2, hand: 1, v: null, R: [], S: [], shots: [], mood: { e: 0.3, b: 0.3, a: 0.3 } }, VPN_N = 12000;
+  var VPN_P = [["Rainbow", ["#ff3b6b", "#ff9f1c", "#ffe74c", "#3ddc97", "#38b6ff", "#a66bff"]], ["Fire", ["#7a0c0c", "#e63917", "#ff8c1a", "#ffe08a"]], ["Ocean", ["#0b3c8c", "#0fa3b1", "#5be7d8", "#e0fffb"]], ["Forest", ["#1f5130", "#4caf50", "#b5d94c", "#fff3b0"]], ["Candy", ["#ff5fa2", "#ff9ecf", "#c9a7ff", "#9be7ff"]], ["Moon", ["#39407a", "#7f8cff", "#cfd6ff", "#ffffff"]], ["Red", ["#7d0019", "#ff1f3d", "#ff9aa8"]], ["Gold", ["#7a4b00", "#ffb300", "#fff0b8"]], ["Green", ["#00553a", "#00d68f", "#b8ffe4"]], ["Blue", ["#001f8a", "#2f6bff", "#b3ccff"]], ["Purple", ["#3b0a6b", "#a034ff", "#e3bdff"]], ["White", ["#9aa0ad", "#e8ebf2", "#ffffff"]]];
+  /* name, calm sky (top, horizon), strong sky (top, horizon), ground, hills, what floats */
+  var VPN_W = [["Night sky", "#060a24", "#27306b", "#2a0845", "#b0357f", "#10142e", "#0a0d22", "stars"], ["Ocean at dusk", "#123a5e", "#e59a7a", "#4a1248", "#ff6a3d", "#0d3a50", "#16324a", "bubble"], ["Forest morning", "#7fb7c9", "#f6e7c1", "#3f8f6b", "#ffd36b", "#2c4a2e", "#1e3a2a", "dust"], ["Desert sunset", "#3d4a86", "#f2b280", "#7a1f2b", "#ff7a2f", "#a8683c", "#7a4430", "dust"], ["Empty white room", "#dfe3ea", "#ffffff", "#f6dfe4", "#fff3e0", "#eceff4", "#d5dae3", "dust"]];
+  var VPN_A = [["look", "👁 Where I look"], ["hand", "✋ Where I point"], ["self", "🎵 By itself"]];
+  function vpnCol(p, t) { var C = VPN_P[p][1], x = clamp(t, 0, 0.9999) * (C.length - 1), i = Math.floor(x); return mix(C[i], C[i + 1], x - i); }
+  /* the voice, every frame: smoothed numbers from 0 to 1 */
+  function vpnTick(now, f) {
+    if (!VPN.on) return; var v = VPN.v || (VPN.v = { t: 0.5, hold: 0, m: 60, loud: 0, air: 0.3, glow: 0.3, vib: 0, last: 0, t0: 0, on: false }); if (!(f > 0)) { if (v.on && now - v.last > 170) { v.on = false; VPN.cut = true; } return; }
+    var m = 69 + 12 * Math.log2(f / a4), r = VPN.rg || (VPN.rg = coRange() || { lo: 45, hi: 65 }), T = null; if (now - (VPN.ta || 0) > 60) { VPN.ta = now; T = coTone(buf, buf.length - 2048, 2048, ac.sampleRate, f); } if (!v.on) { v.on = true; v.t0 = now; v.m = m; v.h0 = now; v.hm = m; VPN.cut = true; VPN.R = []; } if (Math.abs(m - v.hm) > 1.3) { v.hm = m; v.h0 = now; } v.last = now; v.m += (m - v.m) * 0.45; v.hold = (now - v.h0) / 1000; v.hm += (m - v.hm) * 0.05; v.t = clamp((v.m - r.lo) / Math.max(8, r.hi - r.lo), 0, 1);
+    var l = clamp((curDb + 48) / 32, 0, 1); v.loud += (l - v.loud) * 0.3; if (T) { v.air += (clamp((21 - T.hnr) / 13, 0, 1) - v.air) * 0.25; v.glow += (clamp((T.cen - 1.2) / 2 + (2 - T.h12) / 30, 0, 1) - v.glow) * 0.25; }
+    VPN.R.push({ t: now, m: m }); while (VPN.R.length && now - VPN.R[0].t > 600) VPN.R.shift(); v.vib += (vpnVib(VPN.R) - v.vib) * 0.15; var k = 0.0006 * Math.min(60, now - (VPN.tm || now)); VPN.tm = now; var M = VPN.mood; M.e += (v.loud - M.e) * k; M.b += (v.glow - M.b) * k; M.a += (v.air - M.a) * k;
+  }
+  /* how wide the vibrato is, 0 when it isn't a steady 4 to 8 a second */
+  function vpnVib(R) { var n = R.length; if (n < 12 || R[n - 1].t - R[0].t < 400) return 0; var a = (R[n - 1].m - R[0].m) / (n - 1), mid = 0, c = 0, p = 0, w = 0; R.forEach(function (x, i) { mid += x.m - a * i; }); mid /= n; R.forEach(function (x, i) { var d = x.m - a * i - mid; w += d * d; if (Math.abs(d) < 0.06) return; if (p && d * p < 0) c++; p = d; }); var hz = c / 2 / ((R[n - 1].t - R[0].t) / 1000), am = Math.sqrt(w / n) * 1.41; return hz >= 3 && hz <= 9 && am > 0.12 && am < 2 ? clamp(am, 0, 1) : 0; }
+  /* one big ribbon buffer: each point of a stroke is two corners; the oldest paint makes room when it's full */
+  function vpnBuild() {
+    var T = VR.T, n = VPN_N * 2, g = new T.BufferGeometry(), A = function (k, s) { var a = new T.BufferAttribute(new Float32Array(n * s), s); a.setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); return a; }; VPN.at = { p: A("position", 3), s: A("side", 3), c: A("col", 3), d: A("dat", 4), e: A("ext", 2) }; var ix = new Uint32Array(VPN_N * 6); VPN.ix = new T.BufferAttribute(ix, 1); VPN.ix.setUsage(T.DynamicDrawUsage); g.setIndex(VPN.ix);
+    VPN.mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { t: { value: 0 } }, vertexShader: "attribute vec3 side;attribute vec3 col;attribute vec4 dat;attribute vec2 ext;varying vec3 vC;varying vec3 vD;uniform float t;void main(){vC=col;vD=dat.xyz;vec3 p=position+side*dat.x*ext.y;vec3 n=side/max(length(side),.0001);p+=n*sin(t*6.+dat.w)*ext.x*.05;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}", fragmentShader: "varying vec3 vC;varying vec3 vD;void main(){float e=abs(vD.x);float a=mix(smoothstep(1.,.82,e),pow(1.-e,1.3)*.62,vD.y);vec3 c=vC*(1.+vD.z*.5)+vec3(vD.z*.35*pow(1.-e,3.));if(a<.01)discard;gl_FragColor=vec4(c,a*.96);\n#include <colorspace_fragment>\n}" });
+    VPN.mesh = new T.Mesh(g, VPN.mat); VPN.mesh.frustumCulled = false; VPN.mesh.renderOrder = 2; VR.scene.add(VPN.mesh); var q = 900, pg = new T.BufferGeometry(); pg.setAttribute("position", new T.BufferAttribute(new Float32Array(q * 3).fill(-200), 3)); pg.setAttribute("color", new T.BufferAttribute(new Float32Array(q * 3), 3)); var dc = vrCanvas(32, 32), dx = dc.getContext("2d"); dx.fillStyle = "#fff"; dx.beginPath(); dx.arc(16, 16, 14, 0, 7); dx.fill(); VPN.pts = new T.Points(pg, new T.PointsMaterial({ size: 0.05, vertexColors: true, transparent: true, depthWrite: false, map: new T.CanvasTexture(dc), alphaTest: 0.3 })); VPN.pts.frustumCulled = false; VR.scene.add(VPN.pts); VPN.pi = 0;
+    VPN.tip = new T.Mesh(new T.SphereGeometry(0.03, 14, 10), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })); VR.scene.add(VPN.tip); VPN.i = 0; VPN.full = false; VPN.pos = new T.Vector3(0, 1.5, -2); VPN.ang = 0;
+  }
+  function vpnPut(a, i, x, y, z, w) { var o = i * a.itemSize, A = a.array; A[o] = x; A[o + 1] = y; if (a.itemSize > 2) A[o + 2] = z; if (a.itemSize > 3) A[o + 3] = w; }
+  function vpnUp(a, from, n) { a.addUpdateRange(from * a.itemSize, n * a.itemSize); a.needsUpdate = true; }
+  /* a new point on the ribbon. p where, sd which way is across, j joined to the last one */
+  function vpnAdd(p, sd, w, col, soft, glow, vib, j) {
+    var T = VR.T, i = VPN.i, a = i * 2, A = VPN.at, c = new T.Color(col), ph = (VPN.ph = (VPN.ph || 0) + 0.45), k = i * 6, X = VPN.ix.array; [-1, 1].forEach(function (s, z) { vpnPut(A.p, a + z, p.x, p.y, p.z); vpnPut(A.s, a + z, sd.x * w, sd.y * w, sd.z * w); vpnPut(A.c, a + z, c.r, c.g, c.b); vpnPut(A.d, a + z, s, soft, glow, ph); vpnPut(A.e, a + z, vib, 1); });
+    var b = ((i + VPN_N - 1) % VPN_N) * 2; if (j && !(i === 0 && !VPN.full)) { X[k] = b; X[k + 1] = b + 1; X[k + 2] = a; X[k + 3] = a; X[k + 4] = b + 1; X[k + 5] = a + 1; } else for (var q = 0; q < 6; q++) X[k + q] = a; /* the oldest piece after this one lets go */ var nx = ((i + 1) % VPN_N) * 6; for (q = 0; q < 6; q++) X[nx + q] = 0; [A.p, A.s, A.c, A.d, A.e].forEach(function (t) { vpnUp(t, a, 2); }); vpnUp(VPN.ix, k, 6); vpnUp(VPN.ix, nx, 6);
+    if (!j || !VPN.S.length) { VPN.S.push({ a: i, n: 0 }); if (VPN.S.length > 600) VPN.S.shift(); } VPN.S[VPN.S.length - 1].n++; VPN.i = (i + 1) % VPN_N; if (!VPN.i) VPN.full = true; VPN.cnt = (VPN.cnt || 0) + 1;
+  }
+  /* a stroke ends in a point, like lifting a brush */
+  function vpnTaper() { var s = VPN.S[VPN.S.length - 1]; if (!s || s.z) return; s.z = 1; var k = Math.min(9, s.n - 1), q; for (q = 0; q < k; q++) { var i = (s.a + s.n - 1 - q) % VPN_N, w = Math.sqrt(q / k); VPN.at.e.array[i * 4 + 1] = VPN.at.e.array[i * 4 + 3] = w; vpnUp(VPN.at.e, i * 2, 2); } }
+  function vpnUndo() { var s = VPN.S.pop(); if (!s) return; for (var q = 0; q < s.n; q++) { var k = ((s.a + q) % VPN_N) * 6; for (var z = 0; z < 6; z++) VPN.ix.array[k + z] = 0; } VPN.ix.needsUpdate = true; VPN.cut = true; }
+  function vpnClear() { if (!VPN.mesh) return; VPN.ix.array.fill(0); VPN.ix.needsUpdate = true; VPN.S = []; VPN.i = 0; VPN.full = false; VPN.cnt = 0; VPN.cut = true; var P = VPN.pts.geometry.attributes.position; P.array.fill(-200); P.needsUpdate = true; }
+  function vpnSplash(p, col, n, sp) { var T = VR.T, P = VPN.pts.geometry.attributes.position, C = VPN.pts.geometry.attributes.color, c = new T.Color(col); for (var i = 0; i < n; i++) { var j = VPN.pi; VPN.pi = (j + 1) % P.count; var r = Math.pow(Math.random(), 0.6) * sp, a = Math.random() * 6.283, b = Math.random() * 2 - 1, q = Math.sqrt(1 - b * b); vpnPut(P, j, p.x + r * q * Math.cos(a), p.y + r * b, p.z + r * q * Math.sin(a)); vpnPut(C, j, c.r, c.g, c.b); } P.needsUpdate = C.needsUpdate = true; }
+
+  /* ---------- the world ---------- */
+  function vpnEnv(E) {
+    var T = VR.T, W = VPN_W[VPN.world]; VPN.sky = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { a: { value: new T.Color(W[1]) }, b: { value: new T.Color(W[2]) }, g: { value: new T.Color("#000000") }, t: { value: 0 } }, vertexShader: "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec3 d;uniform vec3 a;uniform vec3 b;uniform vec3 g;uniform float t;void main(){vec3 n=normalize(d);float h=clamp(n.y*1.25,0.,1.);float w=sin(n.x*3.+t*.11)*sin(n.z*2.6-t*.07)*.5+.5;vec3 c=mix(b,a,pow(h,.6));c=mix(c,g,w*(1.-h)*.35*smoothstep(-.05,.25,n.y));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}" });
+    var s = new T.Mesh(new T.SphereGeometry(60, 32, 20), VPN.sky); s.renderOrder = -1; E.add(s); VPN.gnd = new T.MeshLambertMaterial({ color: W[5] }); var f = new T.Mesh(new T.CircleGeometry(58, 40), VPN.gnd); f.rotation.x = -Math.PI / 2; E.add(f); var i, H = []; if (VPN.world !== 4) { for (i = 0; i < 26; i++) { var an = i / 26 * 6.283 + Math.random() * 0.15, d = 26 + Math.random() * 16; H.push([Math.cos(an) * d, 0, Math.sin(an) * d, Math.random() * 3, VPN.world === 2 ? 2 + Math.random() * 2 : 5 + Math.random() * 6, VPN.world === 2 ? 5 + Math.random() * 6 : 2 + Math.random() * 6]); } var cg = new T.ConeGeometry(1, 1, VPN.world === 2 ? 7 : 5); cg.translate(0, 0.5, 0); VPN.hil = new T.MeshLambertMaterial({ color: W[6], flatShading: true }); vrInst(E, cg, VPN.hil, H); }
+    vrParticles(E, W[7], VPN.world === 4 ? "#c8cdd8" : VPN.world === 2 ? "#fff6c9" : "#ffffff"); VPN.parts = VR.parts; VPN.amb = E.children[0];
+  }
+  function vpnWorld(dt) { var T = VR.T, W = VPN_W[VPN.world], M = VPN.mood, e = clamp((M.e - 0.25) * 1.9, 0, 1), k = Math.min(1, dt * 0.8), v = VPN.v; if (!VPN.sky || !VPN.sky.uniforms) return; var U = VPN.sky.uniforms, c = function (a, b) { return new T.Color(mix(a, b, e)); }; U.a.value.lerp(c(W[1], W[3]), k); U.b.value.lerp(c(W[2], W[4]), k); U.g.value.lerp(new T.Color(vpnCol(VPN.pal, v ? v.t : 0.5)), Math.min(1, dt * 1.5)); U.t.value += dt * (0.5 + e * 2.5); var g = new T.Color(W[5]); if (v && v.on) g.lerp(new T.Color(vpnCol(VPN.pal, v.t)), 0.1 + v.loud * 0.3); VPN.gnd.color.lerp(g, Math.min(1, dt * 3)); if (VPN.amb) VPN.amb.intensity += (0.7 + e * 0.5 + (v && v.on ? v.loud * 0.4 : 0) - VPN.amb.intensity) * k; if (VPN.parts && VPN.parts.pts) VPN.parts.pts.material.size = 0.06 + M.a * 0.05 + (v && v.on ? v.loud * 0.05 : 0); }
+
+  /* ---------- where the brush is, and painting ---------- */
+  function vpnFrame(dt) {
+    var T = VR.T, v = VPN.v, cam = VR.cam, O = new T.Vector3(), D = new T.Vector3(), now = performance.now(); if (!VPN.mesh) return; VPN.mat.uniforms.t.value += dt; vpnWorld(dt); cam.updateMatrixWorld(); cam.getWorldPosition(O); cam.getWorldDirection(D); var menu = false;
+    if (VPN.aim === "hand") { if (VR.xr) { var c = VR.ctrls[VPN.hand], m = new T.Matrix4().extractRotation(c.matrixWorld); O.setFromMatrixPosition(c.matrixWorld); D.set(0, 0, -1).applyMatrix4(m); menu = c.userData.onM; } else if (VR.mouse) { VR.ray.setFromCamera(VR.mouse, cam); D.copy(VR.ray.ray.direction); } } else if (VPN.aim === "self") { if (v && v.on) VPN.ang += dt * (0.25 + v.loud * 0.5); VR.rig.getWorldPosition(O); O.y = 1.5; D.set(Math.sin(VPN.ang), 0, -Math.cos(VPN.ang)).applyAxisAngle(new T.Vector3(0, 1, 0), VPN.face || 0); }
+    var P = O.clone().addScaledVector(D, VPN.dist), r = new T.Vector3().crossVectors(D, new T.Vector3(0, 1, 0)); if (r.lengthSq() < 1e-4) r.set(1, 0, 0); r.normalize(); var u = new T.Vector3().crossVectors(r, D).normalize(); if (v) P.addScaledVector(u, (v.t - 0.5) * (VPN.aim === "self" ? 1.7 : 0.7)); var sp = VPN.lastP ? P.distanceTo(VPN.lastP) / Math.max(0.005, dt) : 0; VPN.lastP = P.clone(); VPN.sp = (VPN.sp || 0) * 0.9 + sp * 0.1;
+    /* holding still on one note: the paint opens like a flower */
+    if (v && v.on && v.hold > 0.35) { var q = clamp((v.hold - 0.35) * 0.09, 0, 0.5) * clamp(1.2 - VPN.sp, 0.15, 1), an = now / 1000 * 5.2, pet = 0.7 + 0.3 * Math.sin(an * 1.37); P.addScaledVector(r, Math.cos(an) * q * pet).addScaledVector(u, Math.sin(an) * q * pet); } if (P.y < 0.04) P.y = 0.04;
+    VPN.pos.lerp(P, VPN.cut ? 1 : Math.min(1, dt * 14)); VPN.tip.position.copy(VPN.pos); var w = v ? (0.012 + v.loud * v.loud * 0.11) * VPN.size : 0.02; VPN.tip.scale.setScalar(clamp(w / 0.03, 0.5, 3)); VPN.tip.material.color.set(vpnCol(VPN.pal, v ? v.t : 0.5)); VPN.tip.visible = !menu; if (!v || !v.on || menu) { vpnTaper(); VPN.cut = true; return; } if (VPN.cut) vpnTaper();
+    var L = VPN.lp; if (!VPN.cut && L && VPN.pos.distanceTo(L) < 0.018) return; var dir = L && !VPN.cut ? VPN.pos.clone().sub(L) : r.clone(), back = cam.getWorldPosition(new T.Vector3()).sub(VPN.pos), sd = new T.Vector3().crossVectors(dir, back); if (sd.lengthSq() < 1e-9) sd.copy(u); sd.normalize(); if (VPN.ls && !VPN.cut) { if (sd.dot(VPN.ls) < 0) sd.negate(); sd.lerp(VPN.ls, 0.5).normalize(); } VPN.ls = sd.clone(); var col = vpnCol(VPN.pal, v.t), first = VPN.cut; if (first) { VPN.w0 = 0.2; if (v.loud > 0.55) vpnSplash(VPN.pos, col, Math.round(v.loud * 26), 0.12 + v.loud * 0.3); } VPN.w0 = Math.min(1, VPN.w0 + 0.12); vpnAdd(VPN.pos, sd, w * VPN.w0, col, v.air, v.glow * (0.4 + v.loud * 0.6), v.vib, !first); VPN.lp = VPN.pos.clone(); VPN.cut = false;
+  }
+
+  /* ---------- buttons: the panel in VR, and a bar on a phone or computer ---------- */
+  function vpnMenu(g, w, h, btn) {
+    g.fillText("Paint with your voice", 20, 14); VPN_P.forEach(function (p, i) { var x = 20 + (i % 6) * 124, y = 56 + Math.floor(i / 6) * 68; btn("vpn:pal:" + i, x, y, 116, 60, "", VPN.pal === i); var gr = g.createLinearGradient(x, 0, x + 116, 0); p[1].forEach(function (c, j) { gr.addColorStop(j / (p[1].length - 1), c); }); g.fillStyle = gr; g.fillRect(x + 6, y + 6, 104, 48); if (VPN.pal === i) { g.strokeStyle = TH.text; g.lineWidth = 5; g.strokeRect(x + 2, y + 2, 112, 56); } });
+    VPN_A.forEach(function (a, i) { btn("vpn:aim:" + a[0], 20 + i * 247, 200, 237, 66, a[1], VPN.aim === a[0]); }); btn("vpn:w-", 20, 276, 60, 62, "◀"); btn("vpn:w+", 410, 276, 60, 62, "▶"); g.fillStyle = TH.text; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 27px system-ui, sans-serif"; g.fillText(VPN_W[VPN.world][0], 245, 307); btn("vpn:s-", 490, 276, 125, 62, "Thinner"); btn("vpn:s+", 625, 276, 125, 62, "Thicker");
+    btn("vpn:d-", 20, 348, 140, 62, "Closer"); btn("vpn:d+", 170, 348, 140, 62, "Farther"); btn("vpn:undo", 320, 348, 130, 62, "Undo"); btn("vpn:clear", 460, 348, 130, 62, VPN.sure ? "Sure?" : "Clear"); btn("vpn:shot", 600, 348, 150, 62, "📷 Picture"); btn("play", 20, 420, 240, 62, song.playing ? "Pause" : "Play song", song.playing); btn("mic", 270, 420, 240, 62, running ? "Listening" : "Turn on mic", running); btn("vpn:off", 520, 420, 230, 62, "Pitch views"); btn("exit", 20, 492, 730, 62, VPN.say || "Exit VR");
+  }
+  function vpnAct(id) {
+    var k = id.split(":"), a = k[1]; if (a !== "clear") VPN.sure = false; if (a === "pal") { VPN.pal = prefs.vpnPal = +k[2]; VPN.cut = true; } else if (a === "aim") { VPN.aim = prefs.vpnAim = k[2]; VPN.cut = true; VPN.ang = 0; VPN.face = VR.rig.rotation.y; } else if (a === "w-" || a === "w+") { VPN.world = prefs.vpnWorld = (VPN.world + (a === "w+" ? 1 : VPN_W.length - 1)) % VPN_W.length; vrBuildPlace("vpn"); } else if (a === "s-" || a === "s+") VPN.size = clamp(VPN.size * (a === "s+" ? 1.35 : 0.74), 0.4, 3.5); else if (a === "d-" || a === "d+") VPN.dist = clamp(VPN.dist + (a === "d+" ? 0.5 : -0.5), 0.7, 8); else if (a === "undo") vpnUndo(); else if (a === "clear") { if (VPN.sure || !VPN.cnt) { VPN.sure = false; vpnClear(); } else VPN.sure = true; } else if (a === "shot") VPN.snap = true; else if (a === "off") { vpnOff(); VR.view = prefs.vrView || "wall"; vrBuildPlace(VR.place); vrShowView(); } savePrefs(); VR.menuDirty = true; vpnBar();
+  }
+  function vpnBar() {
+    var b = $("vpn-bar"); if (!VR.host) return; if (!b) { b = mk("div", "position:absolute;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,.6);border-radius:14px;padding:8px"); b.id = "vpn-bar"; VR.host.appendChild(b); } b.hidden = !(VPN.on && !VR.xr); b.style.display = b.hidden ? "none" : "flex"; VR.host.firstElementChild.nextElementSibling.querySelector("span").textContent = VPN.on ? "Sing to paint. " + (VPN.aim === "hand" ? "Move your finger or mouse to aim." : "Drag to look around.") : "3D preview: drag to look, WASD / arrows to move, click the menu panel on your left"; if (b.hidden) return; b.innerHTML = "";
+    var st = "min-height:42px;border-radius:10px;border:0;padding:6px 10px;font:600 14px system-ui;color:#fff;background:rgba(255,255,255,.18);flex:1 1 auto", row = function () { var r = mk("div", "display:flex;gap:5px;flex-wrap:wrap"); b.appendChild(r); return r; }, add = function (r, t, id, on, lab) { var q = mk("button", st + (on ? ";background:#fff;color:#000" : ""), t); q.type = "button"; q.dataset.vpn = id; if (lab) q.setAttribute("aria-label", lab); q.setAttribute("aria-pressed", String(!!on)); q.addEventListener("click", function () { if (id === "mic") { if (running) stopAll(); else startMic().then(vpnBar); setTimeout(vpnBar, 300); } else vrAct(id); }); r.appendChild(q); return q; };
+    var r = row(); VPN_P.forEach(function (p, i) { var q = add(r, "", "vpn:pal:" + i, false, p[0]); q.setAttribute("aria-pressed", String(VPN.pal === i)); q.style.cssText = "flex:1 1 13%;min-width:40px;height:36px;border-radius:9px;border:3px solid " + (VPN.pal === i ? "#fff" : "transparent") + ";background:linear-gradient(90deg," + p[1].join(",") + ")"; }); r = row(); VPN_A.forEach(function (a) { add(r, a[1], "vpn:aim:" + a[0], VPN.aim === a[0]); }); r = row(); add(r, "🌍 " + VPN_W[VPN.world][0], "vpn:w+"); add(r, "−", "vpn:s-", false, "Thinner brush"); add(r, "+", "vpn:s+", false, "Thicker brush"); add(r, "Undo", "vpn:undo"); add(r, VPN.sure ? "Sure?" : "Clear", "vpn:clear"); add(r, "📷", "vpn:shot", false, "Take a picture"); add(r, running ? "🎤 On" : "🎤 Off", "mic", running);
+  }
+  function vpnOn() { VPN.on = true; VPN.v = null; VPN.rg = null; VPN.cut = true; VPN.lastP = null; if (!VPN.mesh) vpnBuild(); VPN.mesh.visible = VPN.pts.visible = VPN.tip.visible = true; VR.view = "vpn"; vrBuildPlace("vpn"); vrShowView(); VR.menu.visible = VR.xr; }
+  function vpnOff() { VPN.on = false; if (VPN.mesh) VPN.mesh.visible = VPN.pts.visible = VPN.tip.visible = false; VR.menu.visible = true; VR.spRot = null; vpnBar(); }
+  /* a square picture from where you stand, without the panel or the pointers */
+  function vpnShot() {
+    var T = VR.T, r = VR.renderer, n = 1400, rt = new T.WebGLRenderTarget(n, n, { samples: 4 }), c = new T.PerspectiveCamera(75, 1, 0.05, 200), hide = [VR.menu, VPN.tip].concat(VR.ctrls), was = hide.map(function (o) { return o.visible; }), xr = r.xr.enabled, px = new Uint8Array(n * n * 4); VR.cam.getWorldPosition(c.position); VR.cam.getWorldQuaternion(c.quaternion); hide.forEach(function (o) { o.visible = false; }); r.xr.enabled = false; var old = r.getRenderTarget(); r.setRenderTarget(rt); r.clear(); r.render(VR.scene, c); r.readRenderTargetPixels(rt, 0, 0, n, n, px); r.setRenderTarget(old); r.xr.enabled = xr; hide.forEach(function (o, i) { o.visible = was[i]; }); rt.dispose();
+    var cv = vrCanvas(n, n), g = cv.getContext("2d"), I = g.createImageData(n, n), L = new Uint8ClampedArray(256), x, y; for (x = 0; x < 256; x++) { var q = x / 255; L[x] = 255 * (q <= 0.0031308 ? q * 12.92 : 1.055 * Math.pow(q, 1 / 2.4) - 0.055); } for (y = 0; y < n; y++) for (x = 0; x < n; x++) { var a = ((n - 1 - y) * n + x) * 4, b = (y * n + x) * 4; I.data[b] = L[px[a]]; I.data[b + 1] = L[px[a + 1]]; I.data[b + 2] = L[px[a + 2]]; I.data[b + 3] = 255; } g.putImageData(I, 0, 0); return new Promise(function (res) { cv.toBlob(function (bl) { var o = { id: Date.now(), b: bl }; VPN.shots.unshift(o); vpnDb("readwrite", function (s) { s.put(o); return s.getAllKeys(); }).then(function (K) { if (K.length > 12) vpnDb("readwrite", function (s) { s.delete(K[0]); }); }).then(null, function () {}); res(bl); vpnList(); }, "image/jpeg", 0.92); });
+  }
+  function vpnDb(m, fn) { return new Promise(function (res, rej) { try { var rq = indexedDB.open(whoDb("pitchy-paint"), 1); rq.onupgradeneeded = function () { rq.result.createObjectStore("p", { keyPath: "id" }); }; rq.onerror = function () { rej(rq.error); }; rq.onsuccess = function () { var db = rq.result, tx = db.transaction("p", m), q = fn(tx.objectStore("p")); tx.oncomplete = function () { db.close(); res(q && q.result); }; tx.onerror = tx.onabort = function () { db.close(); rej(tx.error); }; }; } catch (e) { rej(e); } }); }
+  function vpnList() { var h = $("vpn-list"); if (!h) return; vpnDb("readonly", function (s) { return s.getAll(); }).then(function (L) { h.innerHTML = ""; if (!L.length) return; h.appendChild(mk("b", "flex:1 1 100%", "My paintings")); L.sort(function (a, b) { return b.id - a.id; }).forEach(function (x) { var d = mk("div", "width:calc(50% - 4px);display:flex;flex-direction:column;gap:4px"), u = URL.createObjectURL(x.b), im = mk("img", "width:100%;border-radius:10px;display:block"); im.src = u; im.alt = "Voice painting, " + new Date(x.id).toLocaleDateString(); d.appendChild(im); var r = mk("div", "display:flex;gap:4px"); r.appendChild(mkBtn("Save", function () { var a = document.createElement("a"); a.href = u; a.download = "voice-painting-" + dKey(new Date(x.id)) + "-" + x.id % 10000 + ".jpg"; document.body.appendChild(a); a.click(); a.remove(); })); r.appendChild(mkBtn("✕", function () { if (confirm("Delete this painting?")) vpnDb("readwrite", function (s) { s.delete(x.id); }).then(vpnList); })); d.appendChild(r); h.appendChild(d); }); }, function () {}); }
+  function vpnSheet() {
+    var o = $("vpn-sheet"); if (o) { o.remove(); return; } o = mk("div", "position:fixed;inset:0;z-index:62;background:var(--bg);color:var(--text);overflow:auto;padding:max(14px,env(safe-area-inset-top)) 16px 24px"); o.id = "vpn-sheet"; o.setAttribute("role", "dialog"); o.setAttribute("aria-label", "Paint with my voice"); var b = mk("div", "max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:10px"); o.appendChild(b); var t = mk("div", "display:flex;gap:8px;align-items:center"); t.appendChild(mk("b", "flex:1;font-size:20px", "🎨 Paint with my voice")); t.appendChild(mkBtn("✕ Close", vpnSheet)); b.appendChild(t); smallP(b, "A small test. Your voice is the paint: higher notes change the color and lift the brush, louder is wider, airy is soft, bright glows, vibrato ripples, and a held note opens like a flower. The world slowly changes with how you sing.");
+    skSel(b, "World", VPN_W.map(function (w, i) { return [i, w[0]]; }), VPN.world, function (v) { VPN.world = prefs.vpnWorld = +v; savePrefs(); }).id = "vpn-w"; skSel(b, "The brush goes", VPN_A.map(function (a) { return [a[0], a[1]]; }), VPN.aim, function (v) { VPN.aim = prefs.vpnAim = v; savePrefs(); }).id = "vpn-a"; var m = smallP(b, ""); m.id = "vpn-msg"; m.setAttribute("role", "status"); var go = function (pre) { return function () { VPN.want = true; if (!running) startMic(); vrEnter(pre); var s = $("vr-msg").textContent; if (s) m.textContent = s; clearInterval(VPN.iv); var n = 0; VPN.iv = setInterval(function () { m.textContent = VR.on ? "" : $("vr-msg").textContent; if (VR.on || ++n > 60) clearInterval(VPN.iv); }, 250); }; }, v1 = mkBtn("🥽 Enter VR", go(false), true), v2 = mkBtn("📱 Try it on this screen", go(true), true); v1.id = "vpn-vr"; v2.id = "vpn-3d"; b.appendChild(v1); b.appendChild(v2);
+    smallP(b, "In VR: pick colors on the panel to your left. Point with a controller, or pull the trigger to paint with that hand. Grip changes the color, the right stick up and down moves the brush farther or closer, A or X plays your song, B or Y hides the panel. Wear headphones if a song is playing."); var l = mk("div", "display:flex;gap:8px;flex-wrap:wrap"); l.id = "vpn-list"; b.appendChild(l); document.body.appendChild(o); vpnList(); vrSupported().then(function (ok) { if (ok) vrLoad().then(null, function () {}); });
+  }
+  $("vpn-free").addEventListener("click", vpnSheet); $("vpn-dr").addEventListener("click", function () { $("menu-close").click(); vpnSheet(); });
+  if (window.PMTEST) (function () { var pw0 = PMTEST.pw; PMTEST.pw = function () { return Object.assign({ VPN: VPN, VR: VR, vpnVib: vpnVib, vpnCol: vpnCol, VPN_P: VPN_P, VPN_N: VPN_N, vrAct: vrAct, vpnAdd: vpnAdd }, pw0()); }; })();
 })();
 </script>
 </body>
