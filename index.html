@@ -21216,8 +21216,10 @@ html.hc button, html.hc select, html.hc input { border-color: var(--line); }
     /* seconds of singing that fit in each part. A song that repeats itself can lend a skipped verse the singing of an earlier one: a part that brings less
        than 6 s of its own is dropped, and the whole has to fit 6 s more than no move at all */
     var fits = function (J) { return J.map(function (q, c) { if (q[1] == null) return 0; var e = J[c + 1] ? J[c + 1][0] : n, t = 0; for (var i = q[0]; i < e; i++) if (A[i] != null && one(i, q[1]) === 1) t++; return t * h; }); }, sum = function (F) { return F.reduce(function (a, b) { return a + b; }, 0); };
+    /* seconds I sang that a move leaves out. A longer break is mostly quiet there; singing that gets skipped has to be paid back, or a move could hide my mistakes */
+    var lost = function (J) { var t = 0, x = J[0][1]; J.forEach(function (q) { if (q[1] == null) return; for (var i = q[0] + L + x; i < q[0] + L + q[1]; i++) if (i >= 0 && i < B.length && B[i] != null) t++; x = q[1]; }); return t * h; };
     while (G.length) { var J = join(G), F = fits(J), lo2 = -1, g2 = 0; J.forEach(function (q, c) { if (q[1] == null) return; if (F[c] < 6 && (lo2 < 0 || F[c] < lo2)) { lo2 = F[c]; G.bad = g2; } g2++; }); if (lo2 < 0) break; G.splice(G.bad, 1); G = G.filter(function (g, c) { return !c || Math.abs(g.x - G[c - 1].x) * h >= 0.8; }); }
-    if (!G.length || G.length < 2 && Math.abs(G[0].x) * h < 0.8 || sum(F) < sum(fits([[0, 0]])) + 6) return null; return J;
+    if (!G.length || G.length < 2 && Math.abs(G[0].x) * h < 0.8 || sum(F) < sum(fits([[0, 0]])) + 6 + lost(J)) return null; return J;
   }
   /* how much of what I sang is the original's note at that moment */
   function sgcUsed(A, B, L, key) { var n = 0, g = 0; for (var j = 0; j < B.length; j += 2) { if (B[j] == null) continue; n++; var a = A[j - L]; if (a == null) continue; var d = B[j] - key - a; if (Math.abs(d - 12 * Math.round(d / 12)) < 0.6) g++; } return n ? g / n : 0; }

@@ -49,3 +49,8 @@ test("another speed and a longer or shorter break are followed, a skipped part i
 test("a short, fast clip gets a score, and the same singer's fast takes score alike", () => {
   const S = []; for (let t = 1; t <= 8; t++) { const N = mel(rng(38), LEN.quick); S.push(sgcCalc(sing(N, rng(91), PRO), sing(N, rng(t * 77), GOOD), H, 0, 0).score); const c = sgcCalc(sing(N, rng(91), PRO).slice(0, 750), sing(N, rng(t * 77), GOOD).slice(0, 750), H, 0, 0); assert.ok(c && c.score > 70, "15 s: " + (c && c.score)); } assert.ok(Math.max(...S) - Math.min(...S) <= 10, S.join(" "));
 });
+
+test("a move never hides singing that's wrong: a stretch off the note still costs, also when the song stays on one note or repeats itself", () => {
+  const n = 3000, A = Array(n).fill(60), B = A.map((x, i) => (i >= 1000 && i < 2000 ? 58 : x)); assert.ok(!sgcCalc(A, B, H, 0, 0).brk, "one note");
+  for (const len in LEN) { const R = rng(977), N = mel(R, LEN[len]), V = sing(N, R, PRO), M = sing(N, R, GOOD), gap = Array(60).fill(null), O = [...V, ...gap, ...V], base = sgcCalc(O, [...M, ...gap, ...M], H, 0, 0).score, off = M.map((x, i) => (x != null && i > M.length * 0.4 && i < M.length * 0.8 ? x + 3 : x)), r = sgcCalc(O, [...off, ...gap, ...M], H, 0, 0); assert.ok(!r.brk && r.score < base - 5, len + ": " + r.score + " against " + base + " " + r.brk); }
+});
