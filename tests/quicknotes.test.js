@@ -29,3 +29,10 @@ test("natural singing costs little: scoops, falls, glides, little flips, gaps fo
   const run = (len, k) => { let a = 0; for (let i = 1; i <= 6; i++) { const R = rng(i * 977), N = mel(R, LEN[len]), A = sing(N, R, PRO), B = sing(N, R, k === "glides" ? { ...GOOD, lag: 0.07 } : GOOD); a += sgcCalc(A, k ? T[k](B, N, R) : B, H, 0, 0).raw / 6; } return a; };
   for (const len in LEN) { const base = run(len); for (const k in T) { const v = run(len, k); assert.ok(v >= base - 8, len + " " + k + ": " + v.toFixed(1) + " against " + base.toFixed(1)); } }
 });
+
+test("a little flip on fast notes, or an echo on the original's last word, isn't a mistake; another song isn't half right", () => {
+  const avg = (len, fa, fb) => { let a = 0; for (let i = 1; i <= 6; i++) { const R = rng(i * 977), N = mel(R, LEN[len]), A = sing(N, R, PRO), B = sing(N, R, GOOD); a += (sgcCalc(fa(A, N), fb(B, N), H, 0, 0).raw || 0) / 6; } return a; }, id = (X) => X;
+  const flip = (X, N) => { X = X.slice(); N.forEach((n, i) => { const b = Math.round(n.b / H); if (i % 3 === 1) for (let k = b - 4; k < b; k++) if (X[k] != null) X[k] += 2; }); return X; }, ring = (X) => { X = X.slice(); for (let i = 1; i < X.length; i++) if (X[i] == null && X[i - 1] != null) { const v = X[i - 1]; for (let k = i; k < i + 14 && k < X.length && X[k] == null; k++) X[k] = v; i += 14; } return X; };
+  for (const len in LEN) { const base = avg(len, id, id); assert.ok(avg(len, id, flip) >= base - 5, len + " flips " + avg(len, id, flip) + " against " + base); assert.ok(avg(len, ring, id) >= base - 3, len + " echo " + avg(len, ring, id) + " against " + base); }
+  assert.ok(avg("long", id, (X, N) => sing(N.map((n, i) => ({ ...n, m: 57 + [1, 4, 8, 2, 10, 6][(i * 7) % 6] })), rng(5), GOOD)) < 45);
+});

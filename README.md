@@ -227,6 +227,10 @@ lined up. The mix remembers its cover (`cov`), so the next time the same mix ope
 
 **🎨 What this does to my tone** in Vocal studio (under a voice's 🎛 Sound) listens to your busiest 12 seconds as recorded, after clean-up and touch-up, and with the effect, and shows how much still sounds like you and what moved. Tests: `tests/tonestyle.test.js`.
 
+**Tone lab** (tests: `tests/tonelab.test.js`). In **Compare › Sound**, *Tone map of this song* names each line of the cover airy, thin, warm, strong or usual, next to the middle of that same song (`tlbMap`, `tlbKind`). In **Vocal studio**, *Best effects for my voice* tries every built-in effect on your busiest 12 seconds and ranks them: half how much it still sounds like you, the rest how well it fits your closest styles (`fxbRun`, `fxbRate`). In **Coach › My sound**: *Songs that suit me best* (score, comfortable range, sounding like yourself, style; unknown parts are left out, `sutRate`), *Try it two ways* (one line recorded twice, and what changed, `twoDiff`), *Style workouts* (exercises for what a style asks for that you don't do much yet, `stwMake`) and *My tone over time* (by month, or by week at first, `tovPts`). The coach report gets the best effects and the two-ways results (`tlbTell`).
+
+**Opening a pair safely** (`opnSafe`). If nothing moves for 25 seconds while an original and a cover are opening, or they aren't open at the end, it tries once more by itself, then says where it stopped.
+
 **🎧 Try effects on one line** in Vocal studio (under a voice's 🎛 Sound) plays one line through each effect, one after another. Tap the one you like, then Use.
 
 The numbers are estimates: the mic, the room and leftover music in a file change them.
@@ -249,6 +253,8 @@ note with partial credit, always by the same ruler whatever tolerance is set. Sl
 on its own instead of counting as wobble. Parts that can't be judged (no song, no key) are left out, and the weakest part counts a bit
 extra. While singing it covers the last 45 seconds; after a take it's compared with the last one of the same song (kept on this device
 only). The old "On pitch" percentage still follows the tolerance setting. Tests: `tests/score.test.js`.
+
+**Flips, echo and other songs (rules 8).** A little flip under a tenth of a second is taken out of the line unless the original has that note too (`scoFlip`). The original's last note ringing on, up to 0.45 s after you stopped, isn't a missed note. When under a quarter of the notes are right, the score shrinks with that share, so another song can't land in the 40s.
 
 **Quick notes.** A note that flies by isn't judged like a held one. The song's line gets the same 0.18 s blur the singer's line gets before the two are compared, the note may start 0.06 s early or late, and there are up to 12 cents of slack at a tenth of a second (none from 0.35 s) (`scoQuick`, `scoBlur`). A run of quick notes isn't read as one held note that wanders. In a song, steadiness leaves out the fifth of a note that's farthest from it, so a scoop into it, a fall off its end or a little flip to the next note isn't wobble. The marks on the coach's lines (`ppNotes`) give quick notes the same room. Before this the same singer lost about 16 points on a fast melody. Wrong and skipped notes still cost the same kind of points. Tests: `tests/quicknotes.test.js`.
 
