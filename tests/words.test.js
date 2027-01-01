@@ -31,7 +31,7 @@ test("which vowel to hold, Spanish by its rules and English by the list", () => 
   for (const w in es) assert.strictEqual(f(w, "es"), es[w], w); for (const w in en) assert.strictEqual(f(w, "en"), en[w], w); assert.strictEqual(P.wordVowel("world", "en").r, true);
 });
 /* four made-up "words", each a different glide, said a little differently every time */
-const SAY = { again: ["uh", "eh"], next: ["eh", "oo"], slow: ["oh", "ah"], fast: ["ee", "ah"] }, say = (k, i, sr) => { const a = vow("en", SAY[k][0], 1.05), b = vow("en", SAY[k][1], 1.05), d = 0.55 + 0.05 * (i % 3), at = d * (0.4 + 0.04 * (i % 4)); return sing(120 + 9 * (i % 5), (t) => { const z = Math.max(0, Math.min(1, (t - at) / 0.1)); return a.map((x, j) => x + (b[j] - x) * z); }, d, sr); };
+const SAY = { again: ["uh", "eh"], next: ["eh", "oo"], slow: ["oh", "ah"], fast: ["ee", "ah"], why: ["ah", "ee"], show: ["oo", "oh"] }, say = (k, i, sr) => { const a = vow("en", SAY[k][0], 1.05), b = vow("en", SAY[k][1], 1.05), d = 0.55 + 0.05 * (i % 3), at = d * (0.4 + 0.04 * (i % 4)); return sing(120 + 9 * (i % 5), (t) => { const z = Math.max(0, Math.min(1, (t - at) / 0.1)); return a.map((x, j) => x + (b[j] - x) * z); }, d, sr); };
 test("voice commands: knows its own words, ignores others, and drops long singing", () => {
   const T = {}; for (const k in SAY) T[k] = [0, 1, 2].map((i) => P.cmdFeat(say(k, i), 44100)); const fit = P.cmdFit(T); for (const k in SAY) for (const i of [4, 5, 7]) { const r = P.cmdMatch(P.cmdFeat(say(k, i), 44100), T, fit); assert.strictEqual(r.k, k); assert.ok(r.ok, k + " " + r.d + " / " + r.lim); }
   const other = P.cmdMatch(P.cmdFeat(sing(130, (t) => vow("en", t < 0.2 ? "oo" : t < 0.4 ? "ee" : "oo", 1.05), 0.6), 44100), T, fit); assert.ok(!other || !other.ok, JSON.stringify(other));
@@ -67,7 +67,7 @@ test("the screens", { skip: chromium ? false : "Playwright not installed" }, asy
     });
     await t.test("record the commands, then use them on an exercise", async () => {
       await p.evaluate(() => document.querySelector('[data-cot="vox"], [data-cot="speak"]').click()); await p.click("#vc-rec"); await p.waitForSelector("#vc-say"); await p.waitForTimeout(400);
-      for (const k of ["again", "next", "slow", "fast"]) for (const i of [0, 1, 2]) { await mic(say(k, i)); await p.waitForTimeout(650); }
+      for (const k of ["again", "next", "slow", "fast", "why", "show"]) for (const i of [0, 1, 2]) { await mic(say(k, i)); await p.waitForTimeout(650); }
       await p.waitForSelector("#vc-on"); assert.strictEqual(await p.$eval("#vc-on", (e) => e.checked), true); assert.match(await text("#vc-body"), /Ready\./); await shot("commands");
       await p.evaluate(() => document.querySelector('[data-mode="exercise"]').click()); await p.waitForSelector("#vc-pill"); await p.waitForTimeout(500); const was = await p.$eval("#ex-sel", (e) => +e.value);
       await mic(say("next", 4)); await p.waitForFunction(() => PMTEST.wd().ex.state === "running", null, { timeout: 5000 }); assert.notStrictEqual(await p.$eval("#ex-sel", (e) => +e.value), was); await p.waitForTimeout(200); assert.strictEqual(await p.$("#vc-pill"), null, "not listening during an exercise");
