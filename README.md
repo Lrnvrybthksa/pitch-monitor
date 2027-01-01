@@ -21,6 +21,17 @@ to the original every five seconds. Cards can be searched and sorted once there 
 unused files, ready-made studio sound, saved comparisons); scores, originals, backings, the best cover, the last three, and files another singer's
 cards use are never offered.
 
+**The way to the next score** (`lvPath`): the score is the weighted average of its four parts (75%) plus the weakest part (25%). The app raises
+whichever part gains the most for the least work until the next 5-point step is reached, and reads each part back into cents, seconds or a share of
+notes. "Every step from here to 95" shows the whole way, and what 80, 85, 90 and 95 sound like.
+
+**Learning from other singers**: someone else's version can go on a song card (`by` on the cover). It's scored by the same ruler, but never counts in
+your best, history, patterns or weak notes. Next to one of yours, it shows vibrato, soft to loud, longest stretch, slides and melody changes, and up to
+three things to try. Nobody is scored without a recording.
+
+**After a song** the coach names the kind of note (or the single note) that went wrong most, with one exercise and a button back to that part of the
+song. Single weak notes of your newest cover of each song also reach the coach (`nt` on the cover). Tests: `tests/learn.test.js`.
+
 ## Song map and coach
 In Sing › Song, after a song is charted: **Song map and coach** shows the song as a strip of parts. Tap a part to jump
 there, drag the handles between parts to move them, add a marker where the song is now, rename parts. The map is saved
@@ -107,6 +118,14 @@ several Ease up nudges in 15 minutes; one big drop, or one sign after 15 minutes
 
 **Skills**: *Ease up* (`ez*`) nudges you while you sing when high notes get much louder than your easy notes and pressed or rough; *High notes* (`hl*`) sorts top notes by clean holds on 3 different days; *My switch* (`sp*`) is a 4-step plan around the spot the check-up found, with a two-slide re-check; *Mic control* (`mc*`) compares soft and strong at the mic, still and moving; *My own fills* (`fi*`) leaves two bars free and checks them against the chords (kept clips: database `pitchy-fills`, this device only).
 
+**More skills**: *Tell the story* (`st*`, `CO.st`) keeps who you sing to and a feeling per part, reminds you while you sing, and compares loudness, air and edge between parts (your words stay out of the report); *Sing and play* (`gp*`) listens to the guitar for the right chord on time, alone and while singing; *Play with timing* (`tm*`) measures how far each note is from the beat next to your own normal; *Cold start* (`cs*`) compares your first line with the song's key; *Keep going* (`kg*`) causes trouble mid-song and times how fast you're back; *Quiet practice* (`qp*`) is a low-volume session with a level you set.
+
+**Sheet music** (Sing › Song, `smu*`): a MusicXML (.musicxml, .xml, .mxl) or MIDI file becomes a voice line on the chart, with its words timed and the other parts (or chord symbols, or a click) as the backing track, one bar of count-in, repeats and endings played out. A PDF opens above the song to read, scrolls roughly with it, and stays with that song (database `pitchy-sheets`, this device only). PDFs are only shown, not turned into notes. PDF reader: pdf.js 3.11 in `lib/` (Apache 2.0), loaded the first time a PDF is opened.
+
+**Session strain** (`ssn*`, `CO.ss`): 1 to 10 for a whole sitting (a 30 minute break starts a new one), in the debrief card after 2 minutes of singing and in full on Coach › Overview. Up to 4.5 points for how long, high and loud, 1.5 for a big share of high notes, 3.5 for signs of strain from Ease up. You can add your own 1 to 10; after 3 rated sessions the app's number shifts toward yours by up to 2. A guess from sound, not medical.
+
+**Voice painting** (small test, `vpn*`): a button on Sing › Free and in Menu › VR headset. Singing leaves ribbons of paint in a 3D world: pitch is the shade and height, loudness the width, airy is soft, bright glows, vibrato ripples, a held note blooms. Aim with your head, a controller (or finger and mouse on a screen), or let it move by itself. 12 palettes, 5 worlds whose sky and light drift with the last half minute of singing, undo, and pictures kept on the device (database `pitchy-paint`, newest 12). No AI is used.
+
 **Pinpoint** (Compare, and on each of the coach's lines): lists the notes in a spot that were left out, wrong, or over 25¢ off (`ppFind`), and plays only
 that moment back to back, the original's then mine, with a close-up of both pitch lines. Slow, a wider cut, the note on piano, and going through all of them are options.
 
@@ -119,7 +138,7 @@ changes, raise the `?v=` number in `index.html` and `sw.js`.
 
 - **Then and now** (Coach › My voice): after a song take is scored, the voice alone is kept on this device (first, best and newest take of the 12 latest songs, database `pitchy-takes`, not in backups). Pick a part and hear the same seconds of the song from both takes, equally loud, with what got better. `twnMap` / `twnSpan` tie take time to song time.
 - **Riff and run trainer** (Exercises): plays a run slowed down, records your answer, and checks every note (`rnrPitch` reads pitch every 8 ms, `rnrCheck` lines it up with the notes). 80% right speeds it up by 10; two misses in a row slow it down. Runs come from a ready-made list or from the loaded song.
-- **Sing view** (Sing › Song, **🎤 Sing it**, or **Sing view** on the chart): only the chart, words, score and one button that turns on the mic and starts the song. `sgvOpen` really takes the rest off the page (`body.sgv`), which is also why the chart runs smoother there. Done brings back the page and the scored take. Seeking goes through `songJump`: while a slider is dragged the song waits and restarts once.
+- **Sing view** (Sing › Song, **🎤 Sing it**, or **Sing view** on the chart): only the chart, words, score and one button that turns on the mic and starts the song. `sgvOpen` really takes the rest off the page (`body.sgv`), which is also why the chart runs smoother there. Done brings back the page and the scored take. **👁 View** there (`sgvLook`) changes how it looks while the song plays: Full chart, Simple, Big words (karaoke) or Big note (`sgvNote`: the note to sing, yours, and how far apart), plus how many notes and seconds are shown, where the now line stands, the song map and the posture reminders. Every look but the full one leaves the decorations off the chart (`sgvCalm`), so it's lighter to draw. `tests/singlook.test.js`. Seeking goes through `songJump`: while a slider is dragged the song waits and restarts once.
 - **Show rehearsal** (Sing › Song): your songs back to back. The report compares each song with your usual score for it, and only says your voice got tired when it knows those usual scores. `shwOrder` suggests an order.
 
 ## Vocal studio
@@ -151,6 +170,21 @@ or starting another mix keeps this one. Backups carry the voices of every mix.
 **Pitch chart** (`PIT`, `vfp…`) draws a voice as sung, after matching or touch-up, and the original singer's line in the singer's key; it
 follows the song, and is worked out in the background only while it's open.
 
+**Match strengths** (`VF_LV`: Gentle, Natural, Strong, Closest) set the sliders of Match the original in one tap. Closest also follows the
+original's own slides and bends (`tight` in `ptCore`, from `bend` in `ptMatch`) and lets go of the smoothing. **Score all four** (`vfLvAll`)
+makes each one and counts how much of the original's singing it is on the right note for, the same count as the pitch chart's; scores are kept
+per setting in `T.lvs`. **Strongest** (`max`) is the touch-up without an original. What needed fixing, note by note and as it was sung, goes to
+the coach (`CO.tu`, `tu…`): one entry per recording, whatever strength is picked, for the Overview, the weak-note exercises and the singing
+report. The touched-up sound never counts toward a score, and "This is my voice" on the card turns it off. `tests/strongertouch.test.js`.
+
+**By line** (`match.per`, `vfPerAuto`) gives every line its own strength from how it scored; Compare changes one line (`vfPerSet`). **Vibrato**
+(`vib`, `ptVib`), **Breaths** (`brs`) and **Even out the volume** (`lev`, both in `ptLoud`; with an original it follows their louds and softs)
+are made in the same step as the touch-up. **Sing along with my fixed voice** (`sal…`, in Compare) plays the matched line softly while the line
+is recorded, and scores only the new singing against the original, by the same ruler as the take; the best try per line is kept in `CO.sa`.
+**Which one is more in tune?** (`gw…`) is an ear game with the same lines as sung and matched (`CO.gw`). The coach's Overview shows how much of
+each cover is really the singer's (`tuYouBox`), and **Warm up these notes** (`tuWarm`) builds a short session from the notes that keep needing
+help, with posture first. `tests/fixedvoice.test.js`.
+
 **Match the original** (on a voice's card, or from Compare) moves a voice toward the original singer's timing and notes, by the amounts
 set on two sliders. `ptMatch` lines the two up by words, loudness and melody (dynamic time warping), works out the difference in key, and
 leaves alone any line it can't find in the original; if most lines don't fit, nothing changes. The original sits in the mix as a muted
@@ -159,6 +193,24 @@ guide track; for a full song, the AI vocal splitter pulls the voice out first.
 **Compare line by line** (on a matched voice's card) loops one short line, weakest first, with the original, the take as sung and the
 matched version running in step, so switching is only a volume change; they can also play together or take turns. Every track also has
 an on / off button under Play. The guide track is never saved in the mix.
+
+**Song speed:** the power glow behind the song line is painted once, two screens wide, and slides (`PWG`, `pwGlowPaint`); it used to be stroked again
+each frame and cost about a quarter of the frames. Small pictures out of sight aren't drawn (`onScreen`) and the song page's hidden parts are skipped by the browser (`content-visibility`):
+before that, each small redraw made it go over the whole page while you sang. `nmSegment` keeps its windows sorted (`soAdd`, `soDel`) instead of sorting them at each step.
+
+**Check singing with a song** (menu, Speed and screen; `spkSong`) plays the open song with the mic on, on the song page and then in Sing it, and tells
+whether the music keeps time (sound clock against real time) and how smooth the picture is. Nothing in it counts as practice. When over half of the
+pictures come late for 6 seconds while you sing on the song page, the app offers a lighter Sing it (`sgoWatch`, `SGV.light`: softer chart, no glow).
+Pictures where nothing is playing are drawn ten times a second (`restNow`).
+**Steady 30** (menu, Speed and screen; `PACE.s30`, `skip30`) draws the moving chart 30 times a second, evenly spaced. Listening and scores are not affected.
+
+**Bluetooth headphones** keep their music sound: `micOpen` asks for the device's own mic by name when they are connected. (Chrome on Android takes
+the headset's mic for "Default", which turns the headphones to phone-call sound.) A mic picked in the menu is always respected.
+
+**Track cards** show the effect, its amount and the volume. The rest opens one section at a time (`VF.tab`): **Pitch** (matching, touch-up, harmony,
+fix one line), **Sound** (movement, voice size, left/right, clean-up, copy effects), **Parts** and **More** (timing, type of track). A dot marks a
+section that's doing something, and a closed card says what's on (`vfSaysOn`). Play stays at the top while you scroll, and adding files folds away
+once a mix has tracks.
 
 **Finishing touch** (above Save): one button that evens out and fills the whole mix, then sets the saved file to about −14 LUFS, the level
 streaming apps play songs at (“Big and loud” goes to about −10.5). Peaks are held under the limit, so it doesn't clip. The live sound uses the
@@ -172,6 +224,39 @@ to paste on another track or in another song; **Use on all voices** does it at o
 **From a cover to its effects**: a song card's **Listen … and edit its effects** opens the cover in the studio with the original and the backing
 lined up. The mix remembers its cover (`cov`), so the next time the same mix opens again, with every change still there.
 
+## Your sound
+
+**Compare › Sound** listens to you and the original where you both sing, and shows both on one line each: warmth, brightness, sparkle, breath, soft to loud, vibrato, and echo. Then:
+
+* **Hear it:** Original, Me, Me + effect. The same line, looping in step and at the same loudness.
+* **What an effect can do:** it builds an effect for your voice, measures the result, and corrects it four times until it sits near the original. Use it in Vocal studio, or save it as “Like <song>”.
+* **What your voice can do:** one or two tips with an exercise.
+
+**Coach › My sound › Measure my sound** is a 20-second test (or pick a file): clear tone, even volume, steady pitch, soft to loud, ring. The thin mark is the time before, and a small line shows the change over time. Use the same spot and the same mic each time.
+
+**Coach › My sound › My tone and style** listens to your covers (or uses the 20-second test) and says in words what your tone is like, how you deliver a song (soft to loud, slides, vibrato, long lines), and which styles sit nearest to that, with why, what to lean into, and a groove to try (`mtyFit`, `MTY_G`). It takes the middle of the last ten recordings, one reading per file (`CO.mty`). **Compare › Sound** shows the same words for you and the original. The styles are rules of thumb, and the app measures what carries a feeling, not the feeling.
+
+**🎨 What this does to my tone** in Vocal studio (under a voice's 🎛 Sound) listens to your busiest 12 seconds as recorded, after clean-up and touch-up, and with the effect, and shows how much still sounds like you and what moved. Tests: `tests/tonestyle.test.js`.
+
+**Tone lab** (tests: `tests/tonelab.test.js`). In **Compare › Sound**, *Tone map of this song* names each line of the cover airy, thin, warm, strong or usual, next to the middle of that same song (`tlbMap`, `tlbKind`). In **Vocal studio**, *Best effects for my voice* tries every built-in effect on your busiest 12 seconds and ranks them: half how much it still sounds like you, the rest how well it fits your closest styles (`fxbRun`, `fxbRate`). In **Coach › My sound**: *Songs that suit me best* (score, comfortable range, sounding like yourself, style; unknown parts are left out, `sutRate`), *Try it two ways* (one line recorded twice, and what changed, `twoDiff`), *Style workouts* (exercises for what a style asks for that you don't do much yet, `stwMake`) and *My tone over time* (by month, or by week at first, `tovPts`). The coach report gets the best effects and the two-ways results (`tlbTell`).
+
+**Opening a pair safely** (`opnSafe`). If nothing moves for 25 seconds while an original and a cover are opening, or they aren't open at the end, it tries once more by itself, then says where it stopped.
+
+**🎧 Try effects on one line** in Vocal studio (under a voice's 🎛 Sound) plays one line through each effect, one after another. Tap the one you like, then Use.
+
+The numbers are estimates: the mic, the room and leftover music in a file change them.
+
+## Best-of cover, goals, song plan, reminders
+
+* **🧩 Best-of cover:** with two or more covers of a song on this device, the song card can join the best take of each line into one cover. Tap another take to use it instead. Joined covers have their own row and never count as your best score.
+* **🎯 My goals** (Coach › Dashboard): pick a score, a note, a skill, a sound measure or days a week, and the bar fills up.
+* **📅 Plan one song** (Coach › Plans): 3 to 14 days, from the hard parts slowly to recording it, made from your last compared cover.
+* **⏰ Practice reminders** (Coach › Plans): a repeating Google Calendar event or an .ics file, so your calendar does the reminding. The app itself can only nudge you while it's open.
+
+## AI coach in the app (optional)
+
+On the website, Coach › Chat can talk to Claude with your own API key. It is off until you add one, and it's billed by use to your Claude Console account. The key is kept on the device under `pmx-ai`, never goes into backups or reports, and is only sent to `api.anthropic.com`. Each message carries your coach notes, plans, goals, song details and pasted lyrics, not recordings. `lib/anthropic-sdk.min.js` loads the first time it's needed. To rebuild it: bundle `export { default } from "@anthropic-ai/sdk"` with esbuild (`--format=iife --global-name=AnthropicSDK --platform=browser --minify`).
+
 ## The score
 
 Each take gets a score out of 100 from up to four parts: pitch, right notes, timing and steadiness (`scoreTake`). It's judged note by
@@ -179,6 +264,84 @@ note with partial credit, always by the same ruler whatever tolerance is set. Sl
 on its own instead of counting as wobble. Parts that can't be judged (no song, no key) are left out, and the weakest part counts a bit
 extra. While singing it covers the last 45 seconds; after a take it's compared with the last one of the same song (kept on this device
 only). The old "On pitch" percentage still follows the tolerance setting. Tests: `tests/score.test.js`.
+
+**Key changes, fairness and goals.** `kcFind` spots a cover that moves to another key part way (three steady lines, 8 s or more) and asks; the answer (`x.kc`) shifts the cover's line, so score, chart and coach follow. "What I adjusted for" (`adjUI`) lists speed, breaks, key and tuning, and can switch the first two off (`x.nf`). "Was I fair?" (`rvcUI`, `CO.rvc`) puts my own ears next to the app's line scores and never changes a score. The five-minute fix (`fxsUI`, `CO.fxs`) starts the practice plan from the score and ends with before and after. `aimUI` sets a goal for the song and plans seven days. `tovTwo` plays my oldest and newest cover.
+
+**Lining up when several things are off (rules 10).** A first guess of the start that is seconds off no longer reads as another speed (the line-up keeps 30 s on each side), speeds of 5 to 8% are followed to the end, and `sgcBoth` finds another speed and another break together. Ear training (`earMix`, `earWhy`) joins the daily practice every other time when the ear games, "Was I fair?" or the newest cover say it could help, without making the practice longer.
+
+**Other speeds, other breaks and fast runs (rules 9).** When a cover clearly doesn't fit, `sgcTempo` also tries speeds up to 14% off (`sgcFar`) and moves whole parts up to 30 s (`sgcBreak`: each move has to make 8 s or more of singing fit; a skipped part stays missed). The chart, Play both (`cpJoin`) and the coach use the same line-up. Notes that fly by never hold still, so only about one in seven used to be judged; now `scoRuns` judges fast stretches in pieces of 0.2 s, moved by the blink that makes the two lines the same shape, so flat stays flat.
+
+**Flips, echo and other songs (rules 8).** A little flip under a tenth of a second is taken out of the line unless the original has that note too (`scoFlip`). The original's last note ringing on, up to 0.45 s after you stopped, isn't a missed note. When under a quarter of the notes are right, the score shrinks with that share, so another song can't land in the 40s.
+
+**Quick notes.** A note that flies by isn't judged like a held one. The song's line gets the same 0.18 s blur the singer's line gets before the two are compared, the note may start 0.06 s early or late, and there are up to 12 cents of slack at a tenth of a second (none from 0.35 s) (`scoQuick`, `scoBlur`). A run of quick notes isn't read as one held note that wanders. In a song, steadiness leaves out the fifth of a note that's farthest from it, so a scoop into it, a fall off its end or a little flip to the next note isn't wobble. The marks on the coach's lines (`ppNotes`) give quick notes the same room. Before this the same singer lost about 16 points on a fast melody. Wrong and skipped notes still cost the same kind of points. Tests: `tests/quicknotes.test.js`.
+
+**Vibrato in Compare.** Match, the good and bad spots, the line colors, Pinpoint and the coach's “right note” number all judge the middle of a held note, with the vibrato averaged out in both voices (`cpMid`). A note held straight and in tune isn't marked down because the singer lets it wave. The coach shows vibrato on its own under each line, and it never changes the score.
+
+**Breaths and tiny bits.** Compare leaves out breaths and very short specks in both pitch lines (`cpTidy`), so they aren't drawn or counted. The line under the chart says how many, and **Show** brings them back (also in Setup). Tests: `tests/vibratomarks.test.js`.
+
+**Backing voices.** When a pitch line leaps away and comes back to the same note within a second, Compare listens to the sound itself (`cpHarm`). If the lead note kept ringing, the leap was a harmony or an octave slip, and the lead's note is put back. A real quick note stays. A harmony sung while the lead rests, or one that lasts longer, can't be told apart this way.
+
+**One score.** The coach box, the coach's summary and the song card all show the same cover score (`sgcScore`, the whole song). Its timing part first moves the whole cover to where it fits best (where a file starts isn't singing), then checks each moment a little earlier and later (`sgcTime`). Single lines are judged on their own, after lining each one up, so they can look higher.
+
+**The coach's summary** (Compare › Fix) says what went well, where the misses come from, how the song goes from start to end, how the takes compare, and up to three things to do next. A short copy stays on the cover (`x.cs`) for the coach's report and chat; another singer's version isn't kept. Tests: `tests/coachsum.test.js`.
+
+**My missed notes** (Compare › Songs and covers). The exact spots from the newest cover of each song (`x.ms`, up to 40). Tap one to hear it and sing it back in Fix it now; it's checked off (`C.md`) once it's held in tune, and comes back if a newer cover misses it again.
+
+**Skip a harmony part** (under the Compare chart). Drag over a part where backing singers take over. It's left out of the score, the coach's lines and the charts, and kept with the original (`pm.harm`).
+
+**Update my old scores** (My songs). Scores covers from before the timing fix again, from the files still on the device, without opening them in Compare (`rscRun`).
+
+**Why this score?** (Compare › Results, under the score). Where the missing points went, part by part, and the lines that cost the most. Each line's points come from scoring the cover again as if that line matched the original (`whyRun`). Tests: `tests/whyscore.test.js`.
+
+**Practice plan and retakes** (`rtk*`, `RTK`; Compare › Fix). The costliest lines from Why this score, each slow (70%), at normal speed, then recorded. The take is moved at most 0.4 s to fit the original, the whole cover is scored again with it in place, and kept takes are joined into a new file (`x.fx` on the song card). Patched covers never count in stats.
+
+**Stray notes** (`str*`, `STR`, `pm.stray`). Short leaps of 7 half steps or more away from the singing on both sides, in places the song hardly goes, are taken out of the original's pitch line in Compare and in Song. They are listed with Put back, and the choice stays with the file. The sound is never changed.
+
+**Scoring rules 4** (`SCRV`). A slide into a note is judged from where it lands (`scoLand`), stray notes don't count, and a cover that leaves off 8 s or more of singing at an end is scored on the part that was sung (`sgcSpan`, `x.pc`). Under half a song doesn't become the best cover while there's a fuller one. **Update my old scores** also finds the saved missed notes and patterns again (`rscMiss`, `x.mv`), for covers whose files are still on the device.
+
+**Scoring rules 5**: a backing track with another speed (up to 5% off). `sgcTempo` finds one steady speed that fits 5 s pieces of the whole song clearly better than a single line-up, and follows it (`x.sl`, in %). Loose timing and a drift in only part of the song still count as timing.
+
+**Scoring rules 6**: one slip, one penalty. A whole line sung early or late loses points for timing only; `sgcLate` shifts that line before its notes and pitch are read, and only when most of the line leans the same way and clearly fits better there. A single wrong note still costs.
+
+**Two questions** (Results). Every line the same bit too low or high (`tunFind`): another tuning of the backing track, or me singing flat? The app can't hear the difference, so it asks. A whole part in the middle that wasn't sung (`skpFind`, 6 s or more): on purpose, or missed? The answers stay on the cover (`x.tn` cents, `x.sk` parts, `x.sn`) and both can be undone.
+
+**What changed in a score** (`x.was`): when new rules or an answer above move a score, Results says what it was, what it is and why, and "Update my old scores" lists every one that moved.
+
+**Play both in step**: `cpTempo` uses the speed the score found, so the chart, Play both, the loops and the retakes follow a slower or faster backing track. The cover is played at the original's speed with the same pitch.
+
+**Recording check** (`tkcFind`): right after a cover is loaded it warns about distortion, a very quiet voice, noise or music behind it, hardly any singing, the same file twice, or another song.
+
+**Sing this next** (`NXT`): one song and one line a day, picked by how many points it's worth. The number is exact after "Why this score", and a rough estimate until then. Practice it opens that line, and a retake that gains points ticks it off.
+
+**My best lines** (`BSL`): after a comparison, up to three lines a song where every note was right are kept with their sound. A better take of the same line replaces the old one, and a line with a star always stays. Play them all, hear the original, or save them as one MP3. The list is in the backup (`pm.best`); the sound is in its own database (`pitchy-best`) on the device and is cut again from the cover when that file is there.
+
+**Posture and breath, Sing lighter** (Coach, Skills). Eight guided routines with a drawing for every pose (`PB_R`, `pbFig`), starting with Head up, long neck. Before and after: the same slide up before and after the routine, compared by top note and by how loud the same high notes were (`pbTop`, `pbDiff`). Sing lighter has six steps, a 6-minute session and a light touch test that checks a note gets softer and stays in tune (`ltScore`). The daily practice can start with a minute of posture.
+
+**Seven more for posture, breath and covers.** While singing along with a song, a word just before a high part (`pbRemind`, at most every 25 s, switch on the Posture page), and posture days against other days (`pbDays`, needs 3 of each). In Compare, Fix: *Light or pushed* (`pshRate`: each high line against my own easier notes in that recording, same rule as Ease up, with some extra loudness allowed for higher notes; loud alone is "a bit pushed", loud and pressed or rough is "pushed"), *Breath plan* (`brpFind`: the original's breaths, lines longer than I manage, tiny gaps to hide a breath in, and where I ran out), and *Try it in another key* (`ktrGo`, `ktrRate`: the hardest line at +2, 0, −2 and −4, sung back into the mic; the result is kept on the card as `C.ky`). On a song card: *First and newest, line by line* (`vsLineList`). In My best lines: a switch to hear and save them over the song's backing track (`bslSrc`), moved to my key when needed (`pshMono`). Pushing is a guess from sound, and one line on one day doesn't settle a key.
+
+**Song clock when slowed or looped.** `songSpd` is the speed of the sound that is really playing, not the one picked. While a slowed or shifted version is being made (`song.busy`), Play waits for it (`song.want`) and starts by itself; the old sound is never played against the new clock. With a short loop only that part and 2 s around it is made (`song.part`, `songFits`); leaving it makes the whole song. `songSung` is what the listener hears now (clock minus delay, at the playing speed), and `songWrap` joins the ends of a loop on the chart. My own line is drawn in song time too.
+
+**Practice recipes** (`RCP`, `rcp*`; Coach › Overview). Five directions (Reach higher, Light and easy, Spot on, Song builder, Play around), each with three versions that take turns, exercises that skip what the last two sessions had, and a twist said by the coach. Interest is rated 1 to 5 whether it gets done or not (`CO.rcr`); 1 is never suggested. Two rated the same (4 or 5) can be mixed or take turns. `CO.rcl` is the diary: started, finished, stopped early, how it felt. From it: the next pick, and what brings me back soonest (needs 3 sessions each). The normal guided practice also swaps its warm-up, cool-down and song part after a session, unless today's target is still open. (`CO.rc` is the rhythm coach, something else.)
+
+**Eight more for practice.** *Hear your progress* (`PGV`): `pgvInto` puts two short steps into a practice that has a song part, and records the same bit (up to 8 s) at the start and end. The newest 6 pairs stay in their own store, `pitchy-progress`, and are not in the backup. *Own recipes*: `CO.rcu`; `rcpAll()` is the five plus mine. *Growing*: `rcpLv` reads the level (-1 to 4) from the diary: two good sessions (80%) up one, a rough one down one; a level makes notes quicker or longer, starts a half step higher, or starts songs faster. *Weekly mix*: `CO.wkm`, made once a week by `rcpWeek`. *Speed ladder* (`LAD`): 70, 80, 90, 100%; 75% on pitch goes up, two passes under 50% go down. *Echo* (`ecGo`): call and response for one part, scored per line; a rough line comes once more. *Ready to record?* (`rdyStat`). *Prepared ahead*: `songPrep` makes the next slowed part quietly (`SPRE`, the newest 4); `songShift` uses it when it matches.
+
+**Covers and originals together.** *Which song is this?* (`OM`): a cover loaded on its own, or next to the wrong original, is matched to every original here. `omPrep` makes one note per 0.2 s from the kept analysis, `omFit` tries every start and key, then follows the cover in 6 s pieces. Sure from 56% of the notes lined up and 12 points ahead of the next song; from 54%, or by name only, it asks; below that it lists the closest. Nothing is saved until I say yes, unless `prefs.omAuto` is on. Files never opened are only listened to when I ask. *Missed notes in practice*: `msdSpots` groups the newest cover's missed notes into stretches of 10 s or less, and `msdMix` puts them into the parts for guided practice and the recipes (first for a week, then second). `msdHear` checks them off after singing them well at full speed. *Song page*: `sgWork` on the song card shows what to practice and starts it; `sgcPage` opens the card from Compare and from Ready to record.
+
+**How sure am I?** (`sure*`): noise or music between the lines, slow fading (echo), jumps to other voices, and a voice that comes and goes. **Song progress** (`spg*`): every cover of a song, part by part, with what got fixed, stays or slipped. **Warm-up for a song** (`songWarm*`): its range and hardest jumps, missed ones first, in my key. **What your misses have in common** (`patShare`), in My missed notes. **Do your scores drop when you get tired?** (`ssnPair`), on Coach › Overview, from sing-along scores next to the usual score of the same song.
+
+**Scoring rules, version 3** (`SCRV`, `x.v`). Parts marked as my own version don't count (`sgcRef`), and a late reading only counts when it lasts about a second or covers a whole short line, so echo isn't lateness (`sgcTime`). `x.m` remembers which parts a score left out; covers with older rules or other marks can be updated under My songs.
+
+**Vibrato trainer** (Compare › Fix). The singer's wave on each long note next to yours, with speed and width, and **Match it** listens live until yours is close for 0.8 s. Style only, never part of the score. Tests: `tests/missednotes.test.js`.
+
+## Dashboard (Coach › Dashboard)
+
+One page over days, weeks, months or years (`ds*`): rings for the latest stretch next to the one before it, a chart of the sing-along score, cover score,
+time on pitch or practice time, the four skills, the trickiest notes and each song's best cover. It only uses my own past: another singer's version
+never counts, and there are no streaks. `pm.notes` and `pm.noteday` keep how long each note was sung and was on pitch, per day (the last 400 days with
+singing, this device); it starts filling with new singing. The page draws only while it's open. Tests: `tests/dashboard.test.js`.
+
+The coach's summary after a song or exercise pops up and also stays on the page (`coLast`), up to 7 days, until the next one.
+After a song it lists the best, good and bad parts (`coParts`); tap one to repeat it slower.
 
 ## See your singing (Progress)
 
@@ -263,6 +426,10 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/tabs.test.js`: closed sections aren't drawn, opening them draws them, every tab's drawings show up, the keyboard catches up, small numbers stay calm.
 - `tests/coach7.test.js`: song spots, the whole picture, is-it-working, weekly recap, the "can't hear you" message.
 - `tests/coachfast.test.js`: the voice getting ready, the pause between rounds, and song feedback right after you stop.
+- `tests/sheet.test.js`: sheet music from MusicXML, MIDI and PDF.
+- `tests/voicepaint.test.js`: voice painting, on-screen version (set THREE_FILE to a local three.module.min.js if the CDN is blocked).
+- `tests/strain.test.js`: session strain, 1 to 10.
+- `tests/sixmore.test.js`: Tell the story, Sing and play, Play with timing, Cold start, Keep going, Quiet practice.
 - `tests/sixcoach.test.js`: By heart, Ease up, the high note ladder, the switch plan, mic control and own fills.
 - `tests/coachvoice.test.js`, `tests/coachpack.test.js`: device voices, and the extra voices (small stand-ins, nothing real is downloaded).
 - `tests/coachlink.test.js`, `tests/exview.test.js`: the coach's practice links and the exercise chart view.
@@ -277,6 +444,13 @@ The app is just `index.html` and needs no build. The checks in `tests/` load the
 - `tests/coachtalk.test.js`: Why? and Show me, adding the two new voice commands, and when a break is suggested.
 - `tests/words.test.js`: the vowel reader, which vowel to hold in a word, voice commands, and their screens.
 - `tests/practice.test.js`: screen lock, Lite mode, take history, daily practice, and a backup with recordings that comes back exactly.
+- `tests/newnine.test.js`: the practice plan and one-line retakes (with a pretend mic), stray notes in the original, covers of part of a song, how sure the score is, song progress, the song warm-up, shared miss patterns, and strain next to scores.
+- `tests/neweight.test.js`: another tuning and skipped parts (asked, counted, undone), one penalty per slip, what changed in a score, Play both in step with a slower track, the recording check, what to sing next, and my best lines.
+- `tests/posture.test.js`: the posture routines, before and after, the light touch test, and posture before the daily practice.
+- `tests/nextseven.test.js`: light or pushed (easy, naturally louder and shouted voices), the breath plan, another key sung into a pretend mic, first and newest line by line, best lines over the music, the word before a high part, and posture days.
+- `tests/recipes.test.js`: the note that really comes out against the chart for a slowed, looped song part, and the practice recipes (variety, ratings, mixes, what they learn, backup).
+- `tests/eightmore.test.js`: progress recordings, own recipes, levels, the weekly mix, echo, the speed ladder, ready to record, and parts prepared ahead.
+- `tests/covermatch.test.js`: finding the original for a cover, the song page, and missed notes in practice.
 - `tests/mp3.test.js`: MP3 export made in pieces on several cores joins seamlessly (same length and sound as one long encode) and is faster.
 
 Run them with Node 18 or newer:
@@ -298,3 +472,4 @@ The browser test needs Playwright (`npm install --no-save playwright && npx play
 
 - **AI vocal splitter** (optional, Song → "Finding the singer in a full song"): [Spleeter](https://github.com/deezer/spleeter) 2-stem vocals model by Deezer (MIT licence), converted to ONNX by the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project and downloaded from Hugging Face on first use; runs in the browser with [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT licence), loaded from jsDelivr.
 - **MP3 encoder**: wasm-media-encoders (MIT licence), see `lib/`.
+- **AI coach**: [@anthropic-ai/sdk](https://github.com/anthropics/anthropic-sdk-typescript) 1.25.0 (Apache 2.0), see `lib/`.

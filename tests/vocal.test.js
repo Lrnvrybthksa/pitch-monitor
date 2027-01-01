@@ -66,7 +66,7 @@ test("effects work on any file, sound about equally loud, and the mix is saved a
       return out;
     });
     if (process.env.DBG) console.log(JSON.stringify(Object.fromEntries(Object.entries(L).map(([k, v]) => [k, (v[0] - L.none[0]).toFixed(1)])))); for (const k in L) { assert.ok(Math.abs(L[k][0] - L.none[0]) < 4, k + " loudness " + (L[k][0] - L.none[0]).toFixed(1) + " dB"); assert.ok(L[k][1] < 1.01, k + " peak " + L[k][1]); }
-    await p.selectOption('[data-k="tune0"]', "strong"); await p.selectOption('[data-k="fx0"]', "ballad");
+    await p.click('[data-k="tb-pitch0"]'); await p.selectOption('[data-k="tune0"]', "strong"); await p.selectOption('[data-k="fx0"]', "ballad");
     const pk = await p.evaluate(async () => { const b = await PMTEST.vf().vfRender("all"); let m = 0; for (const v of b.getChannelData(0)) m = Math.max(m, Math.abs(v)); return m; });
     assert.ok(pk > 0.5 && pk <= 0.951, "peak " + pk);
     const dl = p.waitForEvent("download"); await p.click("#vf-mp3"); assert.match((await dl).suggestedFilename(), /mix.*\.(mp3|wav)$/);
@@ -134,7 +134,7 @@ test("automatic harmonies sing the right notes of the key", () => {
 test("a choir from one voice: made, played, saved, and still there after the lead is removed", async () => {
   const { p, errs, studio, close } = await open();
   try {
-    await studio(); await p.setInputFiles("#vf-file", wavFile("vocals", voice)); await p.waitForSelector('[data-k="mk0"]'); await p.selectOption('[data-k="mk0"]', "all");
+    await studio(); await p.setInputFiles("#vf-file", wavFile("vocals", voice)); await p.click('[data-k="tb-pitch0"]'); await p.waitForSelector('[data-k="mk0"]'); await p.selectOption('[data-k="mk0"]', "all");
     await p.waitForFunction(() => /choir is ready/.test(document.getElementById("vf-msg").textContent), null, { timeout: 30000 });
     const r = await p.evaluate(async () => {
       const X = PMTEST.vf(), V = X.VF, n = V.tracks.map((t) => t.name), at = V.tracks.map(X.vfAt); await X.vfRender("voices");
@@ -160,7 +160,7 @@ test("fixing one line replaces only that line, in time, and can be undone", asyn
       const wav = (b) => { const x = b.getChannelData(0), o = new DataView(new ArrayBuffer(44 + x.length * 2)), s = (k, t) => [...t].forEach((c, i) => o.setUint8(k + i, c.charCodeAt(0))); s(0, "RIFF"); o.setUint32(4, 36 + x.length * 2, true); s(8, "WAVEfmt "); o.setUint32(16, 16, true); o.setUint16(20, 1, true); o.setUint16(22, 1, true); o.setUint32(24, S, true); o.setUint32(28, S * 2, true); o.setUint16(32, 2, true); o.setUint16(34, 16, true); s(36, "data"); o.setUint32(40, x.length * 2, true); x.forEach((q, i) => o.setInt16(44 + i * 2, q * 32767, true)); return new Blob([o.buffer], { type: "audio/wav" }); };
       const T = await X.vfAdd({ name: "Lead", kind: "voice", clean: "off", fx: "none", recd: 1 }, wav(v), v); await X.vfAdd({ name: "Music", kind: "music" }, wav(n), n);
       const lines = X.vfLines(v).map((l) => l.map((q) => +q.toFixed(1)));
-      [...document.querySelectorAll("#vf-list button")].find((b) => /Fix one line/.test(b.textContent)).click(); await until(() => V.fix); $("vfx-line").value = "1"; $("vfx-line").dispatchEvent(new Event("change"));
+      document.querySelector('[data-k="tb-pitch0"]').click(); [...document.querySelectorAll("#vf-list button")].find((b) => /Fix one line/.test(b.textContent)).click(); await until(() => V.fix); $("vfx-line").value = "1"; $("vfx-line").dispatchEvent(new Event("change"));
       $("vfx-rec").click(); await until(() => V.rec); await until(() => V.fix.old && V.playing); const y = T.buf.getChannelData(0).slice(), dur = T.buf.duration; $("vfx-old"); 
       let out = 0; for (let i = 0; i < d.length; i++) { const t = i / S; if (t < 3.25 || t > 5.4) out = Math.max(out, Math.abs(y[i] - d[i])); }
       /* where the new sound lies against the music it was "sung" to */

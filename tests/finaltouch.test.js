@@ -78,8 +78,23 @@ test("a bouncing echo changes sides, an echo throw rings after the word, and the
     });
     assert.ok(r.side[0] > 6 && r.side[1] < -6 && r.side[2] > 6, "left, right, left: " + r.side.map((x) => x.toFixed(1))); assert.ok(r.thr[1] < 1e-3 * r.thr[0] && r.thr[2] > 0.05 * r.thr[0] && r.thr[3] > 1e-4 * r.thr[0] && r.thr[3] < r.thr[2] / 2, "throw " + r.thr); assert.ok(r.mv.pulse[0] > 6 && r.mv.wobble[1] > 8 && r.mv.wobble[0] < 1 && r.mv.spin[0] > 3, JSON.stringify(r.mv)); assert.strictEqual(r.n, 21);
     /* on the page: the throw has an end to set, and my own effect can bounce */
-    await p.click('summary:has-text("Effects on parts")'); await p.waitForSelector('[data-k="pt0n"]'); await p.selectOption('[data-k="pt0t"]', "last"); await p.selectOption('[data-k="pt0n"]', "@throw"); await p.click("text=＋ Add this part"); await p.waitForSelector('[data-k="pt0b0"]'); await shot(p, ".vf-card", "fxcard");
+    await p.click('[data-k="tb-parts0"]'); await p.waitForSelector('[data-k="pt0n"]'); await p.selectOption('[data-k="pt0t"]', "last"); await p.selectOption('[data-k="pt0n"]', "@throw"); await p.click("text=＋ Add this part"); await p.waitForSelector('[data-k="pt0b0"]'); await shot(p, ".vf-card", "fxcard");
     await p.selectOption('[data-k="fx0"]', "+my"); await p.selectOption("#vfm-pp", "1"); await p.selectOption("#vfm-rt", "church"); await p.selectOption("#vfm-wb", "2.2"); await p.fill("#vfm-n", "Mine"); await p.click("text=Save my effect"); await p.waitForFunction(() => /^my:f/.test(PMTEST.vf().VF.tracks[0].fx)); assert.deepStrictEqual(await p.evaluate(() => { const P = PMTEST.vf().vfP(PMTEST.vf().VF.tracks[0]); return [P.pp, P.rt, P.wb]; }), [1, "church", 2.2]);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepStrictEqual(errs, []);
+  } finally { await close(); }
+});
+
+test("a tidy track card: the main controls first, the rest behind four buttons that say what's on", async () => {
+  const { p, errs, studio, close } = await open(); try {
+    await p.setViewportSize({ width: 390, height: 844 }); await studio(); assert.ok(await p.isVisible("#vf-song") || await p.isVisible('label:has(#vf-file)'), "adding a file is in sight on an empty mix");
+    await p.setInputFiles("#vf-file", [wavFile("vocals", voice), wavFile("second vocals", voice)]); await p.waitForSelector('[data-k="fx1"]'); assert.strictEqual(await p.evaluate(() => document.getElementById("vf-addbox").open), false); await p.waitForTimeout(500);
+    const H = () => p.$eval(".vf-card", (e) => e.getBoundingClientRect().height); await shot(p, "#vf-list", "tidy"); assert.ok(await H() < 260, "short: " + await H()); assert.deepStrictEqual(await p.$$eval(".vf-card:first-child [data-k]", (x) => x.map((e) => e.getAttribute("data-k"))), ["fx0", "amt0", "vol0", "tb-pitch0", "tb-sound0", "tb-parts0", "tb-more0"]);
+    /* one section at a time; closed again, the card says what's on */
+    await p.click('[data-k="tb-pitch0"]'); await p.selectOption('[data-k="tune0"]', "light"); await p.click('[data-k="tb-sound0"]'); assert.strictEqual(await p.$('[data-k="tune0"]'), null); await p.selectOption('[data-k="form0"]', "0.88"); await p.waitForTimeout(500); await p.selectOption('[data-k="mv0"]', "pulse"); for (const k of ["clean0", "pan0"]) assert.ok(await p.isVisible('[data-k="' + k + '"]')); await shot(p, ".vf-card", "tidy-open");
+    await p.waitForTimeout(500); await p.click("#vf-undo"); await p.waitForFunction(() => !PMTEST.vf().VF.tracks[0].mv); assert.ok(await p.isVisible('[data-k="mv0"]'), "undo leaves the section open"); await p.click('[data-k="tb-sound0"]'); assert.match(await p.textContent(".vf-card .vf-ons"), /^On: touch-up: light · voice: bigger and warmer$/); assert.match(await p.textContent('[data-k="tb-pitch0"]'), /•/); assert.doesNotMatch(await p.textContent('[data-k="tb-more0"]'), /•/);
+    await p.click('[data-k="tb-more0"]'); await p.selectOption('[data-k="kind0"]', "music"); assert.strictEqual(await p.$('[data-k="tb-pitch0"]'), null, "music has no pitch section"); await p.click('[data-k="tb-parts0"]'); await p.waitForSelector('[data-k="pt0n"]');
+    /* Play stays on screen while the cards scroll by */
+    await p.evaluate(() => document.querySelectorAll(".vf-card")[1].scrollIntoView({ block: "end" })); await p.waitForTimeout(200); await p.evaluate(() => scrollBy(0, 150)); await p.waitForTimeout(150); const y = await p.$eval("#vf-play", (e) => e.getBoundingClientRect().top); assert.ok(y >= 0 && y < 60, "Play at " + y); await p.click("#vf-play"); await p.waitForFunction(() => PMTEST.vf().VF.playing);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepStrictEqual(errs, []);
   } finally { await close(); }
 });

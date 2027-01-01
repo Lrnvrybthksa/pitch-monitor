@@ -31,6 +31,20 @@ test("singing with a song: a closed note map rests, an open one follows; small n
   const A = await open(); await A.tab("song"); await A.p.setInputFiles("#song-file", file); await A.p.waitForFunction(() => PMTEST.n5().song.track && !document.getElementById("nm-box").hidden, null, { timeout: 25000 }); await A.p.evaluate(() => { document.getElementById("nm-box").open = false; }); await A.p.waitForTimeout(200); await watch(A.p, "nm-cv");
   await A.p.evaluate(() => { document.getElementById("toggle").click(); document.getElementById("song-play").click(); window.__t = 0; new MutationObserver(() => window.__t++).observe(document.getElementById("readout"), { childList: true }); }); await A.p.waitForTimeout(3000);
   const r = await A.p.evaluate(() => [window.__n, window.__t, document.getElementById("song-time").textContent, +document.getElementById("song-seek").value]); assert.strictEqual(r[0], 0, "closed map: not drawn"); assert.ok(r[1] >= 4 && r[1] <= 30, "Hz changes: " + r[1]); assert.match(r[2], /^0:0[2-4] \//); assert.ok(r[3] > 1.5, "the slider moves");
-  assert.match(await A.p.$eval("#st-pct", (e) => e.textContent), /^\d+%$/); await A.p.evaluate(() => { document.getElementById("nm-box").open = true; }); await A.p.waitForFunction(() => window.__n > 4, null, { timeout: 4000 }); await drawn(A.p, "nm-cv");
+  assert.match(await A.p.$eval("#st-pct", (e) => e.textContent), /^\d+%$/); await A.p.evaluate(() => { document.getElementById("nm-box").open = true; document.getElementById("nm-cv").scrollIntoView({ block: "center" }); }); await A.p.waitForFunction(() => window.__n > 4, null, { timeout: 4000 }); await drawn(A.p, "nm-cv");
   await A.tab("free"); await A.p.waitForFunction(() => document.querySelector("#kb-card .sung"), null, { timeout: 8000 }); await A.p.evaluate(() => document.getElementById("toggle").click()); await A.p.waitForFunction(() => !document.querySelector("#kb-card .sung"), null, { timeout: 4000 }); await A.end();
+});
+test("changing the instrument finishes its work, and every groove, exercise and rhythm has a clean tip", { skip }, async () => {
+  const A = await open(); await A.p.waitForTimeout(100);
+  const bad = await A.p.evaluate(() => { const P = PMTEST.pw(), B = (n, L) => L.filter((x) => !x.tip || /undefined|NaN|null/.test(x.tip)).map((x) => n + ": " + x.name + ": " + x.tip); return B("groove", P.STYLES).concat(B("exercise", P.EX), B("rhythm", P.RHY)); }); assert.deepStrictEqual(bad, []);
+  /* the last step of the change puts the chart back around the middle of what the instrument plays */
+  const vals = await A.p.$$eval("#player option", (o) => o.map((x) => x.value)); assert.ok(vals.includes("bass") && vals.includes("tsax")); await A.tab("free"); const mid = () => A.p.evaluate(() => { const c = document.getElementById("trace"); return c.toDataURL().length; }), one = await mid(); await A.p.selectOption("#player", "bass"); await A.p.waitForTimeout(700); assert.notStrictEqual(await mid(), one, "the chart moved"); await A.p.selectOption("#player", vals[0]);
+  await A.tab("jam"); await A.p.click("#gv-play"); await A.p.waitForFunction(() => document.querySelector("#gv-chips .cur"), null, { timeout: 8000 }); await A.p.selectOption("#player", vals[1]); await A.p.waitForTimeout(700); await A.p.waitForFunction(() => document.querySelector("#gv-chips .cur"), null, { timeout: 8000 }); await A.end();
+});
+test("harmony and duet lines stay in the key for every instrument", { skip }, async () => {
+  /* C major sounding: written C for a voice, D for tenor and soprano sax, A for alto. A third over C, D, E, F, G, A, B is E, F, G, A, B, C, D */
+  const A = await open(); for (const [v, root] of [["voice", 0], ["guitar", 0], ["bass", 0], ["tsax", 2], ["ssax", 2], ["asax", 9]]) {
+    await A.p.selectOption("#player", v); const r = await A.p.evaluate((root) => { const k = document.getElementById("key-root"); k.value = root; k.dispatchEvent(new Event("change")); const P = PMTEST.pw(), N = [60, 62, 64, 65, 67, 69, 71]; return [N.map((m) => P.hsNote(m, "up3")), N.map((m) => P.duetNote(m, 2)), N.map((m) => P.hsNote(m, "dn3"))]; }, root);
+    assert.deepStrictEqual(r, [[64, 65, 67, 69, 71, 72, 74], [64, 65, 67, 69, 71, 72, 74], [57, 59, 60, 62, 64, 65, 67]], v);
+  } await A.end();
 });

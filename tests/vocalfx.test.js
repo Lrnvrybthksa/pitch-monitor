@@ -84,7 +84,7 @@ test("an effect on one part changes only that part; its echo rings on, and the s
 
 test("parts are added from the card, moments lead into the line, and all of it is kept", async () => {
   const { p, errs, go } = await studio(wavFile("b", song));
-  await p.evaluate(() => { PMTEST.vf().VF.tracks[0].openP = true; PMTEST.vf().vfCards(); }); await p.waitForSelector('[data-k="pt0t"]');
+  await p.evaluate(() => { const V = PMTEST.vf().VF; V.tab[V.tracks[0].id] = "parts"; PMTEST.vf().vfCards(); }); await p.waitForSelector('[data-k="pt0t"]');
   await p.selectOption('[data-k="pt0w"]', "1"); await p.selectOption('[data-k="pt0t"]', "last"); await p.selectOption('[data-k="pt0n"]', "ballad"); await p.click("text=＋ Add this part"); await p.selectOption('[data-k="pt0w"]', "1"); await p.selectOption('[data-k="pt0n"]', "@stut"); await p.click("text=＋ Add this part"); await p.selectOption('[data-k="pt0n"]', "@swell"); await p.click("text=＋ Add this part");
   const r = await p.evaluate(async () => { const X = PMTEST.vf(), T = X.VF.tracks[0], P = T.parts, one = async (q) => { T.parts = q; await X.vfReady([T]); return X.vfRender("all"); }; const dry = await one([]), st = await one([P[1]]), sw = await one([P[2]]); T.parts = P; X.vfSave(); return { P: P.map((x) => [x.fx, x.a, x.b]), lead: [rms(dry, 3.4, 3.8), rms(st, 3.45, 3.95), rms(sw, 3.4, 3.8)], rise: [rms(sw, 2.7, 3), rms(sw, 3.5, 3.8)] }; });
   assert.deepStrictEqual(r.P.map((x) => x[0]), ["ballad", "@stut", "@swell"]); assert.ok(r.P[0][1] > 4.2 && r.P[0][2] > r.P[0][1], "last word " + r.P[0]); assert.ok(r.lead[0] < 1e-3 && r.lead[1] > 0.01 && r.lead[2] > 0.005, JSON.stringify(r.lead)); assert.ok(r.rise[1] > 2 * r.rise[0], "it rises: " + r.rise);
@@ -121,6 +121,6 @@ test("echo in time lands on the beat, and the music steps back only while you si
   assert.strictEqual(r.plain, 0.3); assert.ok(Math.abs(r.near - 0.3) < 1e-9 && Math.abs(r.dot - 0.45) < 1e-9, r.near + " " + r.dot); r.sing.forEach((d) => assert.ok(Math.abs(d + 6) < 0.3, "singing " + d)); r.gap.forEach((d) => assert.ok(Math.abs(d) < 0.3, "gap " + d)); assert.ok(r.muted < 1e-4);
   await p.evaluate(() => { document.getElementById("vf-mixset").open = true; }); await p.fill("#vf-bpm", "96"); await p.locator("#vf-bpm").blur(); assert.deepStrictEqual(await p.evaluate(() => PMTEST.vf().VF.beat), { on: "auto", bpm: 96 });
   /* a robot choir from the card: the band's chords, moved to the voice's own time */
-  await p.selectOption('[data-k="mk0"]', "robot"); await p.waitForFunction(() => { const V = PMTEST.vf().VF; return V.tracks.length === 3 && !V.busy && V.tracks[1].buf; }, null, { timeout: 20000 });
+  await p.click('[data-k="tb-pitch0"]'); await p.selectOption('[data-k="mk0"]', "robot"); await p.waitForFunction(() => { const V = PMTEST.vf().VF; return V.tracks.length === 3 && !V.busy && V.tracks[1].buf; }, null, { timeout: 20000 });
   const T = await p.evaluate(() => { const T = PMTEST.vf().VF.tracks[1]; let e = 0; for (const v of T.buf.getChannelData(0)) e = Math.max(e, Math.abs(v)); return { voc: T.voc, n: T.chd.length, c: T.chd[0][2], e, from: document.querySelector('[data-k="chf1"]').selectedOptions[0].textContent }; }); assert.deepStrictEqual([T.voc, T.n, T.c, T.from], [1, 4, [0, 4, 7], T.from]); assert.match(T.from, /band/); assert.ok(T.e > 0.02); assert.deepStrictEqual(errs, []);
 });

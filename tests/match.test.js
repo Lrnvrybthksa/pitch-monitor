@@ -80,7 +80,7 @@ const pull = (p) => p.evaluate(async () => { const X = PMTEST.vf(), T = X.VF.tra
 test("in the studio: pick the original, hear before and after, save, and it's all still there later", async () => {
   const { p, errs, tab, msg, close } = await open();
   try {
-    await tab("vfx"); await p.setInputFiles("#vf-file", mine); await p.waitForSelector('[data-k="match0"]');
+    await tab("vfx"); await p.setInputFiles("#vf-file", mine); await p.click('[data-k="tb-pitch0"]'); await p.waitForSelector('[data-k="match0"]');
     const ch = p.waitForEvent("filechooser"); await p.selectOption('[data-k="match0"]', "file"); await (await ch).setFiles(orig); await msg("^Matched");
     assert.deepStrictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks.map((t) => [t.guide || 0, t.mute, t.match ? t.match.time : 0])), [[0, false, 85], [1, true, 0]]);
     assert.match(await p.textContent("#vf-list"), /Matched 4 of 4 lines/);
@@ -92,7 +92,7 @@ test("in the studio: pick the original, hear before and after, save, and it's al
     const len = await p.evaluate(async () => { const X = PMTEST.vf(), T = X.VF.tracks[0], b = await X.vfRender("all"); return b.duration - T.buf.duration; }); assert.ok(Math.abs(len) < 0.2, "length " + len);
     /* a harmony follows the matched timing */
     await p.selectOption('[data-k="mk0"]', "2"); await msg("harmony is ready"); assert.ok(await p.evaluate(() => { const V = PMTEST.vf().VF.tracks; return Math.abs(V[1].buf.duration - V[0].buf.duration) < 0.05; }));
-    await p.waitForTimeout(700); await p.reload(); await tab("vfx"); await p.waitForSelector('[data-k="match0"]'); assert.ok(right(Float32Array.from(await pull(p)), 0) > 0.85);
+    await p.waitForTimeout(700); await p.reload(); await tab("vfx"); await p.click('[data-k="tb-pitch0"]'); await p.waitForSelector('[data-k="match0"]'); assert.ok(right(Float32Array.from(await pull(p)), 0) > 0.85);
     /* fixing a line works on the voice as it was sung; removing the guide turns matching off */
     await p.click('#vf-list button:has-text("Fix one line")'); await p.waitForSelector("#vf-fix:not([hidden])"); assert.ok(right(Float32Array.from(await pull(p)), 0) < 0.6); await p.click("#vfx-x");
     await p.evaluate(() => { const X = PMTEST.vf(); X.vfRemove(X.VF.tracks.find((t) => t.guide)); }); assert.ok(await p.evaluate(() => !PMTEST.vf().VF.tracks[0].match)); assert.deepStrictEqual(errs, []);
@@ -104,14 +104,14 @@ test("from Compare, one tap opens both in the studio, matched; a full song witho
   try {
     await tab("compare"); await p.setInputFiles("#cp-f1", orig); await p.waitForFunction(() => /Original ready/.test(document.getElementById("cp-msg").textContent), null, { timeout: 30000 }); await p.setInputFiles("#cp-f2", mine); await p.waitForSelector("#cp-tabs", { state: "visible", timeout: 30000 }); await p.click("#cptb-fix");
     await p.click("#cp-match"); await msg("^Matched"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks.length), 2);
-    const ch = p.waitForEvent("filechooser"); await p.selectOption('[data-k="match0"]', "full"); await (await ch).setFiles(orig); await msg("Couldn't pull the voice out"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks.length), 2); assert.ok(await p.evaluate(() => !!PMTEST.vf().VF.tracks[0].match)); assert.deepStrictEqual(errs, []);
+    await p.click('[data-k="tb-pitch0"]'); const ch = p.waitForEvent("filechooser"); await p.selectOption('[data-k="match0"]', "full"); await (await ch).setFiles(orig); await msg("Couldn't pull the voice out"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks.length), 2); assert.ok(await p.evaluate(() => !!PMTEST.vf().VF.tracks[0].match)); assert.deepStrictEqual(errs, []);
   } finally { await close(); }
 });
 
 test("compare line by line: weakest first, instant switches, taking turns, and one-tap track buttons", async () => {
   const { p, errs, tab, msg, close } = await open();
   try {
-    await tab("vfx"); await p.setInputFiles("#vf-file", mine); await p.waitForSelector('[data-k="match0"]'); const ch = p.waitForEvent("filechooser"); await p.selectOption('[data-k="match0"]', "file"); await (await ch).setFiles(orig); await msg("^Matched");
+    await tab("vfx"); await p.setInputFiles("#vf-file", mine); await p.click('[data-k="tb-pitch0"]'); await p.waitForSelector('[data-k="match0"]'); const ch = p.waitForEvent("filechooser"); await p.selectOption('[data-k="match0"]', "file"); await (await ch).setFiles(orig); await msg("^Matched");
     /* track buttons */
     await p.click("#vf-on button >> nth=1"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks[1].mute), false); assert.ok(await p.evaluate(async () => { const X = PMTEST.vf(), b = await X.vfRender("all"); return b.duration < X.VF.tracks[0].buf.duration + 3; })); await p.click("#vf-on button >> nth=1");
     await p.click('#vf-list button:has-text("Compare line by line")'); await p.waitForSelector("#vf-cmp:not([hidden])", { timeout: 30000 }); await p.waitForTimeout(400);
