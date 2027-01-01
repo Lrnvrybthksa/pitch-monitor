@@ -258,6 +258,20 @@ only). The old "On pitch" percentage still follows the tolerance setting. Tests:
 
 **Key changes, fairness and goals.** `kcFind` spots a cover that moves to another key part way (three steady lines, 8 s or more) and asks; the answer (`x.kc`) shifts the cover's line, so score, chart and coach follow. "What I adjusted for" (`adjUI`) lists speed, breaks, key and tuning, and can switch the first two off (`x.nf`). "Was I fair?" (`rvcUI`, `CO.rvc`) puts my own ears next to the app's line scores and never changes a score. The five-minute fix (`fxsUI`, `CO.fxs`) starts the practice plan from the score and ends with before and after. `aimUI` sets a goal for the song and plans seven days. `tovTwo` plays my oldest and newest cover.
 
+**Slowing down little by little, and moments misheard (rules 11).** `sgcBend` measures how late each 6 s of the cover is; when it's one smooth curve over the song, every line is moved along it (`x.bd`, listed under "What I adjusted for", switched off with the speed switch). Lines that are early or late one by one don't make a curve and still cost timing. `scoFlip` also fills in leaps of five half steps or more that come back within 0.24 s while the original stays put.
+
+**Talked or rapped lines.** `tlkFind` looks for lines of the original that never settle on a note, compared with the song's own steady lines, and the app asks once per song. A yes stores them in `CO.own` with `t: 1`, so they're left out for every cover; a no is kept as `C.tkn`. In a song of only quick notes talking looks the same as singing, so it doesn't ask there.
+
+**Sliding off key.** `sldFind` fits one slope through each line's usual distance from the original. The card says where it starts and what the score would be without it; the score doesn't change.
+
+**Habits across songs.** `habFind` lists the kinds of notes missed more than the rest in at least half of three or more songs. Coach shows them, and the first one leads the practice plan.
+
+**Clear words check (a rough guess).** `clrLine` measures how much the shape of the sound moves in each line, in both voices, and `clrRank` holds each line against the singer's own other lines. It can't understand words and never changes the score.
+
+**Progress clip.** `prcRun` finds the line that got better most between the first and the best cover and puts both in one file, equally loud, to save or share.
+
+**Record a cover, and redo a line.** Sing › Song › "Record a cover" records every start of the song as a piece. "Redo this line" goes back 2.5 s before the line, and `rdoJoin` joins the pieces on the song's clock into one WAV, kept in the recent files.
+
 **Lining up when several things are off (rules 10).** A first guess of the start that is seconds off no longer reads as another speed (the line-up keeps 30 s on each side), speeds of 5 to 8% are followed to the end, and `sgcBoth` finds another speed and another break together. Ear training (`earMix`, `earWhy`) joins the daily practice every other time when the ear games, "Was I fair?" or the newest cover say it could help, without making the practice longer.
 
 **Other speeds, other breaks and fast runs (rules 9).** When a cover clearly doesn't fit, `sgcTempo` also tries speeds up to 14% off (`sgcFar`) and moves whole parts up to 30 s (`sgcBreak`: each move has to make 8 s or more of singing fit; a skipped part stays missed). The chart, Play both (`cpJoin`) and the coach use the same line-up. Notes that fly by never hold still, so only about one in seven used to be judged; now `scoRuns` judges fast stretches in pieces of 0.2 s, moved by the blink that makes the two lines the same shape, so flat stays flat.
