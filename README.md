@@ -136,6 +136,12 @@ page (again, next, slower, faster, why, show me). It compares the sound with you
 doesn't listen while music, an exercise or the coach's voice is going. The sums are in `pm-words.js`, loaded only when needed; when it
 changes, raise the `?v=` number in `index.html` and `sw.js`.
 
+## Just my voice (one recording, no original)
+
+Compare › **Just my voice**, **Check a recording of mine** on the main screen, or **Coach me on this take** after singing (`sloRead`, `sloTips`, `sloUI`). Every note is judged by where it settles (the start, the end and vibrato are left out): within 25¢ is in tune, a bit more for very short notes. Notes are held against the piano, or against the singer's own tuning when everything sits 15¢ or more off together or slides steadily (`sloTune`); a button switches. When the song clearly uses one key's seven notes, a note between two keys is taken for the one that fits. Without an original it can't know a clean wrong note. The lines can be heard as sung, heard moved onto the notes (`sloFixed`), or sung back (`sloSing`).
+
+**Why the live chart's % is lower.** It counts every moment, slides included, within ±15¢ of a piano key by default (Settings, On pitch when within). Made-up good singers (notes within about 15¢) get 30 to 67% there, with 93% of their notes in tune. The results show where those seconds go. Results are kept in `CO.slo`, one per recording, the last 60.
+
 ## Then and now, runs, and a show
 
 - **Then and now** (Coach › My voice): after a song take is scored, the voice alone is kept on this device (first, best and newest take of the 12 latest songs, database `pitchy-takes`, not in backups). Pick a part and hear the same seconds of the song from both takes, equally loud, with what got better. `twnMap` / `twnSpan` tie take time to song time.
