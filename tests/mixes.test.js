@@ -56,6 +56,12 @@ test("undo and redo: settings, a removed track, and a changed recording, each on
   assert.ok(Math.abs(await peak() - p0) < 1e-3); await p.waitForTimeout(500); await p.reload(); await p.evaluate(() => document.querySelector('button[data-mode="vfx"]').click()); await p.waitForFunction(() => PMTEST.vf().VF.tracks.length === 2); assert.ok(Math.abs(await peak() - p0) < 1e-3); assert.ok(await p.isHidden("#vf-urow")); assert.deepStrictEqual(errs, []);
 });
 
+test("what the app works out by itself after a change is no undo step: Undo takes back my change", async () => {
+  const { p, errs, add, msg } = await open(); await add(short, 1); const n = () => p.evaluate(() => PMTEST.vf().VF.und.length); await p.selectOption('[data-k="fx0"]', "warm"); await p.waitForTimeout(400); const k = await n(); assert.ok(k >= 1);
+  await p.evaluate(() => { const X = PMTEST.vf(), t = X.VF.tracks[0]; delete t.info; delete t.infoKey; delete t.nts; X.vfSave(); }); await p.waitForTimeout(400); await p.evaluate(() => { const X = PMTEST.vf(), t = X.VF.tracks[0]; t.info = 12; t.infoKey = "C"; t.nts = { r: 0, m: 0, L: [] }; X.vfSave(); }); await p.waitForTimeout(400);
+  assert.strictEqual(await n(), k); await p.click("#vf-undo"); await msg("Undone: the effect on"); assert.strictEqual(await p.evaluate(() => PMTEST.vf().VF.tracks[0].fx), "natural"); assert.deepStrictEqual(errs, []);
+});
+
 test("more than one mix: each keeps its own tracks, a copy is separate, deleting frees the space, backups carry them all", async () => {
   const { p, errs, T, tab, add, msg, shot } = await open(); await add(short, 1); await p.click("#vf-mixes summary"); await p.fill("#vfm-name", "First song"); await p.press("#vfm-name", "Enter"); await p.waitForTimeout(400);
   await p.click("#vf-new"); await msg("^New mix"); assert.deepStrictEqual(await T(tr), []); await add(orig, 1); await add(short, 2); await p.waitForTimeout(400); await shot("#vf-mixes", "mixes"); assert.match(await p.textContent("#vfm-now"), /2 mixes/);
